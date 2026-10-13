@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /*
- * omandroid-fp-shim: LD_PRELOAD library for the Android binaries in the
- * Omandroid fingerprint chroot (device/cheetah/FINGERPRINT-RESEARCH.md).
+ * omamobile-fp-shim: LD_PRELOAD library for the Android binaries in the
+ * Omarchy Mobile fingerprint chroot (device/cheetah/FINGERPRINT-RESEARCH.md).
  *
  * The chroot runs Google's fingerprint, Gatekeeper and KeyMint HALs,
  * storageproxyd, trusty_apploader and the two service managers unmodified,
  * without Android's init, property service, logd or SELinux. This library
  * stands in for those, and nothing else:
  *
- *  - properties: a directory with one file per property (OMANDROID_FP_PROPS,
- *    default /dev/__omandroid_props__), shared by every process in the
+ *  - properties: a directory with one file per property (OMAMOBILE_FP_PROPS,
+ *    default /dev/__omamobile_props__), shared by every process in the
  *    chroot. The runner fills it from build.prop and its overrides;
  *    property_set() writes a file. Reads never fail, they find nothing.
  *  - logging: liblog's entry points print to stderr, which the runner sends
@@ -23,7 +23,7 @@
  *    IPCThreadState::getCallingSid() answers the fixed context too.
  *  - services that do not exist here (power, sensors, stats, vold, thermal,
  *    suspend, the Pixel display HAL): lookups return nothing at once
- *    instead of waiting several seconds each (OMANDROID_FP_NO_SERVICES adds
+ *    instead of waiting several seconds each (OMAMOBILE_FP_NO_SERVICES adds
  *    more name prefixes, comma separated).
  *  - wake locks: accepted and dropped.
  *
@@ -51,13 +51,13 @@
 
 #define PROP_NAME_MAX	256	/* bionic allows long names for ro. props */
 #define PROP_VALUE_MAX	92
-#define FIXED_CONTEXT	"u:r:omandroid_fp:s0"
+#define FIXED_CONTEXT	"u:r:omamobile_fp:s0"
 
 static const char *props_dir(void)
 {
-	const char *d = getenv("OMANDROID_FP_PROPS");
+	const char *d = getenv("OMAMOBILE_FP_PROPS");
 
-	return d && *d ? d : "/dev/__omandroid_props__";
+	return d && *d ? d : "/dev/__omamobile_props__";
 }
 
 /* ------------------------------------------------------------------ */
@@ -68,7 +68,7 @@ static int log_min_prio = -1;
 static int min_prio(void)
 {
 	if (log_min_prio < 0) {
-		const char *s = getenv("OMANDROID_FP_LOGLEVEL");
+		const char *s = getenv("OMAMOBILE_FP_LOGLEVEL");
 
 		/* android_LogPriority: 2 verbose .. 4 info .. 7 fatal */
 		log_min_prio = s && *s ? atoi(s) : 3;
@@ -369,7 +369,7 @@ EXPORT int __system_property_set(const char *name, const char *value)
 		unlink(tmp);
 		return -1;
 	}
-	log_line(4, "omandroid-fp-shim", name);
+	log_line(4, "omamobile-fp-shim", name);
 	return 0;
 }
 
@@ -559,7 +559,7 @@ static const char *const absent_services[] = {
 
 static bool service_absent(const char *name)
 {
-	const char *extra = getenv("OMANDROID_FP_NO_SERVICES");
+	const char *extra = getenv("OMAMOBILE_FP_NO_SERVICES");
 	size_t i;
 
 	if (!name)
@@ -579,7 +579,7 @@ static bool service_absent(const char *name)
 }
 
 /*
- * OMANDROID_FP_ABSENT_PARK=1: a lookup of an absent service from any thread
+ * OMAMOBILE_FP_ABSENT_PARK=1: a lookup of an absent service from any thread
  * but the main one never returns, as on Android when a service never
  * registers. Broadcom's gpsd retries its sensor service from a new thread
  * each time a lookup fails, tens of thousands of times a minute; parked,
@@ -588,7 +588,7 @@ static bool service_absent(const char *name)
  */
 static void absent_park(void)
 {
-	const char *s = getenv("OMANDROID_FP_ABSENT_PARK");
+	const char *s = getenv("OMAMOBILE_FP_ABSENT_PARK");
 
 	if (!s || strcmp(s, "1") || gettid() == getpid())
 		return;
@@ -605,7 +605,7 @@ EXPORT type fn(const char *name)					\
 	static type (*real)(const char *);				\
 									\
 	if (service_absent(name)) {					\
-		log_line(4, "omandroid-fp-shim", name);			\
+		log_line(4, "omamobile-fp-shim", name);			\
 		absent_park();						\
 		return absent;						\
 	}								\

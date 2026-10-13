@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /*
- * omandroid-fp-bridge: the client of Google's fingerprint HAL in the
- * Omandroid fingerprint chroot (device/cheetah/FINGERPRINT-PLAN.md).
+ * omamobile-fp-bridge: the client of Google's fingerprint HAL in the
+ * Omarchy Mobile fingerprint chroot (device/cheetah/FINGERPRINT-PLAN.md).
  *
  * On Android, FingerprintService, keystore, LockSettingsService and SystemUI
  * drive the HAL. Here this one program does their part, and serves a small
- * line protocol on a Unix socket to the libfprint driver omandroid_udfps
+ * line protocol on a Unix socket to the libfprint driver omamobile_udfps
  * (fprintd), which is what Omarchy's lock screen and sudo use:
  *
  *   -> ENROLL | AUTH | LIST | DELETE <id> | CANCEL | RESETLOCKOUT | STATUS
@@ -40,9 +40,9 @@
  *    halControlsIllumination false, so both are the client's job.
  *
  * For the desktop, the bridge also publishes its state in a small JSON file
- * (--ui-state; the runner puts it at /run/omandroid-fp-ui/state.json on the
+ * (--ui-state; the runner puts it at /run/omamobile-fp-ui/state.json on the
  * host, world-readable): which operation captures, whether a finger is on
- * the sensor, and the sensor circle. omandroid-shell's omandroid.fingerprint
+ * the sensor, and the sensor circle. omamobile-shell's omamobile.fingerprint
  * plugin draws the target from it and keeps shell gestures off the circle:
  *
  *   {"op":"idle|enroll|auth","finger":false,"x":717,"y":2360,"r":121,
@@ -101,7 +101,7 @@ int main(int argc, char **argv, char **envp);
 /* The linker runs DT_INIT_ARRAY itself for a dynamic executable. */
 static const structors_array_t structors;
 
-__attribute__((used, noreturn)) void omandroid_start_main(void *raw_args)
+__attribute__((used, noreturn)) void omamobile_start_main(void *raw_args)
 {
 	__libc_init(raw_args, NULL, main, &structors);
 }
@@ -111,7 +111,7 @@ __asm__(".text\n"
 	".type _start, %function\n"
 	"_start:\n"
 	"	mov x0, sp\n"
-	"	b omandroid_start_main\n");
+	"	b omamobile_start_main\n");
 
 /* --- libbinder_ndk --- */
 
@@ -217,8 +217,8 @@ enum {	/* IGatekeeper */
 
 /* --- configuration --- */
 
-static const char *socket_path = "/dev/socket/omandroid-fp/bridge.sock";
-static const char *state_dir = "/data/vendor/omandroid-fp";
+static const char *socket_path = "/dev/socket/omamobile-fp/bridge.sock";
+static const char *state_dir = "/data/vendor/omamobile-fp";
 static const char *touch_path = "/dev/input/touchscreen";
 static const char *lhbm_path = "/sys/class/backlight/panel0-backlight/local_hbm_mode";
 static const char *ui_state_path;	/* --ui-state: off unless given */
@@ -959,7 +959,7 @@ static void pointer(bool down)
  * The desktop's on-screen keyboard can cover the sensor (on the lock screen
  * a password is typed while the fingerprint conversation runs): its keys
  * there are not a finger on the sensor. While it is up the shell keeps a
- * file fresh in --inhibit DIR (omandroid-shell, osk-<user>); touches that
+ * file fresh in --inhibit DIR (omamobile-shell, osk-<user>); touches that
  * start then get no LHBM, no pointer events and so no capture or failed
  * attempt. A file older than INHIBIT_FRESH_S is stale (a shell that died).
  * Anyone who can write DIR can only turn fingerprint captures off, never
@@ -1421,7 +1421,7 @@ static int open_listener(void)
 
 static void usage(void)
 {
-	say("usage: omandroid-fp-bridge [--socket PATH] [--state DIR] [--touch EVDEV]\n"
+	say("usage: omamobile-fp-bridge [--socket PATH] [--state DIR] [--touch EVDEV]\n"
 	    "                           [--lhbm PATH] [--settle MS] [--ui-state PATH]\n"
 	    "                           [--inhibit DIR]");
 	exit(2);
