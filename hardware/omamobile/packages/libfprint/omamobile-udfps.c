@@ -1,5 +1,5 @@
 /*
- * Omandroid under-display fingerprint sensor (Google Pixel 7 Pro)
+ * Omarchy Mobile under-display fingerprint sensor (Google Pixel 7 Pro)
  *
  * Copyright (C) 2026 Derek Ross <derekross@gmail.com>
  *
@@ -22,7 +22,7 @@
  * The sensor is a match-on-chip device of an unusual kind: capture,
  * template storage and matching run in a trusted application in the
  * phone's secure world, driven by the phone vendor's fingerprint HAL. On
- * Omandroid that HAL runs in a small container, next to a bridge daemon
+ * Omarchy Mobile that HAL runs in a small container, next to a bridge daemon
  * that serves a line protocol on a Unix socket (root only):
  *
  *   -> ENROLL | AUTH | LIST | DELETE <id> | CANCEL
@@ -33,12 +33,12 @@
  *      ENROLLED <id> | MATCH <id> | NOMATCH | LIST <id>... | DELETED <id>
  *      LOCKOUT <ms> | ERROR <code>          (5: canceled)
  *
- * The device appears when FP_OMANDROID_UDFPS names the socket (fprintd's
+ * The device appears when FP_OMAMOBILE_UDFPS names the socket (fprintd's
  * environment). A print's data is the HAL's enrollment id; the templates
  * themselves never leave the secure world.
  */
 
-#define FP_COMPONENT "omandroid_udfps"
+#define FP_COMPONENT "omamobile_udfps"
 
 #include "drivers_api.h"
 /* FpMatchData and FpDevicePrivate, for identify_is_duplicate_check() */
@@ -47,7 +47,7 @@
 #include <gio/gunixsocketaddress.h>
 
 /* Goodix's G7 counts an enrollment down by 2 per good touch from 40. */
-#define OMANDROID_UDFPS_ENROLL_STAGES 20
+#define OMAMOBILE_UDFPS_ENROLL_STAGES 20
 
 /* android.hardware.biometrics.fingerprint Error and AcquiredInfo */
 enum {
@@ -71,7 +71,7 @@ enum {
   HAL_ACQUIRED_LIFT_TOO_SOON = 13,
 };
 
-struct _FpiDeviceOmandroidUdfps
+struct _FpiDeviceOmamobileUdfps
 {
   FpDevice            parent;
 
@@ -84,11 +84,11 @@ struct _FpiDeviceOmandroidUdfps
   gboolean            cancelling;
 };
 
-G_DECLARE_FINAL_TYPE (FpiDeviceOmandroidUdfps, fpi_device_omandroid_udfps, FPI,
-                      DEVICE_OMANDROID_UDFPS, FpDevice);
-G_DEFINE_TYPE (FpiDeviceOmandroidUdfps, fpi_device_omandroid_udfps, FP_TYPE_DEVICE);
+G_DECLARE_FINAL_TYPE (FpiDeviceOmamobileUdfps, fpi_device_omamobile_udfps, FPI,
+                      DEVICE_OMAMOBILE_UDFPS, FpDevice);
+G_DEFINE_TYPE (FpiDeviceOmamobileUdfps, fpi_device_omamobile_udfps, FP_TYPE_DEVICE);
 
-static void read_next_line (FpiDeviceOmandroidUdfps *self);
+static void read_next_line (FpiDeviceOmamobileUdfps *self);
 
 /* --- prints --- */
 
@@ -175,7 +175,7 @@ acquired_retry (gint code)
 /* --- the connection --- */
 
 static gboolean
-send_command (FpiDeviceOmandroidUdfps *self, const char *command, GError **error)
+send_command (FpiDeviceOmamobileUdfps *self, const char *command, GError **error)
 {
   g_autofree char *line = g_strconcat (command, "\n", NULL);
 
@@ -193,7 +193,7 @@ send_command (FpiDeviceOmandroidUdfps *self, const char *command, GError **error
 
 /* Starts an action with COMMAND, or fails it at once. */
 static void
-start_action (FpiDeviceOmandroidUdfps *self, const char *command)
+start_action (FpiDeviceOmamobileUdfps *self, const char *command)
 {
   GError *error = NULL;
 
@@ -203,7 +203,7 @@ start_action (FpiDeviceOmandroidUdfps *self, const char *command)
 }
 
 static void
-handle_enroll (FpiDeviceOmandroidUdfps *self, gchar **argv)
+handle_enroll (FpiDeviceOmamobileUdfps *self, gchar **argv)
 {
   FpDevice *dev = FP_DEVICE (self);
   FpPrint *print = NULL;
@@ -221,7 +221,7 @@ handle_enroll (FpiDeviceOmandroidUdfps *self, gchar **argv)
   else if (g_str_equal (argv[0], "PROGRESS") && argv[1] && argv[2])
     {
       remaining = atoi (argv[2]);
-      if (remaining > 0 && self->enroll_stages < OMANDROID_UDFPS_ENROLL_STAGES - 1)
+      if (remaining > 0 && self->enroll_stages < OMAMOBILE_UDFPS_ENROLL_STAGES - 1)
         self->enroll_stages++;
       if (remaining > 0)
         fpi_device_enroll_progress (dev, self->enroll_stages, NULL, NULL);
@@ -232,7 +232,7 @@ handle_enroll (FpiDeviceOmandroidUdfps *self, gchar **argv)
       fpi_print_set_type (print, FPI_PRINT_RAW);
       fpi_print_set_device_stored (print, TRUE);
       g_object_set (print, "fpi-data", g_variant_new ("(i)", id), NULL);
-      fpi_device_enroll_progress (dev, OMANDROID_UDFPS_ENROLL_STAGES, NULL, NULL);
+      fpi_device_enroll_progress (dev, OMAMOBILE_UDFPS_ENROLL_STAGES, NULL, NULL);
       fpi_device_enroll_complete (dev, g_object_ref (print), NULL);
     }
   else if (g_str_equal (argv[0], "LOCKOUT"))
@@ -264,7 +264,7 @@ find_print (GPtrArray *prints, gint32 id)
 }
 
 static void
-handle_match (FpiDeviceOmandroidUdfps *self, gchar **argv)
+handle_match (FpiDeviceOmamobileUdfps *self, gchar **argv)
 {
   FpDevice *dev = FP_DEVICE (self);
   FpiDeviceAction action = fpi_device_get_current_action (dev);
@@ -314,7 +314,7 @@ handle_match (FpiDeviceOmandroidUdfps *self, gchar **argv)
 }
 
 static void
-handle_list (FpiDeviceOmandroidUdfps *self, gchar **argv)
+handle_list (FpiDeviceOmamobileUdfps *self, gchar **argv)
 {
   FpDevice *dev = FP_DEVICE (self);
   g_autoptr(GPtrArray) prints = NULL;
@@ -334,7 +334,7 @@ handle_list (FpiDeviceOmandroidUdfps *self, gchar **argv)
 }
 
 static void
-handle_delete (FpiDeviceOmandroidUdfps *self, gchar **argv)
+handle_delete (FpiDeviceOmamobileUdfps *self, gchar **argv)
 {
   FpDevice *dev = FP_DEVICE (self);
 
@@ -345,7 +345,7 @@ handle_delete (FpiDeviceOmandroidUdfps *self, gchar **argv)
 }
 
 static void
-handle_line (FpiDeviceOmandroidUdfps *self, const char *line)
+handle_line (FpiDeviceOmamobileUdfps *self, const char *line)
 {
   FpDevice *dev = FP_DEVICE (self);
   g_auto(GStrv) argv = g_strsplit (line, " ", -1);
@@ -388,7 +388,7 @@ handle_line (FpiDeviceOmandroidUdfps *self, const char *line)
 static void
 line_read_cb (GObject *source, GAsyncResult *res, gpointer user_data)
 {
-  FpiDeviceOmandroidUdfps *self = user_data;
+  FpiDeviceOmamobileUdfps *self = user_data;
   g_autoptr(GError) error = NULL;
   g_autofree char *line = NULL;
   FpDevice *dev;
@@ -416,7 +416,7 @@ line_read_cb (GObject *source, GAsyncResult *res, gpointer user_data)
 }
 
 static void
-read_next_line (FpiDeviceOmandroidUdfps *self)
+read_next_line (FpiDeviceOmamobileUdfps *self)
 {
   if (!self->input)
     return;
@@ -427,7 +427,7 @@ read_next_line (FpiDeviceOmandroidUdfps *self)
 static void
 connect_cb (GObject *source, GAsyncResult *res, gpointer user_data)
 {
-  FpiDeviceOmandroidUdfps *self = user_data;
+  FpiDeviceOmamobileUdfps *self = user_data;
   GError *error = NULL;
   GSocketConnection *connection;
 
@@ -452,13 +452,13 @@ static void
 dev_probe (FpDevice *dev)
 {
   /* one sensor per phone; a print is only valid on the HAL that made it */
-  fpi_device_probe_complete (dev, "omandroid-udfps", NULL, NULL);
+  fpi_device_probe_complete (dev, "omamobile-udfps", NULL, NULL);
 }
 
 static void
 dev_open (FpDevice *dev)
 {
-  FpiDeviceOmandroidUdfps *self = FPI_DEVICE_OMANDROID_UDFPS (dev);
+  FpiDeviceOmamobileUdfps *self = FPI_DEVICE_OMAMOBILE_UDFPS (dev);
   g_autoptr(GSocketClient) client = g_socket_client_new ();
   g_autoptr(GSocketAddress) address = NULL;
   const char *path = fpi_device_get_virtual_env (dev);
@@ -471,7 +471,7 @@ dev_open (FpDevice *dev)
 }
 
 static void
-disconnect (FpiDeviceOmandroidUdfps *self)
+disconnect (FpiDeviceOmamobileUdfps *self)
 {
   if (self->cancellable)
     g_cancellable_cancel (self->cancellable);
@@ -486,14 +486,14 @@ disconnect (FpiDeviceOmandroidUdfps *self)
 static void
 dev_close (FpDevice *dev)
 {
-  disconnect (FPI_DEVICE_OMANDROID_UDFPS (dev));
+  disconnect (FPI_DEVICE_OMAMOBILE_UDFPS (dev));
   fpi_device_close_complete (dev, NULL);
 }
 
 static void
 dev_enroll (FpDevice *dev)
 {
-  FpiDeviceOmandroidUdfps *self = FPI_DEVICE_OMANDROID_UDFPS (dev);
+  FpiDeviceOmamobileUdfps *self = FPI_DEVICE_OMAMOBILE_UDFPS (dev);
 
   self->enroll_stages = 0;
   start_action (self, "ENROLL");
@@ -502,7 +502,7 @@ dev_enroll (FpDevice *dev)
 static void
 dev_verify (FpDevice *dev)
 {
-  start_action (FPI_DEVICE_OMANDROID_UDFPS (dev), "AUTH");
+  start_action (FPI_DEVICE_OMAMOBILE_UDFPS (dev), "AUTH");
 }
 
 /*
@@ -538,19 +538,19 @@ dev_identify (FpDevice *dev)
       fpi_device_identify_complete (dev, NULL);
       return;
     }
-  start_action (FPI_DEVICE_OMANDROID_UDFPS (dev), "AUTH");
+  start_action (FPI_DEVICE_OMAMOBILE_UDFPS (dev), "AUTH");
 }
 
 static void
 dev_list (FpDevice *dev)
 {
-  start_action (FPI_DEVICE_OMANDROID_UDFPS (dev), "LIST");
+  start_action (FPI_DEVICE_OMAMOBILE_UDFPS (dev), "LIST");
 }
 
 static void
 dev_delete (FpDevice *dev)
 {
-  FpiDeviceOmandroidUdfps *self = FPI_DEVICE_OMANDROID_UDFPS (dev);
+  FpiDeviceOmamobileUdfps *self = FPI_DEVICE_OMAMOBILE_UDFPS (dev);
   g_autofree char *command = NULL;
   FpPrint *print = NULL;
   gint32 id;
@@ -570,7 +570,7 @@ dev_delete (FpDevice *dev)
 static void
 dev_cancel (FpDevice *dev)
 {
-  FpiDeviceOmandroidUdfps *self = FPI_DEVICE_OMANDROID_UDFPS (dev);
+  FpiDeviceOmamobileUdfps *self = FPI_DEVICE_OMAMOBILE_UDFPS (dev);
   g_autoptr(GError) error = NULL;
 
   if (self->cancelling)
@@ -581,35 +581,35 @@ dev_cancel (FpDevice *dev)
 }
 
 static void
-fpi_device_omandroid_udfps_init (FpiDeviceOmandroidUdfps *self)
+fpi_device_omamobile_udfps_init (FpiDeviceOmamobileUdfps *self)
 {
 }
 
 static void
-fpi_device_omandroid_udfps_finalize (GObject *object)
+fpi_device_omamobile_udfps_finalize (GObject *object)
 {
-  disconnect (FPI_DEVICE_OMANDROID_UDFPS (object));
-  G_OBJECT_CLASS (fpi_device_omandroid_udfps_parent_class)->finalize (object);
+  disconnect (FPI_DEVICE_OMAMOBILE_UDFPS (object));
+  G_OBJECT_CLASS (fpi_device_omamobile_udfps_parent_class)->finalize (object);
 }
 
 static const FpIdEntry id_table[] = {
-  { .virtual_envvar = "FP_OMANDROID_UDFPS" },
+  { .virtual_envvar = "FP_OMAMOBILE_UDFPS" },
   { .virtual_envvar = NULL }
 };
 
 static void
-fpi_device_omandroid_udfps_class_init (FpiDeviceOmandroidUdfpsClass *klass)
+fpi_device_omamobile_udfps_class_init (FpiDeviceOmamobileUdfpsClass *klass)
 {
   FpDeviceClass *dev_class = FP_DEVICE_CLASS (klass);
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
 
-  object_class->finalize = fpi_device_omandroid_udfps_finalize;
+  object_class->finalize = fpi_device_omamobile_udfps_finalize;
 
   dev_class->id = FP_COMPONENT;
-  dev_class->full_name = "Pixel 7 Pro under-display fingerprint sensor (Omandroid)";
+  dev_class->full_name = "Pixel 7 Pro under-display fingerprint sensor (Omarchy Mobile)";
   dev_class->type = FP_DEVICE_TYPE_VIRTUAL;
   dev_class->id_table = id_table;
-  dev_class->nr_enroll_stages = OMANDROID_UDFPS_ENROLL_STAGES;
+  dev_class->nr_enroll_stages = OMAMOBILE_UDFPS_ENROLL_STAGES;
   dev_class->scan_type = FP_SCAN_TYPE_PRESS;
   /* the sensor only runs while a finger is on it; no thermal model needed */
   dev_class->temp_hot_seconds = -1;
