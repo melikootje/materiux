@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build the release kernel named by distribution/kernel.lock and stage it
+# for the linux-omamobile package, the way Omamobile's own release build
+# does it (bin/omamobile kernel --release, then modules; docs/RELEASES.md
+# §8-9 there):
+#   - the pinned Android clang from hardware/omamobile/tools/toolchain.lock,
+#     fetched and checked by its tree digest (x86-64 hosts only: Google
+#     builds that clang for linux-x86);
+#   - the tag's clean checkout, which must peel to the locked commit;
+#   - arm64 defconfig + kernel/configs/omamobile.config, LOCALVERSION
+#     -omamobile with LOCALVERSION_AUTO, no device fragment;
+#   - fixed build identity (user, host, timestamp from the commit).
+# Then hardware/omamobile/packages/linux-omamobile/stage checks the result
+# (release name, published tag, commit on the omamobile branch) and copies
+# it to OUT/prebuilt.
+#
+#   tools/build-kernel [OUT]          default OUT: out/kernel
+#
+# Runs on the host, not in a container: make, perl, flex, bison and the
+# host libraries come from the host (CI: GitHub's ubuntu-24.04); compiler,
+# assembler and linker are the pinned clang. Nothing here touches a phone.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+om=$root/hardware/omamobile
+out=$(mkdir -p "${1:-$root/out/kernel}" && cd "${1:-$root/out/kernel}" && pwd)
+die() { echo "build-kernel: $*" >&2; exit 1; }
+say() { echo "build-kernel: $*" >&2; }
+
+[[ $(uname -m) == x86_64 ]] || die "the pinned Android clang runs only on x86-64 Linux"
+# shellcheck source=../distribution/kernel.lock
+source "$root/distribution/kernel.lock"
+[[ $COMMIT =~ ^[0-9a-f]{40}$ && $TAG =~ ^kernel-[0-9.]+$ ]] || die "bad distribution/kernel.lock"
+
+# 1. Toolchain
+tc=${MATERIUX_TOOLCHAIN:-$root/out/cache/toolchain}
+"$om/tools/fetch-toolchain" --dir "$tc" >&2
+clang_dir=$(sed -n 's/^tree \(clang-r[0-9a-z]*\) .*/\1/p' "$om/tools/toolchain.lock")
+clang=$tc/$clang_dir
+[[ -x $clang/bin/clang ]] || die "no clang at $clang after fetch-toolchain"
+
+# 2. Source: full history of the tag (the package's pkgver counts commits)
+src=$out/linux
+if [[ ! -d $src/.git ]]; then
+  git clone -q --no-checkout --single-branch --branch "$TAG" "$REMOTE" "$src"
+fi
+git -C "$src" fetch -q --force "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG"
+got=$(git -C "$src" rev-parse "refs/tags/$TAG^{commit}")
+[[ $got == "$COMMIT" ]] || die "$TAG is $got upstream, the lock says $COMMIT: stop"
+git -C "$src" checkout -q --force --detach "$COMMIT"
+git -C "$src" clean -qfdx
+say "source $TAG = $COMMIT ($(git -C "$src" rev-list --count HEAD) commits)"
+
+# 3. Build
+kout=$out/build
+rm -rf "$kout"; mkdir -p "$kout"
+epoch=$(git -C "$src" log -1 --format=%ct)
+export PATH=$clang/bin:$PATH
+export KBUILD_BUILD_USER=omamobile KBUILD_BUILD_HOST=omamobile-build KBUILD_BUILD_VERSION=1 \
+  PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=$epoch KBUILD_BUILD_TIMESTAMP="$(LC_ALL=C date -u -d "@$epoch")"
+mk() { make -C "$src" ARCH=arm64 LLVM=1 O="$kout" "$@"; }
+mk defconfig >&2
+(cd "$src" && scripts/kconfig/merge_config.sh -m -O "$kout" "$kout/.config" "$om/kernel/configs/omamobile.config") >&2
+"$src/scripts/config" --file "$kout/.config" --set-str LOCALVERSION -omamobile --enable LOCALVERSION_AUTO
+mk olddefconfig >&2
+mk -j"$(nproc)" Image.gz dtbs modules >&2
+rel=$(cat "$kout/include/config/kernel.release")
+[[ $rel =~ -omamobile-g[0-9a-f]{12}$ ]] || die "release $rel is not <version>-omamobile-g<sha12>"
+{ echo "clang: $(clang --version | sed -n 1p)"; echo "clang source: tools/toolchain.lock, $clang_dir"; } > "$kout/toolchain.txt"
+
+# 4. Modules tarball, as bin/omamobile modules makes it
+stage=$kout/modules-staging
+mk INSTALL_MOD_PATH="$stage" INSTALL_MOD_STRIP=1 modules_install >/dev/null
+rm -f "$stage/lib/modules/$rel/build" "$stage/lib/modules/$rel/source"
+tar -C "$stage/lib/modules" --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -cf - "$rel" |
+  zstd -q -19 -T0 -f -o "$kout/modules-$rel.tar.zst"
+
+# 5. Stage for the package (its own checks)
+KERNEL_DIR=$src "$om/packages/linux-omamobile/stage" "$kout" "$out/prebuilt" >&2
+cp "$kout/toolchain.txt" "$out/toolchain.txt"; cp "$kout/.config" "$out/config"
+echo "$out/prebuilt"

@@ -9,6 +9,8 @@ packages/materiux-base
 # (upstream's documented option); not installable as a release device package.
 hardware/omamobile/packages/omamobile-device-cheetah OMAMOBILE_BOOT_FILES=none
 hardware/omamobile/packages/omamobile-boot-update
+# Packs the kernel tools/build-kernel staged into its prebuilt/ (CI: the kernel job)
+hardware/omamobile/packages/linux-omamobile
 hardware/omamobile/packages/omamobile-audio
 hardware/omamobile/packages/omamobile-sensors
 hardware/omamobile/packages/omamobile-waydroid
@@ -31,5 +33,4 @@ hardware/omamobile/packages/libcamera
 #   hardware/omamobile/packages/omamobile-fingerprint  its HAL bridge links against Google's
 #                                                      proprietary libraries from the owner's
 #                                                      factory image: cannot be built in public CI
-#   hardware/omamobile/packages/linux-omamobile  packs a prebuilt kernel; needs the CI kernel build
 #   hardware/omamobile/packages/mesa             26.2.4 is older than ALARM's 26.3.2; rebase first

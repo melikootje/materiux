@@ -1,0 +1,6 @@
+# The kernel Materiux builds (tools/build-kernel). A release tag of
+# linux-omamobile's published omamobile branch, and the commit it must peel
+# to: a moved tag stops the build. Bump on purpose, after review.
+REMOTE=https://github.com/derekross/linux-omamobile.git
+TAG=kernel-2026.11.24
+COMMIT=00860bdedea46569f43602dd24fd1ca00ecb8e96
