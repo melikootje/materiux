@@ -137,6 +137,11 @@ Not built, and why:
   flex and bison come from the runner image, which is not pinned.
 - **Boot files** for `materiux-device-cheetah` (dtbo, initramfs) are not
   staged yet. Omamobile's release initramfs starts from a checksum-pinned
-  Alpine minirootfs but adds Alpine packages **without** pinned checksums
-  (its own RELEASES §9 lists this as open). Pinning them comes first;
-  until then the device package stays a development build.
+  Alpine minirootfs, but `tools/alpine-fetch.py` (not imported) adds
+  dropbear, kexec-tools and e2fsprogs from Alpine's index **without
+  verifying the index signature**, checking each package only by the size
+  that index states; its own RELEASES §9 lists pinning as open. The same
+  initramfs draws Omarchy's boot logo (C7). Both move to **M3**: a lock
+  file with every package's SHA-256 (or a signature check against Alpine's
+  keys, kept in the repository), and our own splash. Until then
+  `materiux-device-cheetah` stays a development build.
