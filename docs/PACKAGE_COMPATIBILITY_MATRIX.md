@@ -11,10 +11,10 @@ Repository snapshots and their hashes: [upstream-pins.toml](upstream-pins.toml).
 | Package | Omamobile | ALARM (2026-12-16) | DanctNIX | Assessment | Action |
 | --- | --- | --- | --- | --- | --- |
 | `mesa` (+10 patches, Mali-G710/panthor) | 26.2.4 | 26.3.2 | – | **Version skew.** Patches must be rebased; some "backport" patches may now be upstream. | Rebase, test `eglinfo`/`vulkaninfo` |
-| `libfprint` (+udfps driver) | 1.94.100 | 1.94.100 | – | Same base version. Patch expected to apply. | Rebuild with patch |
-| `libcamera` (+58 patches) | 0.7.2 | 0.7.2 | – | Same base version. Patch set large; review per patch. | Rebuild, prune |
-| `neard` (patched) | 0.20 | absent | – | Not in ALARM. | Package |
-| `lpac` | 2.3.0 snapshot | absent | – | Optional eSIM. | Package (opt) |
+| `libfprint` (+udfps driver) | 1.94.100 (pkgrel 1.7) | 1.94.100-2 | – | Same base version; **Omamobile's pkgrel sorted below ALARM's**. Ours is 2.1. **Built in CI.** | Done |
+| `libcamera` (+58 patches) | 0.7.2 (pkgrel 4.23) | 0.7.2-4 | – | Same base version; all patches apply. **Built in CI.** | Review patches |
+| `neard` (patched) | 0.20 | absent | – | Not in ALARM. **Built in CI.** | Done |
+| `lpac` | 2.3.0 snapshot | absent | – | Optional eSIM. **Built in CI.** | Done |
 | `qrtr`, `rmtfs`, `pd-mapper`, `tqftpserv`, `hexagonrpc` | various | absent | – | Qualcomm only. | Drop for cheetah |
 | `hyprland` (patched) | 0.57.0 | 0.57.2 | – | Not wanted. | Drop |
 | `wlrctl` (patched) | 0.2.2 | absent | – | Hyprland-era remote control. | Drop |

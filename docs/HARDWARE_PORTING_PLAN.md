@@ -1,6 +1,7 @@
 # Hardware porting plan (Milestone 2)
 
-Status: plan, 2026-12-16. Nothing here has been executed.
+Status: **in progress** (Milestone 2), 2026-12-16. Import and coupling
+fixes done; see §7 for what builds in CI. Nothing has run on a device.
 Inputs: [FOUNDATION_EVALUATION](FOUNDATION_EVALUATION.md),
 [provenance inventory](../provenance/inventory.yaml),
 [PACKAGE_COMPATIBILITY_MATRIX](PACKAGE_COMPATIBILITY_MATRIX.md).
@@ -81,3 +82,46 @@ evidence (logs). Until then, the status is "not verified".
 | Modem | registration, SMS, data, call on an approved test SIM. **No calls to live emergency numbers.** |
 | Suspend | s2idle enter/resume ×20, wake by Power |
 | Thermal | `/sys/class/thermal` readings under load |
+
+## 7. Status (2026-12-16)
+
+Import: done, with history (687 + 16 upstream commits), recorded in
+[hardware/omamobile/IMPORT.md](../hardware/omamobile/IMPORT.md).
+
+| Fix | Status |
+| --- | --- |
+| C1 sensors without Hyprland auto-rotate | done |
+| C2 fingerprint PAM for our lock | done (consumer arrives with the lock screen, M7) |
+| C3 setup-system wording | done |
+| C4 no `[omamobile]` repo in the device package | done; tests assert it |
+| C5 IMS identity strings | done; **needs re-validation on a network** |
+| C6 first-boot service | not started (M3) |
+| C7 splash artwork | not started (M3) |
+| C8 rootfs package lists | not started (M3, image builder) |
+| C9 package identities | done by `tools/omamobile-rename`; on-disk paths, unit names and `linux-omamobile` deliberately unchanged |
+
+Built in CI run 49902244114 (GitHub `ubuntu-24.04-arm`, makepkg with each package's own
+`check()`), evidence level **built + automated tests**, not on device:
+
+| Package | Result |
+| --- | --- |
+| `materiux-base` | built |
+| `materiux-device-cheetah` | built as a **development build** (`OMAMOBILE_BOOT_FILES=none`: no kernel boot files until the kernel is built in CI) |
+| `materiux-boot-update`, `materiux-audio`, `materiux-sensors`, `materiux-waydroid` | built, package tests pass |
+| `neard`, `lpac`, `libfprint` (2.1), `libcamera` (4.23) | built |
+
+All passed `tools/check-built-packages`: no Omarchy/Hyprland/Omamobile dependencies; every fork sorts above ALARM (libfprint 2.1 > 2, libcamera 4.23 > 4).
+
+Fixes found by building that are worth sending upstream: the audio UCM
+test counted alsa-lib's error line; makepkg's default `srcdir` collides with
+the device package's own `src/` directory.
+
+Not built, and why:
+
+| Package | Blocker | Who decides |
+| --- | --- | --- |
+| `materiux-gnss` (+ `modem`, `modem-sit`, `mmd`, which depend on it) | bionic shims built with Google's Android NDK; downloading it requires accepting Google's NDK terms | project owner |
+| `materiux-speaker-tuning` | bionic helper built with the NDK (opt-in package) | project owner |
+| `materiux-fingerprint` | the HAL bridge links against Google's **proprietary** libraries from the owner's own factory image; it can never be built in public CI | design: owner-side build step (as Omamobile does) |
+| `linux-omamobile` | packs a prebuilt kernel; needs a CI kernel build from `kernel-2026.11.24` | next M2 step |
+| `mesa` | 26.2.4 is older than ALARM's 26.3.2; patches must be rebased | next M2 step |

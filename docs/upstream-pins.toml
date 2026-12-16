@@ -11,6 +11,7 @@ rev = "f4d7e3c2c99da70cd96ea378f788aadceb64f390"
 date = "2026-12-15"
 licence = "MIT (repo default); GPL-2.0 kernel patches and board dtbo; Apache-2.0 bootctl port; GPL-3.0-or-later squeekboard layouts; per-file SPDX headers"
 role = "Pixel 7 Pro hardware reference (not the distribution foundation)"
+imported = "2026-12-16 into hardware/omamobile (see its IMPORT.md); same revision"
 
 [linux-omamobile]
 url = "https://github.com/derekross/linux-omamobile"

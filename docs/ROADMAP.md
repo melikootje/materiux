@@ -27,11 +27,16 @@ CI workflow.
 Remaining: CI green on GitHub's arm64 runner; key ceremony (owner);
 repository hosting choice.
 
-## M2 — Omamobile hardware extraction
+## M2 — Omamobile hardware extraction · *in progress*
 
 [HARDWARE_PORTING_PLAN](HARDWARE_PORTING_PLAN.md): history-preserving
 import, coupling fixes C1–C9, rebuild of patched forks against ALARM.
 Exit: all hardware packages **built** in CI.
+
+Done: history-preserving import; C1–C5 and C9; 10 packages built in CI
+(status table in the porting plan §7). Open: kernel build in CI, Mesa
+rebase, NDK decision (gnss, modem chain, speaker-tuning), owner-side
+build for the fingerprint bridge, licence scan, kernel audit.
 
 ## M3 — Independent device bring-up
 
