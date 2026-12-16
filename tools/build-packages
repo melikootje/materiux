@@ -31,6 +31,9 @@ for d in "${dirs[@]}"; do
       if compgen -G "/out/*.pkg.tar.zst" >/dev/null; then
         (cd /out && repo-add -q build-local.db.tar.zst *.pkg.tar.zst)
         sudo sed -i "0,/^\[core\]/s//[build-local]\nSigLevel = Optional TrustAll\nServer = file:\/\/\/out\n\n[core]/" /etc/pacman.conf
+        # Register its database; the image was upgraded moments ago in
+        # this run, so -Sy without -u is not a partial upgrade in practice.
+        sudo pacman -Sy --noconfirm >/dev/null
       fi
       cp -r /src ~/build && cd ~/build
       export PKGEXT=.pkg.tar.zst   # ALARM makepkg.conf defaults to .xz

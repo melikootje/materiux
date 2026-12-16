@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# List Omamobile commits since our imported revision that touch the imported
+# paths (hardware/omamobile/IMPORT-PATHS), for review before cherry-picking.
+# Reads only: fetches upstream into upstream/omamobile and changes nothing
+# in this repository.
+#
+#   tools/omamobile-sync [UPSTREAM_REF]     default: origin/HEAD
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+up=$root/upstream/omamobile
+base=$(sed -n 's/^| Imported revision | `\([0-9a-f]\{40\}\)`.*/\1/p' "$root/hardware/omamobile/IMPORT.md")
+[[ $base =~ ^[0-9a-f]{40}$ ]] || { echo "omamobile-sync: no imported revision in IMPORT.md" >&2; exit 1; }
+[[ -d $up/.git ]] || git clone -q https://github.com/derekross/omamobile.git "$up"
+git -C "$up" fetch -q origin
+ref=${1:-origin/HEAD}
+mapfile -t paths < <(grep -v '^[[:space:]]*$' "$root/hardware/omamobile/IMPORT-PATHS")
+echo "Upstream commits in $base..$ref touching imported paths:"
+git -C "$up" log --reverse --format='%h %ad %an  %s' --date=short "$base..$ref" -- "${paths[@]}"
