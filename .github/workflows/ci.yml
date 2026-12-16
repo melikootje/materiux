@@ -46,8 +46,35 @@ jobs:
           path: out/kernel/prebuilt
           retention-days: 14
 
+  bionic:
+    needs: lint
+    runs-on: ubuntu-24.04      # x86-64: the NDK's compilers are linux-x86_64 only
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The helpers are a function of these inputs; rebuild only when one changes
+      - name: Cache the bionic helpers
+        id: bcache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/bionic/prebuilt
+          key: bionic-${{ hashFiles('hardware/omamobile/tools/ndk.lock', 'hardware/omamobile/tools/fetch-ndk', 'hardware/omamobile/packages/omamobile-gnss/bionic/**', 'hardware/omamobile/fingerprint/shim/omamobile-fp-shim.c', 'hardware/omamobile/packages/omamobile-speaker-tuning/bionic/**', 'tools/build-bionic') }}
+      # The project owner accepts Google's NDK terms for this download
+      # (https://developer.android.com/ndk/downloads). The NDK is pinned by
+      # SHA-256 and size and is not redistributed; only what is built with it.
+      - name: Build the bionic helpers (pinned NDK)
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: tools/build-bionic --accept-google-terms out/bionic
+      - name: Re-check the helpers' checksums
+        run: cd out/bionic/prebuilt && sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bionic-prebuilt
+          path: out/bionic/prebuilt
+          retention-days: 14
+
   packages:
-    needs: [lint, kernel]
+    needs: [lint, kernel, bionic]
     runs-on: ubuntu-24.04-arm   # native aarch64, no emulation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +89,17 @@ jobs:
         with:
           name: kernel-prebuilt
           path: hardware/omamobile/packages/linux-omamobile/prebuilt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bionic-prebuilt
+          path: out/bionic/prebuilt
+      - name: Stage the bionic helpers into their packages
+        run: |
+          cd out/bionic/prebuilt && sha256sum -c SHA256SUMS
+          for p in omamobile-gnss omamobile-speaker-tuning; do
+            d=../../../hardware/omamobile/packages/$p/bionic/prebuilt
+            rm -rf "$d" && cp -r "$p" "$d"
+          done
       - name: Builder image (signature and SHA-256 checked first)
         run: tools/build-builder
       - name: Build packages
