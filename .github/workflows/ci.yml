@@ -106,8 +106,12 @@ jobs:
         run: tools/build-packages
       - name: Check built packages (forbidden dependencies, fork guard)
         run: tools/check-built-packages
+      # One tarball: package file names keep pacman's epoch colon
+      # (mesa-1:26.3.2-...), which artifact paths may not contain
+      - name: Pack the repository
+        run: tar -C out/repo -cf out/repo-aarch64-unsigned.tar aarch64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repo-aarch64-unsigned
-          path: out/repo/aarch64
+          path: out/repo-aarch64-unsigned.tar
           retention-days: 14
