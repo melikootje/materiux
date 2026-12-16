@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build the bionic (aarch64 Android) helpers that need nothing but Google's
+# Android NDK, and stage them per package for tools/build-packages:
+#
+#   OUT/prebuilt/omamobile-gnss/omamobile-fp-shim.so    (fingerprint/shim)
+#   OUT/prebuilt/omamobile-gnss/stubs/*.so              (gnss/bionic/stubs)
+#   OUT/prebuilt/omamobile-speaker-tuning/omamobile-waves-host
+#   OUT/prebuilt/SHA256SUMS, OUT/prebuilt/ndk.txt
+#
+# Each OUT/prebuilt/<package> is copied to that package's bionic/prebuilt
+# before it is built (CI: the bionic job uploads it, the packages job
+# downloads it).
+#
+# Left out on purpose:
+#   - omamobile-gnss-client: the Pixel 9a's GNSS HAL client; Materiux targets
+#     the Pixel 7 Pro, and the gnss package installs without it.
+#   - omamobile-fingerprint's shim and bridge (hardware/omamobile/fingerprint):
+#     they link against libc and libbinder_ndk from Google's proprietary
+#     files extracted from the owner's own factory image (CHROOT=...), so
+#     they are built only by the owner (docs/OWNER_BUILD_FINGERPRINT.md).
+#
+#   tools/build-bionic --accept-google-terms [OUT]     default OUT: out/bionic
+#
+# --accept-google-terms is passed to hardware/omamobile/tools/fetch-ndk: the
+# person running this has read and accepts the terms Google attaches to the
+# NDK download (https://developer.android.com/ndk/downloads). Without it an
+# NDK already in the cache is used, and a download stops. The NDK is the
+# release pinned, with its SHA-256 and size, in
+# hardware/omamobile/tools/ndk.lock. It is kept outside the repository
+# (default out/cache/ndk, or $MATERIUX_NDK_DIR) and is never redistributed:
+# only the programs built with it are.
+#
+# Runs on the host (x86-64 Linux: Google builds the NDK's compilers for
+# linux-x86_64). Nothing here touches a phone.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+om=$root/hardware/omamobile
+die() { echo "build-bionic: $*" >&2; exit 1; }
+say() { echo "build-bionic: $*" >&2; }
+
+accept=()
+args=()
+for a in "$@"; do
+  case $a in
+    --accept-google-terms) accept=(--accept-google-terms) ;;
+    -*) die "unknown option $a" ;;
+    *) args+=("$a") ;;
+  esac
+done
+(( ${#args[@]} <= 1 )) || die "usage: tools/build-bionic [--accept-google-terms] [OUT]"
+outarg=${args[0]:-$root/out/bionic}
+out=$(mkdir -p "$outarg" && cd "$outarg" && pwd)
+
+[[ $(uname -m) == x86_64 ]] || die "the NDK's compilers run only on x86-64 Linux"
+
+# 1. The pinned NDK (fetch-ndk checks size and SHA-256 before unpacking)
+ndk_dir=${MATERIUX_NDK_DIR:-$root/out/cache/ndk}
+ndk=$("$om/tools/fetch-ndk" "${accept[@]}" --dir "$ndk_dir")
+[[ -d $ndk/toolchains/llvm/prebuilt/linux-x86_64/bin ]] || die "no NDK compilers in $ndk"
+read -r release revision _ < <(grep -v '^[[:space:]]*\(#\|$\)' "$om/tools/ndk.lock" | sed -n 1p)
+
+# 2. Build, each package into its own staging directory
+pre=$out/prebuilt
+rm -rf "$pre"; mkdir -p "$pre"
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct)}
+# No build paths in the binaries
+cflags="-O2 -ffile-prefix-map=$root=. -ffile-prefix-map=$ndk=ndk"
+
+gnss=$pre/omamobile-gnss
+make -C "$om/packages/omamobile-gnss/bionic" NDK="$ndk" OUT="$gnss" CFLAGS="$cflags" \
+  "$gnss/omamobile-fp-shim.so" \
+  "$gnss/stubs/libcom.android.tethering.connectivity_native.so" \
+  "$gnss/stubs/libomamobile-sitril-gps.so" >&2
+
+speaker=$pre/omamobile-speaker-tuning
+make -C "$om/packages/omamobile-speaker-tuning/bionic" NDK="$ndk" OUT="$speaker" CFLAGS="$cflags" >&2
+
+# 3. Check: every product is a 64-bit little-endian aarch64 ELF
+mapfile -t built < <(cd "$pre" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+(( ${#built[@]} == 4 )) || die "expected 4 programs, built ${#built[@]}: ${built[*]}"
+for f in "${built[@]}"; do
+  [[ $(head -c 6 "$pre/$f" | od -An -tx1 | tr -d ' \n') == 7f454c460201 ]] || die "$f is not a 64-bit little-endian ELF"
+  [[ $(od -An -tx1 -j18 -N2 "$pre/$f" | tr -d ' \n') == b700 ]] || die "$f is not aarch64"
+done
+(cd "$pre" && sha256sum "${built[@]}") > "$pre/SHA256SUMS"
+{
+  echo "Built with the Android NDK $release ($revision), pinned in hardware/omamobile/tools/ndk.lock."
+  echo "The NDK itself is not part of this output."
+} > "$pre/ndk.txt"
+cat "$pre/SHA256SUMS" >&2
+echo "$pre"

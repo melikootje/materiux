@@ -3,3 +3,5 @@ out/
 *.local.conf
 hardware/omamobile/packages/*/prebuilt/
 hardware/omamobile/packages/*/boot-files/
+# bionic helpers staged from CI (tools/build-bionic); never committed
+hardware/omamobile/packages/*/bionic/prebuilt/
