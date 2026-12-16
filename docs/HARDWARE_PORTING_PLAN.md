@@ -123,5 +123,20 @@ Not built, and why:
 | `materiux-gnss` (+ `modem`, `modem-sit`, `mmd`, which depend on it) | bionic shims built with Google's Android NDK; downloading it requires accepting Google's NDK terms | project owner |
 | `materiux-speaker-tuning` | bionic helper built with the NDK (opt-in package) | project owner |
 | `materiux-fingerprint` | the HAL bridge links against Google's **proprietary** libraries from the owner's own factory image; it can never be built in public CI | design: owner-side build step (as Omamobile does) |
-| `linux-omamobile` | packs a prebuilt kernel; needs a CI kernel build from `kernel-2026.11.24` | next M2 step |
 | `mesa` | 26.2.4 is older than ALARM's 26.3.2; patches must be rebased | next M2 step |
+
+### Kernel and boot files
+
+- **Kernel:** `tools/build-kernel` builds the tag in `distribution/kernel.lock`
+  (`kernel-2026.11.24` = `00860bdedea4`) with Omamobile's release recipe and
+  the pinned Android clang (`hardware/omamobile/tools/toolchain.lock`), in
+  the CI `kernel` job (x86-64; the clang is linux-x86 only). The package's
+  own `stage` script checks the published tag and branch. The package keeps
+  the name `linux-omamobile` and the `-omamobile` release suffix for now:
+  Omamobile's `pkgver` and boot-update logic depend on them. The host's make,
+  flex and bison come from the runner image, which is not pinned.
+- **Boot files** for `materiux-device-cheetah` (dtbo, initramfs) are not
+  staged yet. Omamobile's release initramfs starts from a checksum-pinned
+  Alpine minirootfs but adds Alpine packages **without** pinned checksums
+  (its own RELEASES §9 lists this as open). Pinning them comes first;
+  until then the device package stays a development build.
