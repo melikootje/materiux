@@ -1,11 +1,11 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# Omamobile's system setup: what a platform's "setup-system" step does in
-# Omarchy's lifecycle contract. Runs as root; safe to rerun.
+# The device's system setup: locale, time and the hardware services' units.
+# Runs as root; safe to rerun.
 #   omamobile-setup-system [timezone]
 set -euo pipefail
 
-# UTF-8 locale (Qt and Omarchy's tools expect one)
+# UTF-8 locale (Qt expects one)
 sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen >/dev/null
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
