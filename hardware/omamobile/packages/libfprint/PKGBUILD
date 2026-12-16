@@ -15,7 +15,7 @@
 
 pkgname=libfprint
 pkgver=1.94.100
-pkgrel=1.7
+pkgrel=2.1  # ALARM 1.94.100-2 + our revision 1 (ADR-0002)
 _tag=v$pkgver
 pkgdesc="Library for fingerprint readers (Omamobile: Pixel under-display sensors)"
 arch=(aarch64)
@@ -29,7 +29,7 @@ source=("git+https://gitlab.freedesktop.org/libfprint/libfprint.git#tag=$_tag"
         omamobile-udfps.c)
 sha256sums=('SKIP'
             '931c2e1aa2164f704a9d5e629460938d89e33567ac2a340c848b6c109ea6beff'
-            'ea0560ba96bdb9231917d81b3098d84525e6fa57b9a4743d462c6e67dc47548e')
+            '3947a934b13303806243b597c49dacd481371bdca46c898d114aa41eb78c2867')
 
 prepare() {
   cd libfprint
