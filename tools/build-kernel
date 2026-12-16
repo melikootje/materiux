@@ -28,7 +28,7 @@ die() { echo "build-kernel: $*" >&2; exit 1; }
 say() { echo "build-kernel: $*" >&2; }
 
 [[ $(uname -m) == x86_64 ]] || die "the pinned Android clang runs only on x86-64 Linux"
-# shellcheck source=../distribution/kernel.lock
+# shellcheck disable=SC1091  # plain KEY=value lock file
 source "$root/distribution/kernel.lock"
 [[ $COMMIT =~ ^[0-9a-f]{40}$ && $TAG =~ ^kernel-[0-9.]+$ ]] || die "bad distribution/kernel.lock"
 
@@ -56,8 +56,9 @@ kout=$out/build
 rm -rf "$kout"; mkdir -p "$kout"
 epoch=$(git -C "$src" log -1 --format=%ct)
 export PATH=$clang/bin:$PATH
+stamp=$(LC_ALL=C date -u -d "@$epoch")
 export KBUILD_BUILD_USER=omamobile KBUILD_BUILD_HOST=omamobile-build KBUILD_BUILD_VERSION=1 \
-  PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=$epoch KBUILD_BUILD_TIMESTAMP="$(LC_ALL=C date -u -d "@$epoch")"
+  PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=$epoch KBUILD_BUILD_TIMESTAMP=$stamp
 mk() { make -C "$src" ARCH=arm64 LLVM=1 O="$kout" "$@"; }
 mk defconfig >&2
 (cd "$src" && scripts/kconfig/merge_config.sh -m -O "$kout" "$kout/.config" "$om/kernel/configs/omamobile.config") >&2
