@@ -1,0 +1,231 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# phone-ssh: run a command on the phone over USB networking.
+# The host side needs 172.16.42.2/24 on the gadget link (NetworkManager profile "omamobile-phone").
+#
+#   tools/phone-ssh [--fresh | --stop] [COMMAND...]
+#
+# OMAMOBILE_SSH_HOST overrides root@172.16.42.1 (user@host).
+# OMAMOBILE_SSH_KEY selects an identity file (IdentitiesOnly=yes).
+# OMAMOBILE_SSH_KNOWN_HOSTS selects a file with strict host-key checking.
+# The value "tofu" opts in to trust-on-first-use against a per-user pin file,
+# omamobile/phone-ssh/known_hosts under $XDG_DATA_HOME (else ~/.local/share):
+# the first connect records the key, a later changed key is refused. To drop
+# the pin, delete that file: after a reinstall, or when a call was answered
+# by the initramfs's dropbear, whose key is new at every boot. When no pin
+# file can be made the call still goes out, without a host-key check, and
+# says so on stderr. Its shared connections are kept apart from unpinned ones.
+# The default keeps today's behavior (no host-key state): the USB address is
+# answered by several SSH servers by design (the initramfs's dropbear makes a
+# fresh key each boot; the installed system has its own), so a pin keyed on
+# the address locks our own tools out.
+# OMAMOBILE_SSH_CONFIG explicitly selects an SSH config file (-F); /dev/null
+# skips normal config files only when the caller requests it. Default unchanged.
+# OMAMOBILE_SSH_HOST_KEY_ALIAS selects the name checked in that file, so
+# native and recovery systems can keep distinct pins at the same USB address;
+# it only matters with host-key checking on, and phone-ssh warns otherwise.
+# OMAMOBILE_SSH_INTERFACE selects a direct interface for this socket only.
+# OMAMOBILE_SSH_CONNECT_TIMEOUT sets the connection timeout in positive seconds (default 6).
+# With explicit CONFIG=/dev/null, the default USB address automatically uses
+# its unique main-table link route, avoiding VPN policy-route interception.
+# Set INTERFACE=off to opt out. Other SSH configs retain their own transports.
+# The direct relay connects to a literal IP on port 22. Unprivileged
+# SO_BINDTODEVICE requires Linux >=5.7 (and local security policy permission).
+# Interface binding deliberately requires CONFIG=/dev/null: this direct relay
+# does not interpret HostName, Port, ProxyJump or config-selected ProxyCommand.
+# Keep those transports intact unless the caller explicitly opts out of config;
+# identity/trust options remain available through the explicit variables above.
+# Explicit connection options, and OMAMOBILE_SSH_KNOWN_HOSTS=tofu, require Python 3.
+#
+# OMAMOBILE_SSH_SHARE=1 makes every call share one connection (OpenSSH
+# ControlMaster, kept 60 s after the last call), so a key that needs a touch
+# per connection asks once instead of once per call: `bin/omamobile push`
+# makes about 25. A shared connection outlives what happens to new ones, so
+# a check that a step left SSH working (a USB or firewall change, AGENTS.md
+# section 1) must use --fresh, which never shares. --stop closes the shared
+# connection.
+set -euo pipefail
+target=${OMAMOBILE_SSH_HOST:-root@172.16.42.1}
+[[ $target != -* && $target != *[[:space:]]* ]] || {
+  echo 'phone-ssh: invalid OMAMOBILE_SSH_HOST' >&2; exit 1;
+}
+key=${OMAMOBILE_SSH_KEY:-}
+known=${OMAMOBILE_SSH_KNOWN_HOSTS:-}
+# "tofu" is a mode, not a file: extract it before the explicit-path
+# normalization below, which would try to read a file called tofu.
+tofu=0
+pin=""
+if [[ $known == tofu ]]; then
+  tofu=1
+  known=
+  # Where the first key seen is pinned: omamobile/phone-ssh/known_hosts under
+  # XDG_DATA_HOME when that is an absolute path, else under ~/.local/share
+  # (the XDG base-directory rule: a relative XDG_DATA_HOME is invalid and
+  # ignored). Without either (no HOME), or when the directory can't be made,
+  # there is no pin file: the call goes out without a host-key check and
+  # says so, below.
+  pin=""
+  data_home=${XDG_DATA_HOME:-}
+  [[ $data_home == /* ]] || data_home=${HOME:+$HOME/.local/share}
+  if [[ -n $data_home ]]; then
+    pin=$data_home/omamobile/phone-ssh
+    # UserKnownHostsFile is read again as ssh_config, so the path must be
+    # literal, as an explicit known-hosts file's must be.
+    case $pin in
+      *$'\n'*|*$'\r'*|*%*|*'${'*)
+        echo 'phone-ssh: OMAMOBILE_SSH_KNOWN_HOSTS=tofu: XDG_DATA_HOME (or HOME) has a line break, % or ${, which OpenSSH would expand in the pin file'"'"'s path' >&2
+        exit 1 ;;
+    esac
+    if mkdir -p -- "$pin" 2>/dev/null; then
+      chmod 700 -- "$pin" 2>/dev/null || :
+      pin=$pin/known_hosts
+    else
+      pin=""
+    fi
+  fi
+fi
+alias=${OMAMOBILE_SSH_HOST_KEY_ALIAS:-}
+config=${OMAMOBILE_SSH_CONFIG:-}
+interface=${OMAMOBILE_SSH_INTERFACE:-auto}
+connect_timeout=${OMAMOBILE_SSH_CONNECT_TIMEOUT:-6}
+[[ $connect_timeout =~ ^[1-9][0-9]*$ ]] || {
+  echo 'phone-ssh: OMAMOBILE_SSH_CONNECT_TIMEOUT must be a positive integer' >&2; exit 1;
+}
+proxy=""
+proxy_helper=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/phone-ssh-proxy
+case $interface in
+  off) interface="" ;;
+  auto)
+    interface=""
+    if [[ $target == root@172.16.42.1 && $config == /dev/null && -f $proxy_helper ]]; then
+      interface=$(python3 "$proxy_helper" --discover)
+    fi ;;
+  *)
+    [[ $config == /dev/null ]] || {
+      echo 'phone-ssh: interface binding requires explicit OMAMOBILE_SSH_CONFIG=/dev/null' >&2; exit 1;
+    } ;;
+esac
+if [[ -n $interface ]]; then
+  proxy=$(python3 "$proxy_helper" --command "$interface" "${target##*@}" "$connect_timeout")
+fi
+[[ -z $alias || ( $alias != -* && $alias =~ ^[a-zA-Z0-9._:-]+$ ) ]] || {
+  echo 'phone-ssh: invalid OMAMOBILE_SSH_HOST_KEY_ALIAS' >&2; exit 1;
+}
+custom=0
+path="${XDG_RUNTIME_DIR:-/tmp}/omamobile-ssh-%C"
+if [[ $target != root@172.16.42.1 || -n $key$known$alias$config$interface || $tofu == 1 ]]; then
+  custom=1
+  # OpenSSH's %C omits identity/trust policy. Normalize explicit paths and
+  # include contents so cwd changes and key rotations never reuse a master.
+  # Trust-on-first-use is a context of its own, by mode and pin file: a
+  # master opened without the check, or pinned to another file, never
+  # carries a call made with it. Python 3 is required only here.
+  normalized=$(python3 - "$target" "$key" "$known" "$alias" "$config" "$interface" "$proxy_helper" "$tofu" "$pin" <<'PYCONTEXT'
+import hashlib, os, sys
+from pathlib import Path
+h = hashlib.sha256(); h.update(sys.argv[1].encode() + b'\0')
+if sys.argv[4]:
+    h.update(sys.argv[4].encode() + b'\0')
+if sys.argv[8] == '1':
+    h.update(b'host-key\0tofu\0' + os.fsencode(sys.argv[9]) + b'\0')
+paths = []
+for label, value in zip(('identity', 'known-hosts'), sys.argv[2:4]):
+    if any(token in value for token in ('\n', '\r', '%', '${')):
+        sys.exit('phone-ssh: file paths must be literal, without newlines or OpenSSH expansion tokens')
+    path = Path(value).expanduser().resolve() if value else None
+    paths.append(str(path) if path else '')
+    h.update((str(path) if path else '').encode() + b'\0')
+    if path:
+        try:
+            if not path.is_file():
+                raise OSError('not a regular file')
+            h.update(path.read_bytes())
+        except OSError:
+            sys.exit('phone-ssh: cannot read explicit ' + label + ' file')
+    h.update(b'\0')
+config = sys.argv[5]
+config_path = ''
+if config:
+    if any(token in config for token in ('\n', '\r', '%', '${')):
+        sys.exit('phone-ssh: config path must be literal, without newlines or OpenSSH expansion tokens')
+    path = Path(config).expanduser().resolve()
+    config_path = str(path)
+    try:
+        if path != Path('/dev/null') and not path.is_file():
+            raise OSError('not a regular config file')
+        contents = path.read_bytes()
+    except OSError:
+        sys.exit('phone-ssh: cannot read explicit SSH config file')
+    h.update(b'config\0' + config_path.encode() + b'\0' + contents + b'\0')
+if sys.argv[6]:
+    helper = Path(sys.argv[7]).resolve()
+    h.update(b'transport\0' + sys.argv[6].encode() + b'\0' + str(helper).encode()
+             + b'\0' + helper.read_bytes())
+# Includes referenced by a config are interpreted by OpenSSH; callers changing
+# included policy should use --fresh. We fingerprint this explicit file only.
+print(*paths, config_path, h.hexdigest()[:12], sep='\n')
+PYCONTEXT
+  )
+  key=${normalized%%$'\n'*}
+  normalized=${normalized#*$'\n'}
+  known=${normalized%%$'\n'*}
+  normalized=${normalized#*$'\n'}
+  config=${normalized%%$'\n'*}
+  context=${normalized#*$'\n'}
+  # Keep %C for the effective HostName/Port resolved from ssh_config. The
+  # short policy hash leaves room for OpenSSH's temporary 17-byte suffix.
+  path="${XDG_RUNTIME_DIR:-/tmp}/omamobile-ssh-$context-%C"
+fi
+# A slow USB link setup can delay the first handshake.
+opts=(-o LogLevel=ERROR -o "ConnectTimeout=$connect_timeout")
+[[ -z $proxy ]] || opts+=(-o "ProxyCommand=$proxy")
+[[ -z $config ]] || opts+=(-F "$config")
+unchecked=0
+if [[ -n $known ]]; then
+  # This -o value is parsed again as ssh_config: protect spaces and quotes.
+  quoted=${known//\\/\\\\}
+  quoted=${quoted//\"/\\\"}
+  opts+=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=\"$quoted\"")
+elif ((tofu)) && [[ -n $pin ]]; then
+  # This -o value is parsed again as ssh_config: protect quotes and
+  # backslashes, as the explicit file's above.
+  kh_quoted=${pin//\\/\\\\}
+  kh_quoted=${kh_quoted//\"/\\\"}
+  opts+=(-o StrictHostKeyChecking=accept-new
+    -o "UserKnownHostsFile=\"$kh_quoted\"")
+elif ((tofu)); then
+  # Pinning was asked for and can't be had: no HOME, or the directory could
+  # not be made. The connection is kept, without a host-key check, and says
+  # so, since nothing else would show that the pin was skipped.
+  echo 'phone-ssh: OMAMOBILE_SSH_KNOWN_HOSTS=tofu: no pin file could be made, so this call goes out without a host-key check' >&2
+  opts+=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+  unchecked=1
+else
+  # The default keeps today's behavior (no host-key state): the USB address
+  # is answered by several SSH servers by design (the initramfs's dropbear
+  # makes a fresh key each boot; the installed system has its own), so a pin
+  # keyed on the address would lock our own tools out.
+  opts+=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+  unchecked=1
+fi
+[[ -z $key ]] || opts+=(-o IdentitiesOnly=yes -i "$key")
+[[ -z $alias ]] || opts+=(-o "HostKeyAlias=$alias")
+case ${1:-} in
+  --fresh) shift; opts+=(-o ControlMaster=no -o ControlPath=none) ;;
+  --stop) exec ssh "${opts[@]}" -o ControlPath="$path" -O exit "$target" 2>/dev/null ;;
+  *)
+    # Keepalives end a master whose phone rebooted within about 6 s, so
+    # calls after a reboot don't wait on a dead connection.
+    if [[ ${OMAMOBILE_SSH_SHARE:-0} == 1 ]]; then
+      opts+=(-o ControlMaster=auto -o ControlPath="$path"
+        -o ControlPersist=60 -o ServerAliveInterval=2 -o ServerAliveCountMax=3)
+    elif ((custom)); then
+      # A user's ssh_config may enable sharing globally. Explicit identity
+      # and trust options must apply to a new connection unless requested.
+      opts+=(-o ControlMaster=no -o ControlPath=none)
+    fi ;;
+esac
+if ((unchecked)) && [[ -n $alias ]]; then
+  echo 'phone-ssh: OMAMOBILE_SSH_HOST_KEY_ALIAS has no effect while host-key checking is off (set OMAMOBILE_SSH_KNOWN_HOSTS to a file, or to tofu)' >&2
+fi
+exec ssh "${opts[@]}" "$target" "$@"

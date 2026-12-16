@@ -1,0 +1,632 @@
+# SPDX-License-Identifier: 0BSD
+#
+# Omamobile build of libcamera for the Pixel 7 Pro (gs201 CSIS receiver).
+#
+# Derived from Arch Linux's libcamera PKGBUILD, tag 0.7.2-4
+# (https://gitlab.archlinux.org/archlinux/packaging/packages/libcamera, 0BSD),
+# which Arch Linux ARM builds unchanged for aarch64. Omamobile changes:
+#  - 0001-pipeline-simple-Add-the-Google-gs201-CSIS-receiver.patch: one
+#    entry in the simple pipeline handler's supportedDevices table, so a
+#    media device whose driver is "gs201-csis" is matched, with the software
+#    ISP on (device/cheetah/CAMERA-PLAN.md, 5.2). Send upstream together
+#    with the kernel driver; drop it once libcamera ships the entry.
+#  - aarch64 only. Pipelines simple and uvcvideo (USB cameras through
+#    USB-C), IPA simple only: none of the other aarch64 pipelines (rkisp1,
+#    rpi/*, imx8-isi, mali-c55) can match on this phone, and a smaller
+#    native build.
+#  - softisp-gpu forced on, so a missing EGL fails the build instead of
+#    silently leaving the GPU debayer out. At runtime the GPU path is
+#    tried first and falls back to the CPU; LIBCAMERA_SOFTISP_MODE=cpu
+#    forces the CPU path.
+#  - No documentation (no libcamera-docs split, no Doxygen, Sphinx or
+#    TeX Live in the build) and no test suite (test=false, no check()).
+#  - werror=false: GCC 16's -Warray-bounds flags libstdc++'s own std::mutex
+#    construction in camera_manager.cpp and log.cpp (a false positive in the
+#    library headers), which -Werror turned into a failed build.
+#  - 0002-libcamera-Add-the-Sony-IMX386-sensor.patch: the IMX386's sensor
+#    helper (black level, the gain model measured in CAM4.3c), properties
+#    and an uncalibrated simple-IPA tuning file (CAMERA-PLAN.md CAM5).
+#  - 0003-ipa-simple-agc-Step-faster-when-far-from-the-target-.patch: the simple
+#    IPA's AGC steps with a proportional gain of 0.1 instead of 0.04 while
+#    the exposure error is above 1, so a dark start settles in about a
+#    second (CAMERA-PLAN.md CAM5.2d).
+#  - 0004-libcamera-Add-the-Samsung-S5KGN1-sensor.patch: the main camera's
+#    sensor helper (black level 64 at 10 bits, gain code / 32), properties
+#    (1.2 um cell, two-frame delays) and a tuning stub.
+#  - 0005-libcamera-software_isp-add-contrast-autofocus.patch (Robin
+#    Snyders): contrast autofocus in the simple IPA. The simple pipeline
+#    hands it the focus lens found through the sensor's ancillary link
+#    (DT lens-focus) and applies its V4L2_CID_FOCUS_ABSOLUTE.
+#  - 0006-software_isp-Focus-on-the-frame-centre-with-statisti.patch: the
+#    sharpness is measured over the centre of the frame; statistics come
+#    every frame on a camera with a lens (every fourth without); the lens
+#    is driven only while Af runs and only on a change; step counts and
+#    range from the tuning file.
+#  - 0007-software_isp-Steadier-contrast-autofocus.patch (cube oakley):
+#    lens settling before samples, a parabola fit of the peak, a smoothed
+#    continuous mode that does not hunt, scans on settled exposure.
+#  - 0008-software_isp-Keep-exposure-white-balance-and-focus-a.patch (cube
+#    oakley): a reconfiguration of the same mode (a still after a
+#    preview) keeps AGC, AWB and focus instead of starting over.
+#  - 0009-software_isp-Take-contrast-and-saturation-defaults-f.patch (cube
+#    oakley): Adjust reads contrast and saturation defaults from tuning.
+#  - 0010-software_isp-Gather-GPU-statistics-over-the-visible-.patch (cube
+#    oakley): with the GPU debayer and an output smaller than the sensor
+#    mode, 3A saw only the top-left corner of the frame.
+#  - 0011-ipa-simple-agc-Add-digital-gain-past-the-sensor-s-li.patch: up to
+#    4x digital gain once exposure and analogue gain are at their limits.
+#  - 0012-ipa-simple-Tune-the-Pixel-7-Pro-s-ultrawide-and-main.patch: Af on
+#    both cameras, the IMX519 colour matrices from libcamera's Raspberry
+#    Pi tuning (BSD-2-Clause) as a stand-in for the IMX386, contrast and
+#    saturation defaults.
+#  - 0013-libcamera-Add-the-Samsung-S5K3J1-and-S5KGM5-sensors.patch: the
+#    front and telephoto cameras' sensor helpers (black level 64 at 10
+#    bits, gain code / 32), properties and tuning files (identity colour
+#    matrix, contrast and saturation defaults, Af on the telephoto).
+#  - 0014-pipeline-simple-Accept-a-sensor-configuration-within.patch: a
+#    sensor mode whose output is within 1% of the stream qualifies, so the
+#    front camera's 1080p video runs its binned mode (1912x1080) instead of
+#    the full-resolution one.
+#  - 0015-ipa-simple-agc-Step-out-of-a-pinned-histogram-quickl.patch: while
+#    nearly every pixel is in the darkest or brightest histogram bin, the
+#    AGC doubles or halves the exposure each step (the front camera took
+#    seconds to brighten from its starting exposure).
+#  - 0016-software_isp-debayer_egl-Destroy-the-EGL-context-whe.patch: the
+#    GPU debayer's EGL context is destroyed at stop; abandoned contexts kept
+#    the last buffers imported, and a camera app leaked 290 MiB of
+#    contiguous memory until starts failed to allocate.
+#  - 0017-ipa-simple-agc-Judge-only-frames-taken-with-the-last.patch: the
+#    AGC judges only frames taken with its last request (and one more), so
+#    a sensor slower than modelled no longer makes it oscillate between a
+#    white and a black picture outdoors; pinned steps x8 and 1/16.
+#  - 0018-ipa-simple-Carry-the-exposure-over-to-another-mode-o.patch: a
+#    switch to another mode of the same sensor (a full-resolution still
+#    from a binned preview) keeps the converged exposure in time and gain
+#    and the white balance, instead of starting at the mode's longest.
+#  - 0019-ipa-simple-agc-Report-the-AE-state.patch: AeState (searching,
+#    converged), so an application can wait for the exposure to settle
+#    before keeping a still.
+#  - 0020-ipa-simple-agc-Add-exposure-compensation.patch: ExposureValue, -2
+#    to +2 stops.
+#  - 0021-ipa-simple-Take-the-sensor-mode-s-timings-at-configu.patch: the
+#    IPA takes the configured sensor mode's line length and pixel rate, so
+#    exposure times are right in every mode.
+#  - 0022-ipa-simple-agc-Support-manual-exposure-time-and-anal.patch:
+#    ExposureTimeMode, AnalogueGainMode, ExposureTime, AnalogueGain and
+#    AeEnable: manual shutter and ISO, and an exposure lock.
+#  - 0023-ipa-simple-awb-Support-manual-white-balance.patch: AwbEnable,
+#    ColourGains and, where the tuning file has a ctCurve (the IMX386),
+#    ColourTemperature.
+#  - 0024-software_isp-Gather-focus-statistics-over-a-window-t.patch: the
+#    focus statistics window moves, with a luminance histogram over it.
+#  - 0025-ipa-simple-Focus-and-meter-on-the-application-s-wind.patch:
+#    AfMetering and AfWindows (tap to focus), and AeMeteringMode (matrix,
+#    spot, centre-weighted) on that window.
+#  - 0026-ipa-simple-af-Support-pausing-continuous-autofocus.patch: AfPause
+#    in continuous autofocus (a focus lock).
+#  - 0027-ipa-simple-Support-FrameDurationLimits.patch: FrameDurationLimits
+#    per configured mode, through VBLANK (60 fps video).
+#  - 0028-software_isp-Correct-lens-shading-with-a-radial-mode.patch: a
+#    radial lens shading correction in the GPU debayer, with coefficients
+#    from the tuning file (LensShading).
+#  - 0029-software_isp-debayer_egl-Add-a-noise-reduction-and-s.patch: a
+#    second GPU pass for luma noise reduction and sharpening.
+#  - 0030-ipa-simple-Add-noise-reduction-and-sharpening.patch: the Detail
+#    algorithm drives that pass, scaled with the gain, and the Sharpness
+#    control.
+#  - 0031-software_isp-Gather-grey-candidates-for-white-balanc.patch: grey-
+#    candidate sums in the statistics.
+#  - 0032-ipa-simple-awb-Use-the-grey-candidates-and-smooth-th.patch: the
+#    grey world over grey candidates, and smoothed gains: no colour cast
+#    from grass or sky.
+#  - 0033-ipa-simple-agc-Protect-the-highlights.patch: the AGC keeps clipped
+#    highlights to about 2% of the picture (10% backlit).
+#  - 0034-software_isp-debayer_egl-Clip-highlights-to-neutral.patch: clipped
+#    highlights fade to neutral instead of cyan.
+#  - 0035-ipa-simple-af-Scan-less.patch: faster autofocus: early stop,
+#    narrower fine scan, local rescans in continuous mode.
+#  - 0036-ipa-simple-agc-Aim-the-mean-luminance-at-20.patch: the AGC aims
+#    the mean linear luminance at 20% of full scale instead of the middle of
+#    a coarse histogram (stills were 1.5 stops bright).
+#  - 0037-ipa-simple-agc-Count-highlights-as-they-come-out.patch: the
+#    highlight cap counts what comes out clipped after the gains and the
+#    tone curve, not the raw top; backlit only with 60% of the picture dark.
+#  - 0038-ipa-simple-agc-Take-a-mode-change-gently.patch: after a mode
+#    change, wait two frames more and move at most a stop on the first
+#    judgement.
+#  - 0039-ipa-simple-Hand-tune-the-Pixel-7-Pro-s-Samsung-senso.patch: a
+#    hand-tuned colour matrix for the Samsung sensors (no chart):
+#    saturation, greens, and the green cast off neutrals.
+#  - 0040-ipa-simple-af-Settle-less-for-fine-steps.patch: fewer settle
+#    frames for fine autofocus steps.
+#  - 0041-ipa-simple-agc-Don-t-climb-back-into-the-clipping.patch: after a
+#    highlight cut the exposure stays under 85% of the one that clipped,
+#    loosening slowly: no bouncing on small bright lights.
+#  - 0042-ipa-simple-Start-a-new-configuration-at-the-carried-.patch: a new
+#    configuration starts the sensor at the carried exposure, set before
+#    streaming (stills from the first frames came out at the mode's longest
+#    exposure).
+#  - 0043-software_isp-debayer_egl-Roll-highlights-off-and-kee.patch: a
+#    highlight shoulder after the colour matrix and hue-preserving gamut
+#    mapping instead of per-channel clipping; the neutral fade only where
+#    the sensor clipped.
+#  - 0044-ipa-simple-agc-Count-clipping-through-the-highlight-.patch: the
+#    AGC counts clipping through the shoulder.
+#  - 0045-ipa-simple-Soften-the-Samsung-sensors-hand-tuned-col.patch: the
+#    hand-tuned Samsung matrix softened by 30%.
+#  - 0046-software_isp-Count-the-samples-the-sensor-saturated.patch: the
+#    statistics count the samples the sensor saturated.
+#  - 0047-ipa-simple-agc-Mind-what-the-sensor-saturates-and-th.patch: the
+#    highlight cap counts sensor saturation and sRGB 240, and grades its
+#    limits by the mean of the rest (lamps, backlit subjects).
+#  - 0048-software_isp-debayer_egl-Fade-sensor-clipped-highlig.patch: the
+#    fade to neutral of sensor-clipped highlights starts at 80%, gently: no
+#    hard ring in a clipped sky.
+#  - 0049-software_isp-Gather-a-histogram-of-each-sample-s-bri.patch: the
+#    statistics gather a histogram of each sample's brightest colour.
+#  - 0050-ipa-simple-agc-Choose-the-exposure-on-the-predicted-.patch: the
+#    AGC chooses the exposure on the predicted output (mean at sRGB 102,
+#    highlights within 2% beyond unsalvageable light sources): no hunting.
+#  - 0051-software_isp-debayer_egl-Add-hue-vibrance-and-a-tone.patch: hue,
+#    vibrance and a shadow-lifting tone curve in the GPU debayer.
+#  - 0052-ipa-simple-Add-the-Look-algorithm-and-tune-it-on-the.patch: the
+#    Look algorithm, tuned for the four cameras on paired daylight shots.
+#  - 0053-software_isp-debayer_egl-Smooth-the-chroma.patch: luma-guided
+#    chroma noise reduction over a 9x9 footprint in the GPU's second pass.
+#  - 0054-pipeline-simple-Pass-the-start-controls-to-the-softw.patch: the simple pipeline hands
+#    the controls Camera::start() gets to the software ISP's IPA with the
+#    first request (the preview kept a burst's manual exposure).
+#  - 0055-software_isp-debayer_egl-Correct-defective-pixels-be.patch: defective
+#    pixel correction before the debayer, on the packed bytes (a hot pixel
+#    on the main camera showed as a magenta spot in every photo).
+#  - 0056-libcamera-Add-the-Samsung-S5KGN8-sensor.patch: the Pixel 9a's main
+#    camera: its black level (64 at 10 bits, measured), linear gain and an
+#    uncalibrated tuning file (it ran with no helper before).
+#  - 0057-ipa-simple-Autofocus-on-the-Pixel-9a-s-main-camera.patch: contrast
+#    autofocus on the Pixel 9a's main camera, through its LC898129 lens driver.
+#  - pkgrel 4.23, so it sorts above Arch Linux ARM's 0.7.2-4.
+#
+# Maintainers of the original: David Runge, Carl Smedstad.
+
+pkgbase=libcamera
+pkgname=(
+  libcamera
+  libcamera-ipa
+  libcamera-tools
+  gst-plugin-libcamera
+  python-libcamera
+)
+pkgver=0.7.2
+pkgrel=4.23
+pkgdesc="A complex camera support library for Linux, Android, and ChromeOS (Omamobile: gs201 CSIS)"
+arch=(aarch64)
+url="https://libcamera.org/"
+_url=https://git.libcamera.org/libcamera/libcamera.git
+makedepends=(
+  cmake
+  git
+  glib2
+  gst-plugins-base
+  gtest
+  libdrm
+  libgcc
+  libglvnd
+  libjpeg-turbo
+  libstdc++
+  libtiff
+  libyaml
+  libyuv
+  meson
+  pkgconf
+  pybind11
+  python-jinja
+  python-ply
+  python-pyyaml
+  qt6-base
+  qt6-tools
+  sdl2
+  systemd
+)
+source=(
+  "git+$_url#tag=v$pkgver"
+  "$pkgbase-fix-python3.14-macro-redefinition.patch"
+  0001-pipeline-simple-Add-the-Google-gs201-CSIS-receiver.patch
+  0002-libcamera-Add-the-Sony-IMX386-sensor.patch
+  0003-ipa-simple-agc-Step-faster-when-far-from-the-target-.patch
+  0004-libcamera-Add-the-Samsung-S5KGN1-sensor.patch
+  0005-libcamera-software_isp-add-contrast-autofocus.patch
+  0006-software_isp-Focus-on-the-frame-centre-with-statisti.patch
+  0007-software_isp-Steadier-contrast-autofocus.patch
+  0008-software_isp-Keep-exposure-white-balance-and-focus-a.patch
+  0009-software_isp-Take-contrast-and-saturation-defaults-f.patch
+  0010-software_isp-Gather-GPU-statistics-over-the-visible-.patch
+  0011-ipa-simple-agc-Add-digital-gain-past-the-sensor-s-li.patch
+  0012-ipa-simple-Tune-the-Pixel-7-Pro-s-ultrawide-and-main.patch
+  0013-libcamera-Add-the-Samsung-S5K3J1-and-S5KGM5-sensors.patch
+  0014-pipeline-simple-Accept-a-sensor-configuration-within.patch
+  0015-ipa-simple-agc-Step-out-of-a-pinned-histogram-quickl.patch
+  0016-software_isp-debayer_egl-Destroy-the-EGL-context-whe.patch
+  0017-ipa-simple-agc-Judge-only-frames-taken-with-the-last.patch
+  0018-ipa-simple-Carry-the-exposure-over-to-another-mode-o.patch
+  0019-ipa-simple-agc-Report-the-AE-state.patch
+  0020-ipa-simple-agc-Add-exposure-compensation.patch
+  0021-ipa-simple-Take-the-sensor-mode-s-timings-at-configu.patch
+  0022-ipa-simple-agc-Support-manual-exposure-time-and-anal.patch
+  0023-ipa-simple-awb-Support-manual-white-balance.patch
+  0024-software_isp-Gather-focus-statistics-over-a-window-t.patch
+  0025-ipa-simple-Focus-and-meter-on-the-application-s-wind.patch
+  0026-ipa-simple-af-Support-pausing-continuous-autofocus.patch
+  0027-ipa-simple-Support-FrameDurationLimits.patch
+  0028-software_isp-Correct-lens-shading-with-a-radial-mode.patch
+  0029-software_isp-debayer_egl-Add-a-noise-reduction-and-s.patch
+  0030-ipa-simple-Add-noise-reduction-and-sharpening.patch
+  0031-software_isp-Gather-grey-candidates-for-white-balanc.patch
+  0032-ipa-simple-awb-Use-the-grey-candidates-and-smooth-th.patch
+  0033-ipa-simple-agc-Protect-the-highlights.patch
+  0034-software_isp-debayer_egl-Clip-highlights-to-neutral.patch
+  0035-ipa-simple-af-Scan-less.patch
+  0036-ipa-simple-agc-Aim-the-mean-luminance-at-20.patch
+  0037-ipa-simple-agc-Count-highlights-as-they-come-out.patch
+  0038-ipa-simple-agc-Take-a-mode-change-gently.patch
+  0039-ipa-simple-Hand-tune-the-Pixel-7-Pro-s-Samsung-senso.patch
+  0040-ipa-simple-af-Settle-less-for-fine-steps.patch
+  0041-ipa-simple-agc-Don-t-climb-back-into-the-clipping.patch
+  0042-ipa-simple-Start-a-new-configuration-at-the-carried-.patch
+  0043-software_isp-debayer_egl-Roll-highlights-off-and-kee.patch
+  0044-ipa-simple-agc-Count-clipping-through-the-highlight-.patch
+  0045-ipa-simple-Soften-the-Samsung-sensors-hand-tuned-col.patch
+  0046-software_isp-Count-the-samples-the-sensor-saturated.patch
+  0047-ipa-simple-agc-Mind-what-the-sensor-saturates-and-th.patch
+  0048-software_isp-debayer_egl-Fade-sensor-clipped-highlig.patch
+  0049-software_isp-Gather-a-histogram-of-each-sample-s-bri.patch
+  0050-ipa-simple-agc-Choose-the-exposure-on-the-predicted-.patch
+  0051-software_isp-debayer_egl-Add-hue-vibrance-and-a-tone.patch
+  0052-ipa-simple-Add-the-Look-algorithm-and-tune-it-on-the.patch
+  0053-software_isp-debayer_egl-Smooth-the-chroma.patch
+  0054-pipeline-simple-Pass-the-start-controls-to-the-softw.patch
+  0055-software_isp-debayer_egl-Correct-defective-pixels-be.patch
+  0056-libcamera-Add-the-Samsung-S5KGN8-sensor.patch
+  0057-ipa-simple-Autofocus-on-the-Pixel-9a-s-main-camera.patch
+)
+sha512sums=('a5656356617a01a7e8feb535380869d38b7c58139c7f99385af355629d3e1927bbd8847f7bec755c753c72f6b065df76de53c15f9af2e5901e83e7a144a2ddcd'
+            '8b54cbdf6ed767ae8d52a14480a4653f4f3a1c2187c4ccf7ceb65eaa60c819cce514122591d6e0c2dfc39d7482739f8fdd4090dbaf63701445510eefc88fb19f'
+            'b2ce83a9124699c850f20b0b68046b4b1fab4bfad94c485c7638a1c996d075dc911be9a53b65e3bb719e77dcab97ef169f8661b4312f24a1d320fce3f37e9d61'
+            'f411035b61e777d40b3fffe99df7961750889253f9f58c367d6aba8846021dc0765c224439e104481e5e2484ac394d40039610128ca1a49b11b519d92a9bd5ed'
+            '335a1be1abc221adc59d81c4519a4f337d81295cc977ef03f82c493d9f6969d7457cce0712f2027636097f4eb77e0df35adb8c324bd444326150b39369803c01'
+            '6c9e2d25aa89dd98bd20b773ca53429d7eb84efca6d5df6f7054232e0571d3ee68d65327c88716bfadc6dce034b7aa3cbaf6489ecc90ec8c5f44e4e6af18d36e'
+            'b0d05ca89ea6806294c5534bfe6ff4ec70174cfd1163064549d7eca8d12a9afebe7a68e843cabff720ed68f5f4510d537b5c118f4579839123800a4d669c9eff'
+            '010aec5bd64b769462d56a9e7a52fd809cb885eeeeb826160fc59676bf5d41d25576e6b4ecf7ec111fa39d6d2fd48d3341bd2674cc8c9e713605b2779241dd57'
+            '480a1384253bc925223e91c9c58277c6e95372690d956d249ef603bee91f53a0bbd89556838e872507726361773cde8b6babaf012ac953eb23b98ee406b16cdb'
+            '1054bb75e0a059ff16d0907fbb0d7c9260ea981bf296566de74d8ff365888d1e4b9870bc905f5ea2d6067339e82ae72ec45d945eacac676cb0964d470863116d'
+            'bb369337e2a7c8049c14807facb041965975ba1c92e0cbecca3e65d3e5e10b2a2360a933cf186e0a143b5d1f1a5e8643657da342c89483a0ac098fc7f4d150a1'
+            'fedaa5a68c5dabae88ac3448044472546a422bf29edd6425bc347d96649305f0369f6a4ec64a8b1aa5ced7b5053c4566a5df0b45e09164ee3136cd9bcd861221'
+            '9a20020ddda25158f0b071f6dd1f3e262bc747d4c8dad40a0d7e664a01224ea4053c569f4687b91d383bfa88a4031cb67b06c3e527a4064c39a3a8d1c9464168'
+            '33378946a372a518abd9287f3abc4b5263c9508c5556d4a37db5351e90b825d6a714037fadb1647fad15debee596944d1ec46d22aae64626085507b77fe63fde'
+            'db8f04170d22fa3b60a581e73e3fbc2a4878e6dcf57b038c1fd7b93c1d98bb4652bbc7a36990fcd1f0dd5c1fff43494566bd7e6e2179c4719944affd6b782ae5'
+            '8eea0945915d8780fa87cd75184830c0068f5d1b66e2a26d3e60cb38911e66bebdb86e50a3b57e0ed3ed3824f009a7dca75bba169432af32be1339f84f17f942'
+            '1a77dcd0f93ab3de154160ff94ca9911ab3daafcda1cf154f5501961587e93f7c5b751679461935ba01fc8e8d959dd12362f0875513d33c8fc6d44a2a441c565'
+            '1a2b403e1c15aeef8b3333eab62f5e1eedd50cbe6310198b6809e8338ed3f6c77fa4a95d32b12e917fbb8323d8fae875495187e47c36f9965a2e68dea78851c4'
+            '278e68de17602fa536c58beca1e32a90c9041adf6eccae6ad34ad8f540ff0c39dadb34236cb5b114c4f90d007bdb724a7412be9b54c9b26e22b44f6fcd1daee9'
+            'a3973e9f650532d1bccfaa50a42c57896cf9622f97167de799580d655475dc7fe3a03200721828ced7fe303312aaac1afe7ea64bb2b9bec9b0c75a0ba4c2a534'
+            '1f55b066c37465194e144ed6aef9a6879a273733174f398a5ee692b8f50ce47b96de8706869bd891637496a435d4366e48c0617400de4ac25d2f6d9c8959ff7a'
+            '3658294098268ca16fa5378aa48c4541f82665edaf986fd8665f99d685e16fdf7b9fd711de4dbdb4aacc28f4a297c771330e39135b5295649e3d3245ce4afd62'
+            '2de08b4cb5bcf34ad950f6bf1c4346a3f2b2ca0197d74583c56063f903f8ca17ced01de05dc08015135c2dc28cde3a9ab385b5ccd372a632ff7b5fd58c96c196'
+            'e227a6b8de36bc1161b55f7dbee7682d932b3e1452b74b22a2d818da8dfd7582d74d6b843b0ee556bd06517df8002bf9d48946d6fbcd8a0752b1a29d7a88c4cd'
+            '92276003b4921ddf9155b78e74c5a1f431a5098d37e9a2b843d9f7570adb5c36ad40efa3541c4df7ecb3696c7c44fe50424e50a573dce4b5720b1910aaa101c6'
+            'd426f103663c205680fd66ed4b461cc4cdeb5b2bb7a8daaa73e1ae8932ba0882754c700d1ce098bc69667b236418f1efbf8a166967111b94f79f24795ce2c110'
+            'fc313494db00494352482cc4dcae10069e17433ec59ba7940b61011120406acb4aa1a7d18719c08711b4014eb25b11fedb22c850834486cb5fe512e73652300d'
+            'b5ff30efa3c4530a122b9ba95e759b2aacabf7d23ea5d8c767051e20b04f4e7a939f22f9409d4c67dd46b3b55f8e5eedcb816ed876c56d1a6e103fa9e8f57f9f'
+            'e66972aa0f3eb672102c64edda725172c7dff56a9532546d01f39366824effa818a4027e8f2454395b3e2b32adf3d54917478f5b3a448f2e3196f8b25944c62a'
+            '02fd102e168a5376d0e8c10e5a7168e80bb707de42fa068b71b71f6ce39388efb86bbd15a7657935efa595a21704fe4925e64429448b869df5778c9585204256'
+            'e7259a847b1e68555ab6b322e4a22510ac6971bc676b5e9272ebceca9e278a3294d786aeb343b8aa7acb0afc373fb35b012a569ecfc7d4c0c930c4b19decc153'
+            '84ebedf8af440e51c145f7b76fba1b9569930f359f42209f1de3913c5fe6fa255d4039e5ad9dd4fd09f265a8f3a444e6889dd3d4fb2dc2ff67d628c6443b0559'
+            '215d91d287aa0ba729acc3e990097a1cf0ae0988c785306bd2c1e9e4c5c31f165f1fd4da367e0daded894b4d22c53558b429f4e2fdb9a3d53430dbc8f6c13995'
+            '52286ffa96632d0e48a26ee35b7c34ce2286abcb076d9f52cc3e98444ce2e5d26c63d1c565a3bad911515190f45483ad3c1d85850aee62b20a2daf3128a44c4d'
+            '6b38b6bfc6190932be2c987ae52ce45b5ad1611cdde0bd2da53b6038ec6b3bc1234a150cff5215b4ac9d31307062341527ab13784d841198069a618b9c7a3f25'
+            'cba81016c36fb925e5ce59fb4a70e9461e250d079ab34468a206825d4bddbc2464311a4c2babcf86a983352eff4e8198a5a0e9b82409e0a72a3972faddf51899'
+            'ba96c860e334315150a2eb9805724958f1bc18b12f21cb9debb95ebcc0f3cb7a04f2db0f4b3cdce08c05cc6c9227b7be4d26d238d251f787476c2e93e1773351'
+            'ba6b7c29902f061b2d8521b226e17c115a10ff1ef698a657230ce3f117687ec0bcb048231f3239f25074716faa04feb8afe8275bfb043d8ffd4135512b453f2f'
+            'f42d04abaf090daf90cd973db35f3adf7fcde32dabd40ac05a73d47c698fa2ee5f2ad1b8858db533fb45875923e82bb2f0943c0fd2e1440f017fbd50142d6b8b'
+            'efccf3364101c59e99b472dfe616e519ac34ccafdb71dc5b85f0e3c485c5ef2b3ccbd25fcdedc36ce5666ae4c4662bf0196a53d2a61a0353515df29cae8d1c77'
+            'cab339a4f53c9834ef3a54b29c88147c66729d825e0007531e643f855ef6b49ba668480a5f9430599c50770f76de4e3bfc3f0ea1b0f56c8a56aedcd74c187b8a'
+            'e588bf091033eaada613c94cd7d90920f3c7dcf0c1d06385f4f0a97985c8d6841580884d446d31bd908ce1db7a012709cf81299c8e2d49f855fa6ef7da901fef'
+            '57dd066ad28ee3c9a5eae5cecd523df75d878676fabf7214f2001d7c3cd3b3dfddac491f9dfd5fd76ff108cc26ffe3227ae87e15e189248b8f598b628f2955b9'
+            'e5a6bfbea2cc4377fcdda78189f604c54fb41ea2f27ff43ae41dccee40e7ccc9b11fb43bdebb60f6ed38f48ebb0c7bb718405b16e7490522e85b58b4c9cda053'
+            '4d13a81c98f51b486d05d0a02c7ef89dec98c13e61028aa2802043a5c8d488c52606e85a0f91db451f574168af71a5090075175bdfa08997ce8827999266ef02'
+            '52fdfa4ade0cac8282e784c58c39180436b1c06ad260060d1a77d0ff277990b6d410209677c26848f7fed9fef54763f6323569942eb1861e187d8d093a29ff04'
+            'fb6be4086be070bc2348eaba56cefdf5f71c4ce6019759907b7220d67ef0f146985faeee9fe7c109a6bf07c1d08f76d5761ee0fb78b72127c3a4b5f25705e7f2'
+            '0da493e85c3929d51901f8933a5d318e2e38a35645a13d86e73c5de9990902eeaf22728063badd79cd5a0241a8bd89c232ea5cccf01c7e1850ff2a0743d6e7c0'
+            '89f08252c6d3f9db85644880cb7b03e9dd711aba34e506ca76eb900e67c2a8f5544e6c5a2d498d31ece999844f6e5262b624c5b2dfecd9736f4b290a1164a15a'
+            '533e86dc0de1b7b79567a5997cccf055b2c639b6cf28045622755e6f04345dd1366d7c9f5159258664e9c6f5c8eeef0f1373bf93767776ae67ea71fbce32f4fc'
+            'e7f87eaa5b982575f314de50e13925f5ac74dee673abd570db75dee887d24558f0a293c0667a89078998688ab991d32d21061d47471454c3e5c0393d18ff7b32'
+            '3c7cb02dffdddf161d89b01846d4c98f24afa0308c857c78c8a22269f17361b75951f35ccb69c0dd6ed7bc8621331f225380086ad0565feea28407b37ea99803'
+            'fdb295c9018524f25fc500df9459e98014b0bf8d9edbb31d9eee9bfffd1ed6b34362410d28bb1d37af14b74f7773edf9191515621a109b03bac68b25b193970f'
+            '6ca74dcf19b1df3899ba73b1926bb0de3e5ca37c410233f88dea433b14f7dc1c2ced1bbb2245c3bf7ad34de3f2fab6855b0a0fe2fd7c832ccb3b136aaefd3260'
+            '6717f9f27c9822d5b21fb132b363227d72929ed9e4aa4e0d5521dac1039c101de318672cb25918b963c4b7394bd8a58d85edf418afa61bda7ee3358d482371e4'
+            '8a80d2c8aa85f15c2fde64cbcb1fb9a55f257bb4414007672583e3602dc3897cce82e829ede22de928245b2f142e4aad09deeb06b9d2b6990a45c840e948e898'
+            '4f618bd8f45eb5499dce75be70f62f7091fa61f3121a8067fcb38fcdb9eb778cc1d8f2c94daed0f5f9815bb8da1712f0515e2332544273595df18b1a422a0706'
+            '9bdbac40cf508f2068e4570da62d736509f0ef0617e60723ddcfdfb7f42d04c0d9f856faae52756b74b4d5971e6ada5ac61109f7b411c45a40ccb830b4249ade'
+            'ce713ca43e1a10001d1a433af097d7720448e6bcda7f6ccce6855bf6ac0fae87df0b0507cceab34d39af62cafb2b4861c790b4f156d4e6ec05b070f80f451f4a')
+b2sums=('1dbd3f78f8d9a2484331798b18b871d7585b5928988e91d586366049d85e3f126e7cfc58494400e69feeec99a77894252d582f0d8f183508e5d1b8220e70f3d5'
+        '4a0e24feed22d32b83b0ec49c9a7616b77deb26cae82c17a38b54a81a0468e982852147bc2d5e3b611ba014ddbd7647acfe2e68591542420da73945ba1c0d6c2'
+        'cba8b638543a16bf80c2ae7dc0737f3874476fd1ff694639b459184725848e193518778d0336eef3d55ba4329d9bc63981d0aa8d8d9b5507c9ade4f17f7f407d'
+        'e34fd19745efb4bc5f316e2e7d4b7c76ecf49f77b5e2b4db9344fff6f91f9eab1644bf75765c667f244ef9571d95c6bc34ea7a73712cdd4c7fac96f50c737885'
+        'ecb595dd14251d4669dcdb1c03fb0e20dfeea6132e1589a904ff8650230ab6165ef48e8b1ead2f5290864fcd3f28437085ae5e2e9e7811b17375d4033189e065'
+        '51e0e49e9c563142c3ef7421d0985be8136162283ee080e20d049c432e3e11f7108a34a2e4bced47381243547bc1ba1c57a9a24702968effb9d10310aaa880be'
+        '27bff11aa8a67b0c02292020f22ffa0869c3e687899b192bd120b02fc07803d3b40d8177606690448a4fd339a8e3207e5eabedac27d2a9d70f200fec902c61a8'
+        '1cce61e04928812d3b28f17c92b6baa2fa602f869d65957dbd17255f23aeb95623e6a910c13942ba9cbf76bbc7656bad151dbc1b8a25425c5ff6d75d4ff907ef'
+        '31d06400e43d8795dfdd59576824a95cb340797639436f6e62eecb286139fe1e5482903283dff5c76aa83845abf28ad562db678509fd8bd6bb4a4ba0bca8ca41'
+        '700d9a72a6d301ef3ccecfcac28ec47ca53237ac9586a3cc70ea9e4ac4f435e3cc8fb4b6a1732fb6070207d1f42ade1cb87a42f8d7701469e956076c2fb1ea6c'
+        '45be6887ac1330a99f682cad68119404db249a8145460c9f71dbfa4f8a7d0eb957e4ba42d5b2ca5cefbe5e043a9cd0a51cbfe746ff223582007e3e017335553c'
+        '785ccc1efc1c3c553d149a1bf051b8abba1ab6746fbd6e6ff44cff27476f8eb0b2529a89c66f85bdb868173ec1acd1ec040415b203fd4b1d4f696e6894d3e305'
+        '25a43398a633fecdef47cae6fe86bc3aa59bc929c2b196e2b1f5c45929df3d2019b5646401a12df5c6c38d2186e3beb17bd162150e5d696e5a555c383f63b617'
+        '661cc5d7a92a81cb01356e9801d70a9560eda11837edbe1168f1b56caf42ea72a326c3580bd5113d141b658db081fa3a1ce8e1a3df0401e74b3ecf2fd0ddc0f4'
+        'a2a54a97ca9bd5526908986a19e51ea234db94b5f0104f2bab6adfcc8faf6ed2c9e399ed751ca06e8d7580fd413e1e0ced5c2bd9c90bce1d21805f03ead93020'
+        'd158f3c03ef80ea16fb4d34220859fefaebd377ed83bfe37439b10a2b42a631b2863d16d2e2d4404cd45a21a183242c38e2375fc1efbdd28c288be112fd94de5'
+        '81fe90074e5fcf9fda22be47bb1d61c669726144ede638179ac62c17b2525cd2c51bfab2e29c7e4a26436b8abb9979eda70c32a0809190e0db0d9823da202068'
+        'aa729f6fd9c7924581faf8fde6755e42814494aa6f98c4481c31988f6c615bcf891c1aca80846d8b112ce7d19dcc23ff2031ad25619c32693128b3398b88b5c0'
+        '1931f4fc7a5aa1a93a8db860f7e29353f731fdec128030376a5fba0cd6d4edded05409e0553858c9178e5f0ab7f7e80801b15ca2ff768a45f7515d6b7b6f1659'
+        'b0cffd89cc82f01d4c94687a136275a3fd23a36c3ca0448b3fb905f0abc83e2924fce76577b0f8c396c7741dc4a6ece68c7d80f4192dbd3bdc3f3c644adc74ab'
+        'd67f15d30bcf284f80b561bec3231e1ab6702590c527b78db1af3aa5c4ca2f294c1c2154ba3878bab1fec247fe6b9bc628658c7ab16d66c0a0f5889e07cc285b'
+        '9346404c363ba9a4db5dd80a01f8cef439684a80441c03c267a9afc7334cf0b8bccb094dad7f016c0ea0c17f6f27eb3eed6f22b49c0f9cf5420f9a4eb0980879'
+        'ea5e8db977f9a8382a967f4b118f803bf3e219aea8b873dabe6a34298e10cf50db6f6cc197f669a754365871b0baeaad08d26a8982b5854400efe7470836f2ab'
+        '136ae032fda94b58e47e3cf0a98c313dfc280b9b923f693870d94ea707895147a7569990275314e030fdf14c7e05c7fcfafca4661a0be2adb74ccf2756c9a140'
+        '08ed601e6f24683559b16936a7cd4026a36803b46c6fb3ee58cf8cd85eae9963812618fdc3233e9bcd11bc1b5c205c03d316ac323d4372a76d5fc30c9a531bd2'
+        '0ac682b2309802846c816c00405abca7e4f7c5ff123320026db7d164f867cbb2d58e4991d8a09fda7bbfd3bea36784c68378b5ea43375d0058e06c0209effccd'
+        'cbf867153c8767742bd053d00105c62e083abfab8c54491eba1f9ad845aa2272a9d196402144ac3176b03a77f7aacd91a1a28892cc2dc2f2f64e473353938825'
+        '58d34c3fb401164fb5cc5a139f31d6a941b00cb0ddacbedd220eb38f00c90e7a4fc5269f7c18046dce8ca0eaebb9fd4099faf798e32170274f5a99b5aece66b8'
+        'a4e7cdf1c55ad5f58edf7b260d909ba832e749b772ad8b32ced53f1ac2366cfa69ad631a180cf6149841e900f9f4f352edfd50460bf222a20e80f919b89218a6'
+        '7732a997d2dd0296c348938d20c0a31a2a4fcd042852739a4130d622804e2ccdee656815767840d1f538132bb6d3315de61ae0b0e8ff239823abddf7e04d8b8c'
+        '2a76f3cc17b399ac99ac9c3cf20e2455c32ac27d835ddd4b254ca8f4a94b2703264771a8de2bd99cb93fe331e115ce161ad9f4423dd2fa7a5ac93c75d213f62f'
+        '1e2edda1ee12cc9eae3e6c7cc4b88e72f9d017eedf12dffb56cb17468605d68dd116c1e1e47214b560caadfd9dc7459a8d79fc89f16f803ab18d2dc9c0aefc8e'
+        'dabec63ff77f3a831ce25c2337f0681163bcc540f4882046853491db441537ef676be3f96330c723998d1c53b6ce82d1d017faaeafd25f0f7dd3cdf4a30cbad2'
+        'fdd38af760b43cfd622d574bd75fd21fcc726434e09bfc196fc3a538a919751192c58d1d7b80b09b166671a290370317afd01d213b6a900185c715c7e62f1451'
+        '53239461ed9401446e4edff8246acd08815ed8a41dc80b91be285a9c46c04a7bc7dbe0200bf18ac8a6c2ee151cf67f675b6a4c818fa048721fe8b89975e87ae6'
+        'e4eeb6bfea8bf783efe1fa5bfd7070779642571c77e3fe9ca3219c5c672346cb7b6e3bd48813ac19d5c17b5ba804ce03c6d934a53667ab62c9346ab5921b9f8d'
+        'c62f58914295fb1bebc7ef25b0d2ea9108a8e30157193304718ab5e6390d44968575dda673a0c7b019b301aad5f4dcf563934d4ff162102ce5b0965e8dab0d1d'
+        'cc3324cea808b4db4302e59dd7715dac26931935c2a7d1e1f9e4912e0c6daed9903cf8d096db1d30edfbd834b9e180a0b27389d7676af9cd657edcdec85ecab0'
+        '92961bb6d203f789b4d797725f91edc8bf8d5be8d2bb6e6e3ade29f08e5d874b9b3f3b7d8ae26e93abe8e749c2479b3718d5f34f83c5da6421d45d4f822f80b2'
+        'ec14c971829acc0818d141d9540cfac175721c9e2953cf532f72710f0ac74f0f964473983ed0311709da20834bf668f520fb7be116320dc1c878f2ea495ab807'
+        'ffb12999bc5b153b509b6a26fd14d9834ac8452b335df75b1e9ef24922f67430d21f842aa04e35ef7b59ae8b335792ee748d6ff20ba26e5e08586b679dd41576'
+        'f423af18a23c8dfcb3dbcc9c08e8b857b73d62f0f38c5639fe6ad82002cef9adf35399b10bd727b7c232147e73b4949fd9738540433e328585bb379ad0544549'
+        'fb9ac06188b1ab0c4bb32426adaed388b3aa4aab1ce8548a43b8ae27368391634aa7f9eefac66b31e342d108e6ff8933e3c74f4c574cbdb0d3fca412b3ed19df'
+        '0ba85dd36e6dee3f56f1816226b73721691535f23f3cff17894d16c21988cc0e20dd15ad5195565f1d90ef5281f4d54ffe01d9b95ff10468ccad217cca28d863'
+        '998d7cc1b0ff376bc5b8898f48650f10f139f9c557eb837bef0ee7caf1578d70352e27ede19889809b5a95ffc7a448fd383626221b5b5e3f389b04037d9dd6bf'
+        '4aa9f21f6c5525e702e14396c4c702fcb248f5067305706adf4ede327986cd30b40014b1df5d53dcd86aac30133c60bdd0ca07f7ee593a7637e1d0315e4b3965'
+        'c57614a0877127c12e72ad606d6c4dba72a51aedfe968eb9f538717b88a6413c90f70c5609cd0a39c5babe4d017c1de94a137287ade723a6bd5890237e9dca5a'
+        'f260e114bfbcbe570bb8dd8033e99ff93605b47605aa773501c5ae008b373b590cbf084bdd84e170df25562b2cbc625d2c198c3814a6457800fccebabd523531'
+        '493c78f1113070fcf5d8bbee2bd05325d81bca1dc905da55be7ff00a324020f11a9d196109470eaf15d209343e4ff15b3e032bb63504bc263c53ad297df376b3'
+        '418d2dda620ebb4f8d961027566aabd6762ddc8f2f30f52f763af0aefbcbebe48a137e32aa4c1991c49c07ea736760fc27bb6c498f93c9129c653e041a80a79a'
+        'a47775635f1dce6efd40a8e10503c3ea1a0168d24212a2bb45a6df16dee5bb3cad5182cdd2915de7a2ef4cdf6ebf94ac357788d7f31e355cfb52a8dddba98a7a'
+        '98d6b5ea44d55bb437ed27ba1d89cdb325e35f11df9636006513c1792cf613ef33864132e1ee519c250ae38bf8e2a1407d0fca11c844acf626cfbd70c7406719'
+        '5ada67dd76bfd218684084ed6091102c92a31103bcd111704eb92b42f6b42ffa560c96450d4a3127f6c46ca14a5a56e8d39079640ac2c0109e546ee078dc3a3a'
+        '98b3ed491c6fe02c20bc5bcc8f0801a91ad8b257f93ccf1ca620552764f0c11006696d37d624b5f5679a1e69ad2c69f216c2454b6cc0082cce72ed15d6273a4f'
+        'b27b0e12bd345b8590d26cc1401f9cff8fd0777ba40a2d186e3db5e98edae84c8eb54fdf9c9bccd5c301d170907272a77cfd66bc40387a5bf5aaf15c8faad69b'
+        '63c4bc9556ee28ea34f246ebe2c87a59f5dd50e56218ed5a9e2bb95af16d06672561b0981e3e0475cd885a7b7b8c4112cf203710e7e126cbf9de62e28b6a567f'
+        'd58a82be4991c6b4d46be10d0c2c21e7c4a5898c0f997bf64bc2b21702c5071e8e04020faf1389e7091b2f9060a71f41f3f15d8d7b491a167fef650588ecf889'
+        '82d09fef3abf67f5c3c6905d056faba7ba6b20edc3d9f6aa887d50c4372a2af770517e8974a53c3fd460fd0eec045804a3cf64191cfe966ec7fc11d23a61426a'
+        '1269473d5f4c8b327560312d1793f9f559bf82e178ecb35bb811d40ecdc5768ee803b27387951cfe62b070f6e60920f84ad669d246dcd0ad1732e3ba6b7f7e7b')
+
+_pick() {
+  local p="$1" f d; shift
+  for f; do
+    d="$srcdir/$p/${f#$pkgdir/}"
+    mkdir -p "$(dirname "$d")"
+    mv "$f" "$d"
+    rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")"
+  done
+}
+
+prepare() {
+  cd $pkgbase
+  patch -Np1 < ../$pkgbase-fix-python3.14-macro-redefinition.patch
+  patch -Np1 < ../0001-pipeline-simple-Add-the-Google-gs201-CSIS-receiver.patch
+  patch -Np1 < ../0002-libcamera-Add-the-Sony-IMX386-sensor.patch
+  patch -Np1 < ../0003-ipa-simple-agc-Step-faster-when-far-from-the-target-.patch
+  patch -Np1 < ../0004-libcamera-Add-the-Samsung-S5KGN1-sensor.patch
+  patch -Np1 < ../0005-libcamera-software_isp-add-contrast-autofocus.patch
+  patch -Np1 < ../0006-software_isp-Focus-on-the-frame-centre-with-statisti.patch
+  patch -Np1 < ../0007-software_isp-Steadier-contrast-autofocus.patch
+  patch -Np1 < ../0008-software_isp-Keep-exposure-white-balance-and-focus-a.patch
+  patch -Np1 < ../0009-software_isp-Take-contrast-and-saturation-defaults-f.patch
+  patch -Np1 < ../0010-software_isp-Gather-GPU-statistics-over-the-visible-.patch
+  patch -Np1 < ../0011-ipa-simple-agc-Add-digital-gain-past-the-sensor-s-li.patch
+  patch -Np1 < ../0012-ipa-simple-Tune-the-Pixel-7-Pro-s-ultrawide-and-main.patch
+  patch -Np1 < ../0013-libcamera-Add-the-Samsung-S5K3J1-and-S5KGM5-sensors.patch
+  patch -Np1 < ../0014-pipeline-simple-Accept-a-sensor-configuration-within.patch
+  patch -Np1 < ../0015-ipa-simple-agc-Step-out-of-a-pinned-histogram-quickl.patch
+  patch -Np1 < ../0016-software_isp-debayer_egl-Destroy-the-EGL-context-whe.patch
+  patch -Np1 < ../0017-ipa-simple-agc-Judge-only-frames-taken-with-the-last.patch
+  patch -Np1 < ../0018-ipa-simple-Carry-the-exposure-over-to-another-mode-o.patch
+  patch -Np1 < ../0019-ipa-simple-agc-Report-the-AE-state.patch
+  patch -Np1 < ../0020-ipa-simple-agc-Add-exposure-compensation.patch
+  patch -Np1 < ../0021-ipa-simple-Take-the-sensor-mode-s-timings-at-configu.patch
+  patch -Np1 < ../0022-ipa-simple-agc-Support-manual-exposure-time-and-anal.patch
+  patch -Np1 < ../0023-ipa-simple-awb-Support-manual-white-balance.patch
+  patch -Np1 < ../0024-software_isp-Gather-focus-statistics-over-a-window-t.patch
+  patch -Np1 < ../0025-ipa-simple-Focus-and-meter-on-the-application-s-wind.patch
+  patch -Np1 < ../0026-ipa-simple-af-Support-pausing-continuous-autofocus.patch
+  patch -Np1 < ../0027-ipa-simple-Support-FrameDurationLimits.patch
+  patch -Np1 < ../0028-software_isp-Correct-lens-shading-with-a-radial-mode.patch
+  patch -Np1 < ../0029-software_isp-debayer_egl-Add-a-noise-reduction-and-s.patch
+  patch -Np1 < ../0030-ipa-simple-Add-noise-reduction-and-sharpening.patch
+  patch -Np1 < ../0031-software_isp-Gather-grey-candidates-for-white-balanc.patch
+  patch -Np1 < ../0032-ipa-simple-awb-Use-the-grey-candidates-and-smooth-th.patch
+  patch -Np1 < ../0033-ipa-simple-agc-Protect-the-highlights.patch
+  patch -Np1 < ../0034-software_isp-debayer_egl-Clip-highlights-to-neutral.patch
+  patch -Np1 < ../0035-ipa-simple-af-Scan-less.patch
+  patch -Np1 < ../0036-ipa-simple-agc-Aim-the-mean-luminance-at-20.patch
+  patch -Np1 < ../0037-ipa-simple-agc-Count-highlights-as-they-come-out.patch
+  patch -Np1 < ../0038-ipa-simple-agc-Take-a-mode-change-gently.patch
+  patch -Np1 < ../0039-ipa-simple-Hand-tune-the-Pixel-7-Pro-s-Samsung-senso.patch
+  patch -Np1 < ../0040-ipa-simple-af-Settle-less-for-fine-steps.patch
+  patch -Np1 < ../0041-ipa-simple-agc-Don-t-climb-back-into-the-clipping.patch
+  patch -Np1 < ../0042-ipa-simple-Start-a-new-configuration-at-the-carried-.patch
+  patch -Np1 < ../0043-software_isp-debayer_egl-Roll-highlights-off-and-kee.patch
+  patch -Np1 < ../0044-ipa-simple-agc-Count-clipping-through-the-highlight-.patch
+  patch -Np1 < ../0045-ipa-simple-Soften-the-Samsung-sensors-hand-tuned-col.patch
+  patch -Np1 < ../0046-software_isp-Count-the-samples-the-sensor-saturated.patch
+  patch -Np1 < ../0047-ipa-simple-agc-Mind-what-the-sensor-saturates-and-th.patch
+  patch -Np1 < ../0048-software_isp-debayer_egl-Fade-sensor-clipped-highlig.patch
+  patch -Np1 < ../0049-software_isp-Gather-a-histogram-of-each-sample-s-bri.patch
+  patch -Np1 < ../0050-ipa-simple-agc-Choose-the-exposure-on-the-predicted-.patch
+  patch -Np1 < ../0051-software_isp-debayer_egl-Add-hue-vibrance-and-a-tone.patch
+  patch -Np1 < ../0052-ipa-simple-Add-the-Look-algorithm-and-tune-it-on-the.patch
+  patch -Np1 < ../0053-software_isp-debayer_egl-Smooth-the-chroma.patch
+  patch -Np1 < ../0054-pipeline-simple-Pass-the-start-controls-to-the-softw.patch
+  patch -Np1 < ../0055-software_isp-debayer_egl-Correct-defective-pixels-be.patch
+  patch -Np1 < ../0056-libcamera-Add-the-Samsung-S5KGN8-sensor.patch
+  patch -Np1 < ../0057-ipa-simple-Autofocus-on-the-Pixel-9a-s-main-camera.patch
+
+  # add version, so that utils/gen-version.sh may rely on it
+  printf "%s\n" "$pkgver" > .tarball-version
+}
+
+build() {
+  local meson_options=(
+    -D pipelines=simple,uvcvideo
+    -D ipas=simple
+    -D softisp-gpu=enabled
+    -D documentation=disabled
+    -D v4l2=enabled
+    -D tracing=disabled
+    -D test=false
+    -D werror=false
+  )
+
+  arch-meson $pkgbase build "${meson_options[@]}"
+  meson compile -C build
+}
+
+package_libcamera() {
+  license=(
+    Apache-2.0
+    CC0-1.0
+    'GPL-2.0-only WITH Linux-syscall-note'
+    GPL-2.0-or-later
+    LGPL-2.1-or-later
+    'GPL-2.0-or-later WITH Linux-syscall-note OR BSD-3-Clause'
+    'GPL-2.0-or-later WITH Linux-syscall-note OR MIT'
+  )
+  depends=(
+    glibc
+    gnutls
+    libcamera-ipa
+    libelf
+    libgcc
+    libglvnd
+    libstdc++
+    libunwind
+    libyaml
+    libyuv
+    sh
+    systemd-libs libudev.so
+  )
+  optdepends=(
+    'gst-plugin-libcamera: GStreamer plugin'
+    'libcamera-tools: for applications'
+  )
+  provides=(libcamera.so libcamera-base.so)
+
+  meson install -C build --destdir "$pkgdir"
+  install -vDm 644 $pkgbase/LICENSES/{BSD-3-Clause,Linux-syscall-note,MIT}.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+
+  (
+    cd "$pkgdir"
+    _pick $pkgbase-ipa usr/lib/libcamera/
+    _pick $pkgbase-tools usr/bin/{cam,libcamera-bug-report,lc-compliance,qcam}
+    _pick gst-plugin-$pkgbase usr/lib/gstreamer-*
+    _pick python-$pkgbase usr/lib/python*
+  )
+}
+
+package_libcamera-ipa() {
+  pkgdesc+=" - signed IPA"
+  license=(
+    BSD-2-Clause
+    CC-BY-SA-4.0
+    CC0-1.0
+    GPL-2.0-or-later
+    LGPL-2.1-or-later
+  )
+  depends=(
+    glibc
+    libcamera libcamera.so libcamera-base.so
+    libgcc
+    libstdc++
+  )
+  # stripping requires re-signing of IPA libs, so we do it manually
+  options=(!strip)
+
+  strip $pkgname/usr/lib/libcamera/*{.so,proxy}
+  for _lib in $pkgname/usr/lib/libcamera/*.so; do
+    $pkgbase/src/ipa/ipa-sign.sh "$(find build -type f -iname "*ipa-priv-key.pem")" "$_lib" "$_lib.sign"
+  done
+  mv -v $pkgname/* "$pkgdir"
+  install -vDm 644 $pkgbase/LICENSES/BSD-2-Clause.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_libcamera-tools() {
+  pkgdesc+=" - tools"
+  license=(
+    BSD-2-Clause
+    CC0-1.0
+    GPL-2.0-or-later
+    LGPL-2.1-or-later
+  )
+  depends=(
+    glibc
+    gtest
+    libcamera libcamera.so libcamera-base.so
+    libdrm
+    libevent libevent-2.1.so libevent_pthreads-2.1.so
+    libgcc
+    libjpeg-turbo libjpeg.so
+    libstdc++
+    libtiff libtiff.so
+    libyaml
+    qt6-base
+    sdl2
+  )
+  conflicts=("$pkgbase-tests<0.0.1-2")
+  replaces=("$pkgbase-tests<0.0.1-2")
+
+  mv -v $pkgname/* "$pkgdir"
+  install -vDm 644 $pkgbase/LICENSES/BSD-2-Clause.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_gst-plugin-libcamera() {
+  pkgdesc="Multimedia graph framework - libcamera plugin"
+  license=(
+    CC0-1.0
+    LGPL-2.1-or-later
+  )
+  depends=(
+    glib2 libg{lib,object}-2.0.so
+    glibc
+    gst-plugins-base-libs
+    gstreamer
+    libcamera libcamera.so libcamera-base.so
+    libgcc
+    libstdc++
+  )
+
+  mv -v $pkgname/* "$pkgdir"
+}
+
+package_python-libcamera() {
+  pkgdesc+=" - Python integration"
+  license=(
+    CC0-1.0
+    LGPL-2.1-or-later
+  )
+  depends=(
+    glibc
+    libcamera
+    libgcc
+    libstdc++
+    python
+  )
+
+  mv -v $pkgname/* "$pkgdir"
+}

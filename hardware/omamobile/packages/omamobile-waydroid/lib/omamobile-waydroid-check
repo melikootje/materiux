@@ -1,0 +1,256 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Read-only check that this kernel and host can run Waydroid
+# (device/cheetah/WAYDROID-PLAN.md W0/W1). Prints one line per item and exits
+# 1 if anything required is missing. Touches nothing.
+#   omamobile-waydroid-check                 the running kernel (/proc/config.gz)
+#   omamobile-waydroid-check --wait-resolver wait briefly for a host nameserver
+#   CONFIG_FILE=path omamobile-waydroid-check   a .config instead (tests, laptop)
+#   SYSFS_ROOT=dir                      a fake /sys: the render-node check then
+#                                       runs with CONFIG_FILE too (test/all)
+set -uo pipefail
+
+has_non_loopback_nameserver() {
+  local f=$1
+  [[ -r $f ]] || return 1
+  awk '
+    /^[[:space:]]*nameserver[[:space:]]+/ {
+      ns=$2
+      sub(/#.*/, "", ns)
+      if (ns != "" && ns != "127.0.0.53" && ns != "127.0.0.1" && ns != "::1" && ns != "localhost") {
+        found=1
+      }
+    }
+    END { exit(found ? 0 : 1) }
+  ' "$f"
+}
+
+resolvectl_dns_state() {
+  local bin=$1 out
+  command -v "$bin" >/dev/null 2>&1 || [[ -x $bin ]] || return 2
+  out=$("$bin" dns 2>/dev/null) || return 2
+  awk '
+    /:/ {
+      sub(/^[^:]*:/, "")
+      for (i = 1; i <= NF; i++) {
+        ns = $i
+        sub(/#.*/, "", ns)
+        if (ns != "" && ns != "127.0.0.53" && ns != "127.0.0.1" && ns != "::1" && ns != "localhost") {
+          found=1
+        }
+      }
+    }
+    END { exit(found ? 0 : 1) }
+  ' <<<"$out"
+}
+
+wait_resolver() {
+  local resolv_conf=${RESOLV_CONF:-/etc/resolv.conf}
+  local upstream_resolv_conf
+  if [[ -n ${UPSTREAM_RESOLV_CONF+x} ]]; then
+    upstream_resolv_conf=$UPSTREAM_RESOLV_CONF
+  elif [[ $resolv_conf == "/etc/resolv.conf" ]]; then
+    upstream_resolv_conf=/run/systemd/resolve/resolv.conf
+  else
+    upstream_resolv_conf=""
+  fi
+  local resolvectl_bin=${RESOLVECTL_BIN:-}
+  local nm_online_bin=${NM_ONLINE_BIN:-}
+  if [[ $resolv_conf == "/etc/resolv.conf" ]]; then
+    [[ -n $resolvectl_bin ]] || resolvectl_bin=resolvectl
+    [[ -n $nm_online_bin ]] || nm_online_bin=nm-online
+  fi
+  local wait_raw=${RESOLV_WAIT_SECONDS:-15}
+  local wait_seconds deadline resolv_rc
+  if ! [[ $wait_raw =~ ^[0-9]+$ ]]; then
+    echo "FAIL  RESOLV_WAIT_SECONDS must be a non-negative integer" >&2
+    return 2
+  fi
+  wait_seconds=$((10#$wait_raw))
+  if (( wait_seconds > 60 )); then
+    echo "FAIL  RESOLV_WAIT_SECONDS must not exceed 60" >&2
+    return 2
+  fi
+  deadline=$((SECONDS + wait_seconds))
+  while :; do
+    if has_non_loopback_nameserver "$resolv_conf"; then
+      echo "ok    resolver has a nameserver: $resolv_conf"
+      return 0
+    fi
+    resolv_rc=2
+    if [[ -n $resolvectl_bin ]]; then
+      if resolvectl_dns_state "$resolvectl_bin"; then
+        resolv_rc=0
+      else
+        resolv_rc=$?
+      fi
+    fi
+    if (( resolv_rc == 0 )); then
+      echo "ok    resolvectl reports an upstream nameserver"
+      return 0
+    elif (( resolv_rc == 2 )) && [[ -n $upstream_resolv_conf ]] && has_non_loopback_nameserver "$upstream_resolv_conf"; then
+      echo "ok    resolved has an upstream nameserver: $upstream_resolv_conf"
+      return 0
+    fi
+    if [[ -n $nm_online_bin ]] && { command -v "$nm_online_bin" >/dev/null 2>&1 || [[ -x $nm_online_bin ]]; }; then
+      if "$nm_online_bin" -q -t 0 >/dev/null 2>&1; then
+        echo "ok    NetworkManager reports online"
+        return 0
+      fi
+    fi
+    if (( SECONDS >= deadline )); then
+      echo "WARN  no upstream nameserver after ${wait_seconds}s ($resolv_conf); continuing offline" >&2
+      return 0
+    fi
+    sleep 0.5
+  done
+}
+
+case ${1:-} in
+  "") ;;
+  --wait-resolver)
+    if [[ $# -gt 1 ]]; then
+      echo "FAIL: unexpected argument: $2" >&2
+      exit 2
+    fi
+    wait_resolver
+    exit $?
+    ;;
+  *)
+    echo "FAIL: unknown argument: $1" >&2
+    exit 2
+    ;;
+esac
+
+cfg=${CONFIG_FILE:-/proc/config.gz}
+if [[ ! -r $cfg ]]; then
+  echo "FAIL: $cfg not readable (CONFIG_IKCONFIG_PROC)" >&2
+  exit 1
+fi
+if [[ $cfg == *.gz ]]; then config=$(zcat -- "$cfg"); else config=$(cat -- "$cfg"); fi
+
+missing=0
+want() {	# want OPTION y|m|ym WHY
+  local opt=$1 ok=$2 why=$3 v
+  v=$(grep -E "^CONFIG_${opt}=" <<<"$config" | head -n1 | cut -d= -f2)
+  if [[ -n $v && $ok == *"$v"* ]]; then
+    printf 'ok    %-32s %s\n' "$opt=$v" "$why"
+  else
+    printf 'MISS  %-32s %s\n' "$opt=${v:-unset}" "$why"
+    missing=1
+  fi
+}
+
+# Container basics
+want ANDROID_BINDER_IPC y "binder (built in; binder_linux is not a module here)"
+want ANDROID_BINDERFS y "binderfs: Waydroid allocates binder, vndbinder, hwbinder"
+want PSI y "lmkd; without it Android's init reboots the container"
+want MEMFD_CREATE y "ashmem replacement (sys.use_memfd)"
+want CGROUPS y "LXC"
+want CGROUP_FREEZER y "Waydroid's freeze/unfreeze"
+want CGROUP_DEVICE y "the block-device deny rule (lxc-omamobile.conf)"
+want CGROUP_BPF y "cgroup2 device rules are BPF programs"
+for ns in PID_NS NET_NS IPC_NS UTS_NS; do want "$ns" y "LXC namespaces"; done
+want BRIDGE ym "waydroid0"
+want VETH ym "the container's interface"
+want TUN ym "/dev/tun (Android VPN apps)"
+want OVERLAY_FS ym "/var/lib/waydroid/overlay"
+want FUSE_FS ym "Android's /sdcard (FUSE passthrough)"
+# Host NAT: waydroid-net.sh with LXC_USE_NFT=true (Arch's package)
+want NF_TABLES ym "host NAT through nft"
+want NF_TABLES_INET y "table inet lxc"
+want NFT_NAT ym "table ip lxc, postrouting"
+want NFT_MASQ ym "masquerade"
+# Android's netd inside the container: legacy iptables and policy routing
+want NETFILTER_XTABLES_LEGACY y "Android's iptables uses the legacy interface"
+for t in IP_NF_FILTER IP_NF_MANGLE IP_NF_RAW IP_NF_NAT IP6_NF_FILTER IP6_NF_MANGLE IP6_NF_RAW; do
+  want "$t" ym "netd's tables"
+done
+want IP_MULTIPLE_TABLES y "netd's per-network routing (ip rule)"
+want IPV6_MULTIPLE_TABLES y "netd's per-network routing (ip -6 rule)"
+want INET_DIAG_DESTROY y "netd closes a lost network's sockets"
+for m in NETFILTER_XT_MARK NETFILTER_XT_CONNMARK NETFILTER_XT_MATCH_OWNER NETFILTER_XT_MATCH_QUOTA \
+         NETFILTER_XT_MATCH_BPF NETFILTER_XT_MATCH_PKTTYPE NETFILTER_XT_MATCH_U32 \
+         NETFILTER_XT_TARGET_IDLETIMER NETFILTER_XT_TARGET_TCPMSS NETFILTER_XT_MATCH_SOCKET; do
+  want "$m" ym "netd's chains"
+done
+
+# Live state (only when checking the running kernel)
+if [[ -z ${CONFIG_FILE:-} ]]; then
+  if grep -qw binder /proc/filesystems; then echo "ok    binderfs in /proc/filesystems"; else echo "MISS  binderfs not registered"; missing=1; fi
+  if [[ -e /proc/pressure/memory ]]; then echo "ok    /proc/pressure/memory"; else echo "MISS  /proc/pressure/memory (psi=0 on the command line?)"; missing=1; fi
+fi
+
+# The render node: on the running kernel, or under a test SYSFS_ROOT
+sysfs=${SYSFS_ROOT:-/sys}
+if [[ -z ${CONFIG_FILE:-} || -n ${SYSFS_ROOT:-} ]]; then
+  # The GPUs whose render node Android's Mesa can drive: panthor
+  # (Mali-G710, the Pixels; needs "omamobile-waydroid mesa"), found on any
+  # render node as before; and, only on a phone with no panthor node, msm
+  # (Adreno, the OnePlus 7T Pro; freedreno as the vendor image ships it).
+  # Waydroid binds the first render node, and msm's sits on the display
+  # controller (msm_dpu), so for msm an Adreno must also be bound, or the
+  # node has no GPU behind it.
+  render= render_rdev= rdrv= first= first_rdev= first_drv=
+  for r in "$sysfs"/class/drm/renderD*; do
+    [[ -e $r/device/driver ]] || continue
+    rdrv=$(basename "$(readlink -f "$r/device/driver")")
+    if [[ -z $first ]]; then
+      first=/dev/dri/$(basename "$r") first_drv=$rdrv
+      read -r first_rdev < "$r/dev" || first_rdev=
+    fi
+    if [[ $rdrv == panthor ]]; then
+      render=/dev/dri/$(basename "$r")
+      # Its major:minor, as sysfs gives it, to check against lxc-omamobile.conf below
+      read -r render_rdev < "$r/dev" || render_rdev=
+    fi
+  done
+  if [[ -n $render ]]; then
+    echo "ok    $render is panthor"
+  elif [[ $first_drv == msm || $first_drv == msm_dpu ]]; then
+    render=$first render_rdev=$first_rdev
+    if compgen -G "$sysfs/bus/platform/drivers/adreno/*.gpu" >/dev/null; then
+      echo "ok    $render is $first_drv with an Adreno bound (freedreno)"
+    else
+      echo "MISS  $render is $first_drv but no Adreno GPU is bound"; missing=1
+    fi
+  else
+    echo "MISS  no panthor render node (GPU-PLAN.md)"; missing=1
+  fi
+fi
+
+if [[ -z ${CONFIG_FILE:-} ]]; then
+  if mountpoint -q /sys/fs/cgroup && [[ $(stat -fc %T /sys/fs/cgroup) == cgroup2fs ]]; then
+    echo "ok    cgroup2 on /sys/fs/cgroup"
+  else
+    echo "MISS  cgroup2 not mounted on /sys/fs/cgroup"; missing=1
+  fi
+fi
+
+# The device rules in lxc-omamobile.conf Android needs to boot. Runs on the
+# live kernel, or against a test LXC_CONF (and RENDER_RDEV for the render node;
+# test/all) so the comparisons themselves are tested.
+if [[ -z ${CONFIG_FILE:-} || -n ${LXC_CONF:-} ]]; then
+  lxc_conf=${LXC_CONF:-/usr/share/omamobile-waydroid/lxc-omamobile.conf}
+  # binderfs's major is assigned at boot: the rules name the nodes by path and
+  # LXC reads their numbers when the container starts (binderfs is mounted
+  # by then, not yet at this check)
+  for n in binder vndbinder hwbinder; do
+    if grep -qx "lxc.cgroup2.devices.allow = /dev/binderfs/$n rwm" "$lxc_conf" 2>/dev/null; then
+      echo "ok    /dev/binderfs/$n is allowed in lxc-omamobile.conf"
+    else
+      echo "MISS  /dev/binderfs/$n is not allowed in $lxc_conf (Android would not boot)"; missing=1
+    fi
+  done
+  # The render node's numbers are fixed in the file: they must be the GPU node's
+  render_rdev=${RENDER_RDEV:-${render_rdev:-}}
+  if [[ -n $render_rdev ]]; then
+    if grep -qx "lxc.cgroup2.devices.allow = c $render_rdev rwm" "$lxc_conf" 2>/dev/null; then
+      echo "ok    render node $render_rdev is allowed in lxc-omamobile.conf"
+    else
+      echo "MISS  render node $render_rdev is not allowed in $lxc_conf (no GPU in Android)"; missing=1
+    fi
+  fi
+fi
+
+exit "$missing"

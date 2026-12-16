@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+# Omamobile's packages in the root image, from [omamobile] (out/repo,
+# built by tools/build-packages), for every device. tools/build-rootfs adds
+# the device's own package (PACKAGE in device/<codename>/device.conf) and its
+# board-specific ones (ROOTFS_PACKAGES there: audio, sensors, GNSS,
+# fingerprint and modem are tuned to one phone).
+# Not here on purpose: omamobile-modem-sit and omamobile-mmd (the modem comes
+# in a later release; Phone and Messages run without it, showing no modem),
+# omamobile-speaker-tuning (off by default; needs the user's extracted
+# Waves libraries), omamobile-waydroid (a later goal).
+omamobile-keyring
+omamobile-firstboot
+# Not listed: omamobile-install-link, the install link's phone side. It is
+# built only when named until the builder can install Rust (#775), so
+# rootfs/build-inside adds it as optional: in the image when [omamobile] has
+# it (inert without the marker /etc/omamobile/install-link), and required for
+# an image built with tools/build-rootfs --install-link
+# (docs/INSTALL-LINK-PLAN.md §3.3)
+omamobile-omarchy
+omamobile-shell
+# Whisper's base.en for Voxtype, so voice works with no download
+omamobile-voice
+omacam
+omamobile-apps
+# Phone (with Contacts), Messages and the agent behind them; omamobile-apps
+# depends on them too, so phones installed earlier get them in an update.
+# Listed here so the build fails if [omamobile] lacks one.
+omaphone
+omamessages
+omatel-agent
+omamobile-mirror
+libfprint
+neard
+mesa
+vulkan-panfrost
+hyprland
+libcamera
+libcamera-ipa
+gst-plugin-libcamera
