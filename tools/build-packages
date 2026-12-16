@@ -37,6 +37,10 @@ for d in "${dirs[@]}"; do
       fi
       cp -r /src ~/build && cd ~/build
       export PKGEXT=.pkg.tar.zst   # ALARM makepkg.conf defaults to .xz
+      # The makepkg work directory, outside the package: by default it is
+      # <package>/src, which --cleanbuild deletes, and some imported
+      # packages keep their C sources in a src/ directory of their own.
+      export BUILDDIR=/tmp/makepkg
       makepkg --syncdeps --noconfirm --cleanbuild --check
       namcap -i PKGBUILD *.pkg.tar.zst || true
       cp *.pkg.tar.zst /out/'; then

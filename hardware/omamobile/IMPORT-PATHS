@@ -44,3 +44,5 @@ tools/make-bundle
 tools/bundle-manifest
 tools/build-rootfs
 tools/stage-boot-files
+fingerprint/
+tools/ndk.lock
