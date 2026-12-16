@@ -33,10 +33,15 @@ repository hosting choice.
 import, coupling fixes C1–C9, rebuild of patched forks against ALARM.
 Exit: all hardware packages **built** in CI.
 
-Done: history-preserving import; C1–C5 and C9; 10 packages built in CI
-(status table in the porting plan §7). Open: kernel build in CI, Mesa
-rebase, NDK decision (gnss, modem chain, speaker-tuning), owner-side
-build for the fingerprint bridge, licence scan, kernel audit.
+Done: history-preserving import; C1–C5 and C9; 16 packages built in CI run
+49916133035, all passing `check-built-packages` (status table in the porting
+plan §7), including gnss, the modem chain and speaker-tuning (opt-in) with
+bionic helpers built from source with the pinned Android NDK in the CI
+`bionic` job (owner accepted Google's NDK terms). Owner-side build for
+`materiux-fingerprint` designed and documented
+([OWNER_BUILD_FINGERPRINT](OWNER_BUILD_FINGERPRINT.md)), not run yet. Open:
+kernel build in CI, Mesa rebase, running the fingerprint owner build,
+licence scan, kernel audit. Nothing is tested on a device.
 
 ## M3 — Independent device bring-up
 
