@@ -29,10 +29,11 @@ hardware/omamobile/packages/neard
 hardware/omamobile/packages/lpac
 hardware/omamobile/packages/libfprint
 hardware/omamobile/packages/libcamera
+# Rebased onto ALARM's 26.3.2: three patches left (G710, G78, panthor BO export)
+hardware/omamobile/packages/mesa
 
 # Not built yet:
 #   hardware/omamobile/packages/omamobile-fingerprint  its HAL bridge links against Google's
 #                                                      proprietary libraries from the owner's
 #                                                      factory image: cannot be built in public CI
 #                                                      (owner-side: docs/OWNER_BUILD_FINGERPRINT.md)
-#   hardware/omamobile/packages/mesa             26.2.4 is older than ALARM's 26.3.2; rebase first

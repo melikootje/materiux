@@ -45,6 +45,17 @@ for entry in "${dirs[@]}"; do
         sudo pacman -Sy --noconfirm >/dev/null
       fi
       cp -r /src ~/build && cd ~/build
+      # Source signing keys kept with the package (keys/pgp/<FINGERPRINT>.asc,
+      # as in Arch packaging): each file must hold exactly the key it names.
+      # makepkg then checks .sig sources against validpgpkeys.
+      if compgen -G "keys/pgp/*.asc" >/dev/null; then
+        for k in keys/pgp/*.asc; do
+          fpr=$(basename "$k" .asc)
+          got=$(gpg --batch --with-colons --show-keys "$k" 2>/dev/null | awk -F: "\$1==\"pub\"{p=1;next} p&&\$1==\"fpr\"{print \$10; exit}")
+          [[ $got == "$fpr" ]] || { echo "build-packages: $k holds $got, not $fpr" >&2; exit 1; }
+          gpg --batch --quiet --import "$k"
+        done
+      fi
       export PKGEXT=.pkg.tar.zst   # ALARM makepkg.conf defaults to .xz
       # The makepkg work directory, outside the package: by default it is
       # <package>/src, which --cleanbuild deletes, and some imported

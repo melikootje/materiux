@@ -1,26 +1,52 @@
 <!-- SPDX-License-Identifier: MIT -->
-# mesa (Omamobile build)
+# mesa (Materiux build)
 
-Arch Linux's Mesa 26.2.4 package, rebuilt for the Pixel 7 Pro and the
-Pixel 6 and 6 Pro, with additional Pixel 9a Mali-G715 support. Mali-G710
-(gs201) and Mali-G78 (gs101, with upstream's G68 next to it) are added to
-Panfrost's model table. Without an entry, Mesa
-rejects the GPU (for the G710 even when Panthor is loaded): the Gallium
-driver bails out on an unknown model, and PanVK returns
-`VK_ERROR_INCOMPATIBLE_DRIVER`. See `device/cheetah/GPU-PLAN.md`, section 4.
+Arch Linux's Mesa **26.3.2** package (the version Arch Linux ARM ships),
+rebuilt for the Pixel 7 Pro. Mali-G710 (gs201) and Mali-G78 (gs101) are
+added to Panfrost's model table. Without an entry, Mesa rejects the GPU (for
+the G710 even when Panthor is loaded): the Gallium driver bails out on an
+unknown model, and PanVK returns `VK_ERROR_INCOMPATIBLE_DRIVER`. See
+`device/cheetah/GPU-PLAN.md`, section 4.
+
+## Rebase onto 26.3.2 (Materiux, 2026-12-16)
+
+Omamobile built 26.2.4 with ten patches. This package is older than ALARM's
+26.3.2, so a normal ALARM update would replace it. Each patch was checked
+against the verified 26.3.2 tarball (SHA-256 matches Arch's PKGBUILD):
+
+| Patch | 26.3.2 | Now |
+| --- | --- | --- |
+| 0001 G710 model | not upstream | kept; context rebased (the G68 entry is now next to it), change unchanged |
+| 0002 panthor image BOs shareable | not upstream | kept as is |
+| 0003 G68 model | upstream | dropped |
+| 0004 G78 model | not upstream | kept; context rebased, change unchanged |
+| 0005 G715 model | upstream (plus G715-Immortalis, G615) | dropped |
+| 0006 CSF NOP payload | upstream | dropped |
+| 0007-0010 v11 XML, shared, Gallium, PanVK | upstream (`case 11` in `pan_screen.c` and PanVK, `v11.xml`, v11 in every `meson.build`) | dropped |
+
+Arch's own changes from 26.2.4 to 26.3.2 that apply here: `clang` became
+`clang-libs`, `python-lxml` was added to makedepends, and the anti-lag Vulkan layer
+was removed upstream (so is its `_pick`). Arch's other 26.3.2 changes are
+for drivers this build leaves out (panfrost-virtio, venus, Rust crates,
+docs). `keys/pgp/` holds the Mesa release signers' keys from Arch's
+packaging at the same tag; `tools/build-packages` imports them so makepkg
+checks `mesa-26.3.2.tar.xz.sig`.
+
+**Evidence:** built in CI only. Not run on the phone: whether 26.3's v11 and
+panthor code behaves like Omamobile's 26.2.4 backports on the G710 is
+**unverified** until device testing (M3/M4).
 
 | File | What it is |
 | --- | --- |
-| `PKGBUILD` | Arch's `mesa` PKGBUILD at tag `1-26.2.4-1`, trimmed for this phone (see its header) |
+| `PKGBUILD` | Arch's `mesa` PKGBUILD at tag `1-26.3.2-1`, trimmed for this phone (see its header) |
 | `0001-panfrost-add-Mali-G710-to-the-model-table.patch` | The G710 entry, in `git format-patch` form |
 | `0002-panfrost-don-t-make-image-BOs-private-on-panthor.patch` | Image BOs are always shareable: panthor can't export a BO private to one GPU VM, and GTK 4 exports GL textures made without `PIPE_BIND_SHARED` (GNOME Snapshot crashed after photos with "drmPrimeHandleToFD() failed (err=22)") |
-| `0003-panfrost-Advertise-Mali-G68-support.patch` | Upstream's G68 entry (93d2c51f, Markuss Broks), backported to 26.2.4 |
 | `0004-panfrost-add-Mali-G78-to-the-model-table.patch` | The G78 entry (Valhall v9), with the G68's tile-buffer sizes and rates and the G78 counter layout. Gallium only: PanVK still refuses the G78 |
-| `0005-*` | Upstream G715 model entry, variant 4; the model entry alone is insufficient |
-| `0006-*` | Upstream CSF NOP payload/type prerequisite |
-| `0007-*` through `0010-*` | Upstream architecture 11 XML, shared build, Gallium and PanVK support |
+| `keys/pgp/*.asc` | Mesa release signing keys (from Arch's packaging) |
 | `UPSTREAM.md` | Merge request text for upstream Mesa |
-| `.SRCINFO` | `makepkg --printsrcinfo` output |
+
+The sections below are Omamobile's notes on the 26.2.4 build; where they
+mention patches 0003 and 0005-0010, those are now upstream.
 
 ## What differs from Arch Linux ARM's `mesa`
 

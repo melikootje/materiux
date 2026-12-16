@@ -10,15 +10,17 @@ refuses the device and the session renders on llvmpipe.
 
 The entry uses the G68's tile-buffer sizes and rates, and the "G78"
 performance counter layout that the G68 entry already names.
+
+[Materiux: context rebased onto Mesa 26.3.2; the change itself is unchanged.]
 ---
  src/panfrost/model/pan_model.c | 2 ++
  1 file changed, 2 insertions(+)
 
 diff --git a/src/panfrost/model/pan_model.c b/src/panfrost/model/pan_model.c
-index f046f1d..4c525bf 100644
+index f59c422..3bd135a 100644
 --- a/src/panfrost/model/pan_model.c
 +++ b/src/panfrost/model/pan_model.c
-@@ -85,6 +85,8 @@ const struct pan_model pan_model_list[] = {
+@@ -90,6 +90,8 @@ const struct pan_model pan_model_list[] = {
                                                MODEL_RATES_X(2, 4, 8,  32,  32, 8)),
     VALHALL_MODEL(PAN_PROD_ID(9, 0, 3), 0, "G57",    "G77", MODEL_ANISO(ALL),  MODEL_TB_SIZES(16384,  8192),
                                                MODEL_RATES_X(2, 4, 8,  32,  32, 8)),
@@ -27,6 +29,3 @@ index f046f1d..4c525bf 100644
     VALHALL_MODEL(PAN_PROD_ID(9, 2, 4), 0, "G68",    "G78", MODEL_ANISO(ALL),  MODEL_TB_SIZES(16384,  8192),
                                                MODEL_RATES_X(2, 4, 8,  32,  32, 8)),
     VALHALL_MODEL(PAN_PROD_ID(10, 8, 2), 0, "G710",   "G710", MODEL_ANISO(ALL),  MODEL_TB_SIZES(32768, 16384),
--- 
-2.47.3
-
