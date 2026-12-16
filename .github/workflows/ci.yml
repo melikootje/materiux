@@ -29,6 +29,8 @@ jobs:
         with:
           path: out/cache
           key: alarm-rootfs-${{ hashFiles('distribution/builder/rootfs.lock') }}
+      - name: Install the signature verifier (sqv)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq sqv >/dev/null && sqv --version
       - name: Builder image (signature and SHA-256 checked first)
         run: tools/build-builder
       - name: Build packages

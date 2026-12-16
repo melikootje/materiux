@@ -40,28 +40,33 @@ else
 fi
 [[ -f $tarball.sig ]] || curl -fsSL --retry 3 -o "$tarball.sig" "$url.sig"
 
-# Signature check, against the repository's keyring only: sqv in a
-# digest-pinned container with no network and only the three files mounted
-# read-only. One verifier on every host, so results cannot differ by host.
+# Signature check, against the repository's keyring only, with sqv
+# (Sequoia). The host's sqv if installed (CI installs Ubuntu's); otherwise
+# the same tool in a digest-pinned container with no network and only the
+# three files mounted read-only. The positional "sqv --keyring K SIG DATA"
+# form works in sqv 1.1 (Ubuntu 24.04) and 1.3 (Debian 13).
 [[ -f $tarball && -f $tarball.sig ]] || die "tarball or signature missing after download"
 errlog=$(mktemp)
 trap 'rm -f "$errlog"' EXIT
-# Fetch the verifier image first, with retries: a registry hiccup is a
-# tooling failure, not evidence about the tarball.
-for i in 1 2 3; do
-  docker image inspect "$verify_image" >/dev/null 2>&1 && break
-  docker pull -q "$verify_image" >/dev/null 2>"$errlog" && break
-  say "pulling the verifier image failed (try $i): $(tail -n1 "$errlog")"; sleep $((i * 10))
-done
-docker image inspect "$verify_image" >/dev/null 2>&1 ||
-  die "could not get the verifier image $verify_image; tarball kept, nothing verified"
 rc=0
-signer=$(docker run --rm --network none \
-  -v "$keyring:/k/keyring.gpg:ro" -v "$tarball:/k/t:ro" -v "$tarball.sig:/k/t.sig:ro" \
-  "$verify_image" sqv --keyring /k/keyring.gpg --signature-file /k/t.sig /k/t 2>"$errlog") || rc=$?
-# 125-127: docker could not run the verifier at all
-if (( rc >= 125 && rc <= 127 )); then
-  cat "$errlog" >&2; die "could not run the verifier (docker exit $rc); tarball kept, nothing verified"
+if command -v sqv >/dev/null; then
+  signer=$(sqv --keyring "$keyring" "$tarball.sig" "$tarball" 2>"$errlog") || rc=$?
+else
+  # A registry hiccup is a tooling failure, not evidence about the tarball.
+  for i in 1 2 3; do
+    docker image inspect "$verify_image" >/dev/null 2>&1 && break
+    docker pull -q "$verify_image" >/dev/null 2>"$errlog" && break
+    say "pulling the verifier image failed (try $i): $(tail -n1 "$errlog")"; sleep $((i * 10))
+  done
+  docker image inspect "$verify_image" >/dev/null 2>&1 ||
+    die "could not get the verifier image $verify_image; tarball kept, nothing verified"
+  signer=$(docker run --rm --network none \
+    -v "$keyring:/k/keyring.gpg:ro" -v "$tarball:/k/t:ro" -v "$tarball.sig:/k/t.sig:ro" \
+    "$verify_image" sqv --keyring /k/keyring.gpg /k/t.sig /k/t 2>"$errlog") || rc=$?
+  # 125-127: docker could not run the verifier at all
+  if (( rc >= 125 && rc <= 127 )); then
+    cat "$errlog" >&2; die "could not run the verifier (docker exit $rc); tarball kept, nothing verified"
+  fi
 fi
 grep -qx "$fpr" <<<"$signer" ||
   { cat "$errlog" >&2; rm -f "$tarball"; die "no valid signature by $fpr (got: ${signer:-none}); tarball removed"; }
