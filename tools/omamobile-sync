@@ -9,6 +9,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 up=$root/upstream/omamobile
+# shellcheck disable=SC2016  # the backticks are literal Markdown
 base=$(sed -n 's/^| Imported revision | `\([0-9a-f]\{40\}\)`.*/\1/p' "$root/hardware/omamobile/IMPORT.md")
 [[ $base =~ ^[0-9a-f]{40}$ ]] || { echo "omamobile-sync: no imported revision in IMPORT.md" >&2; exit 1; }
 [[ -d $up/.git ]] || git clone -q https://github.com/derekross/omamobile.git "$up"
