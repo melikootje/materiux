@@ -6,6 +6,9 @@
 #
 #   tools/build-packages [DIR...]    DIR relative to the repository root;
 #                                    default: every entry in distribution/build-list
+#
+# A build-list entry may add VAR=value settings after the directory; they
+# are passed to makepkg's environment for that package only.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 image=${MATERIUX_BUILDER:-materiux-builder:latest}
@@ -20,11 +23,17 @@ fi
 (( ${#dirs[@]} )) || { echo "build-packages: nothing to build" >&2; exit 0; }
 
 failed=()
-for d in "${dirs[@]}"; do
+for entry in "${dirs[@]}"; do
+  read -r d rest <<<"$entry"
+  envs=()
+  for kv in $rest; do
+    [[ $kv =~ ^[A-Z_][A-Z0-9_]*=[A-Za-z0-9._/-]*$ ]] || { echo "build-packages: bad setting '$kv' for $d" >&2; exit 1; }
+    envs+=(-e "$kv")
+  done
   [[ $d =~ ^[a-z0-9][a-zA-Z0-9+._/-]*$ && $d != *..* && -f $root/$d/PKGBUILD ]] ||
     { echo "build-packages: no package directory '$d'" >&2; exit 1; }
-  echo "::group::$d" >&2
-  if docker run --rm --platform linux/arm64 \
+  echo "::group::$d ${rest:-}" >&2
+  if docker run --rm --platform linux/arm64 "${envs[@]}" \
     -v "$root/$d:/src:ro" -v "$repo:/out" "$image" bash -euo pipefail -c '
       # Packages built earlier in this run, as a build-time-only local
       # repository (unsigned, never shipped): our packages depend on each other.

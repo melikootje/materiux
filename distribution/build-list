@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: CC0-1.0
 # Package directories tools/build-packages builds by default, relative to
-# the repository root. One per line; # comments.
+# the repository root. One per line; # comments. Settings for makepkg's
+# environment may follow the directory (VAR=value).
 packages/materiux-base
 
 # Imported from Omamobile (hardware/omamobile), renamed materiux-*
-hardware/omamobile/packages/omamobile-device-cheetah
+# Development build without boot files until the kernel is built in CI
+# (upstream's documented option); not installable as a release device package.
+hardware/omamobile/packages/omamobile-device-cheetah OMAMOBILE_BOOT_FILES=none
 hardware/omamobile/packages/omamobile-boot-update
 hardware/omamobile/packages/omamobile-audio
 hardware/omamobile/packages/omamobile-speaker-tuning
