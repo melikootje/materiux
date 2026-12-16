@@ -9,18 +9,45 @@
 #
 # A build-list entry may add VAR=value settings after the directory; they
 # are passed to makepkg's environment for that package only.
+#
+# Cache: a package whose inputs are unchanged is not built again; its files
+# come from out/pkgcache/<key>/. The key is a SHA-256 over
+#   - the build environment: distribution/builder/{rootfs.lock,Containerfile},
+#     this script, and the ISO week (so everything is rebuilt at least weekly
+#     against the ALARM packages of the day: the builder runs pacman -Syu);
+#   - the entry line (directory and settings);
+#   - every file in the package directory, git-ignored prebuilt files included;
+#   - the keys of the packages in this run that provide its depends,
+#     makedepends or checkdepends (from makepkg --printsrcinfo), so a change
+#     rebuilds everything that builds against it.
+# MATERIUX_NO_CACHE=1 builds everything. Entries no package used in this run
+# are removed from the cache at the end.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 image=${MATERIUX_BUILDER:-materiux-builder:latest}
 repo=$root/out/repo/aarch64
-mkdir -p "$repo"
-rm -f "$repo"/build-local.*
+cache=$root/out/pkgcache
+mkdir -p "$repo" "$cache"
+rm -f "$repo"/build-local.* "$repo"/*.pkg.tar.zst "$repo"/materiux.*
 chmod a+rwx "$repo"   # the container's builder user writes here
 
 if (( $# )); then dirs=("$@"); else
   mapfile -t dirs < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$root/distribution/build-list" | grep -v '^$')
 fi
 (( ${#dirs[@]} )) || { echo "build-packages: nothing to build" >&2; exit 0; }
+
+env_key=$( { sha256sum "$root/distribution/builder/rootfs.lock" "$root/distribution/builder/Containerfile" \
+  "${BASH_SOURCE[0]}" | awk '{print $1}'; date -u +%G-W%V; } | sha256sum | cut -c1-64)
+declare -A provider_key=()   # package or provided name -> key of the entry that builds it
+used_keys=()
+# srcinfo DIR [ENV...]: makepkg --printsrcinfo in the builder (sources nothing remote)
+srcinfo() {
+  local dir=$1; shift
+  docker run --rm --platform linux/arm64 "$@" -v "$root/$dir:/src:ro" "$image" \
+    bash -euo pipefail -c 'cp -r /src ~/b && cd ~/b && makepkg --printsrcinfo'
+}
+# dir_hash DIR: every file, by path and content
+dir_hash() { (cd "$root/$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -c1-64; }
 
 failed=()
 for entry in "${dirs[@]}"; do
@@ -32,7 +59,20 @@ for entry in "${dirs[@]}"; do
   done
   [[ $d =~ ^[a-z0-9][a-zA-Z0-9+._/-]*$ && $d != *..* && -f $root/$d/PKGBUILD ]] ||
     { echo "build-packages: no package directory '$d'" >&2; exit 1; }
-  echo "::group::$d ${rest:-}" >&2
+  info=$(srcinfo "$d" "${envs[@]}") || { echo "::error::build-packages: $d: makepkg --printsrcinfo failed" >&2; failed+=("$d"); continue; }
+  deps=$(awk -F' = ' '/^\t(depends|makedepends|checkdepends) = /{sub(/[<>=].*/,"",$2); print $2}' <<<"$info" | LC_ALL=C sort -u)
+  depkeys=""
+  for dep in $deps; do [[ -n ${provider_key[$dep]:-} ]] && depkeys+="$dep=${provider_key[$dep]} "; done
+  key=$(printf '%s\n' "$env_key" "$entry" "$(dir_hash "$d")" "$depkeys" | sha256sum | cut -c1-64)
+  while read -r name; do provider_key[$name]=$key; done < <(awk -F' = ' '/^\t?(pkgname|provides) = /{sub(/[<>=].*/,"",$2); print $2}' <<<"$info")
+  used_keys+=("$key")
+  if [[ ${MATERIUX_NO_CACHE:-0} != 1 ]] && compgen -G "$cache/$key/*.pkg.tar.zst" >/dev/null; then
+    cp "$cache/$key"/*.pkg.tar.zst "$repo/"
+    echo "build-packages: $d unchanged (cache ${key:0:12}): $(cd "$cache/$key" && echo *.pkg.tar.zst)" >&2
+    continue
+  fi
+  echo "::group::$d ${rest:-} (key ${key:0:12})" >&2
+  before=$(LC_ALL=C ls "$repo")
   if docker run --rm --platform linux/arm64 "${envs[@]}" \
     -v "$root/$d:/src:ro" -v "$repo:/out" "$image" bash -euo pipefail -c '
       # Packages built earlier in this run, as a build-time-only local
@@ -65,6 +105,10 @@ for entry in "${dirs[@]}"; do
       namcap -i PKGBUILD *.pkg.tar.zst || true
       cp *.pkg.tar.zst /out/'; then
     echo "::endgroup::" >&2
+    rm -rf "$cache/$key.new" && mkdir -p "$cache/$key.new"
+    comm -13 <(printf '%s\n' "$before") <(LC_ALL=C ls "$repo") | grep '\.pkg\.tar\.zst$' |
+      while read -r f; do cp "$repo/$f" "$cache/$key.new/"; done
+    rm -rf "$cache/$key" && mv "$cache/$key.new" "$cache/$key"
   else
     echo "::endgroup::" >&2
     echo "::error::build-packages: $d failed" >&2
@@ -74,6 +118,11 @@ done
 docker run --rm --platform linux/arm64 -v "$repo:/out" "$image" bash -c \
   'cd /out && rm -f materiux.db* materiux.files* build-local.* && repo-add -q materiux.db.tar.zst *.pkg.tar.zst'
 ls -1 "$repo" >&2
+# Keep only what this run used, so the cache does not grow without bound
+for k in "$cache"/*; do
+  [[ -d $k ]] || continue
+  [[ " ${used_keys[*]} " == *" ${k##*/} "* ]] || rm -rf "$k"
+done
 if (( ${#failed[@]} )); then
   printf 'build-packages: failed: %s\n' "${failed[@]}" >&2
   exit 1

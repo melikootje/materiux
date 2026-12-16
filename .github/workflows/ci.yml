@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      full_rebuild:
+        description: Rebuild every package, ignoring the package cache
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -102,7 +108,17 @@ jobs:
           done
       - name: Builder image (signature and SHA-256 checked first)
         run: tools/build-builder
+      # Per-package build cache (tools/build-packages): restore the newest,
+      # save this run's (pruned to what it used) under a new key
+      - name: Cache built packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/pkgcache
+          key: pkgcache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pkgcache-
       - name: Build packages
+        env:
+          MATERIUX_NO_CACHE: ${{ github.event_name == 'workflow_dispatch' && inputs.full_rebuild && '1' || '0' }}
         run: tools/build-packages
       - name: Check built packages (forbidden dependencies, fork guard)
         run: tools/check-built-packages
