@@ -10,7 +10,6 @@ packages/materiux-base
 hardware/omamobile/packages/omamobile-device-cheetah OMAMOBILE_BOOT_FILES=none
 hardware/omamobile/packages/omamobile-boot-update
 hardware/omamobile/packages/omamobile-audio
-hardware/omamobile/packages/omamobile-speaker-tuning
 hardware/omamobile/packages/omamobile-sensors
 hardware/omamobile/packages/omamobile-waydroid
 
@@ -24,6 +23,8 @@ hardware/omamobile/packages/libcamera
 #   hardware/omamobile/packages/omamobile-gnss         needs bionic shims built with Google's
 #                                                      Android NDK (accepting Google's NDK terms:
 #                                                      the project owner's decision)
+#   hardware/omamobile/packages/omamobile-speaker-tuning  needs a bionic helper built with the NDK
+#                                                      (opt-in package, off by default)
 #   hardware/omamobile/packages/omamobile-modem        depends on materiux-gnss
 #   hardware/omamobile/packages/omamobile-modem-sit    depends on materiux-modem
 #   hardware/omamobile/packages/omamobile-mmd          depends on materiux-modem-sit
