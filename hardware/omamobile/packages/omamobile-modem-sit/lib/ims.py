@@ -63,8 +63,8 @@ def hidden_menu():
     # video/RCS and device identifiers are not part of this configuration.
     items = b''.join(struct.pack('<HI', tag, 30) for tag in (523, 527, 529, 531, 533))
     for tag, value in ((772, 'Google'), (773, 'Pixel 7 Pro'),
-                       (775, 'Omarchy Mobile'), (776, 'Linux'),
-                       (519, 'Google Pixel 7 Pro / Omarchy Mobile')):
+                       (775, 'Materiux'), (776, 'Linux'),
+                       (519, 'Google Pixel 7 Pro / Materiux')):
         items += struct.pack('<H', tag) + value.encode('ascii') + b'##'
     return struct.pack('<BH', 0, len(items)) + items
 
