@@ -23,8 +23,8 @@ die() { printf 'fetch-rootfs: %s\n' "$*" >&2; exit 1; }
 say() { printf 'fetch-rootfs: %s\n' "$*" >&2; }
 get() { sed -n "s/^$1=//p" "$lock" | head -n1; }
 
-url=$(get URL) fpr=$(get SIGNER_FPR) pinned=$(get SHA256) gpgv_image=$(get GPGV_IMAGE)
-[[ $url && $fpr && $gpgv_image ]] || die "rootfs.lock is missing URL, SIGNER_FPR or GPGV_IMAGE"
+url=$(get URL) fpr=$(get SIGNER_FPR) pinned=$(get SHA256) verify_image=$(get VERIFY_IMAGE)
+[[ $url && $fpr && $verify_image ]] || die "rootfs.lock is missing URL, SIGNER_FPR or VERIFY_IMAGE"
 [[ -f $keyring ]] || die "no keyring at $keyring"
 
 mkdir -p "$cache"
@@ -40,21 +40,17 @@ else
 fi
 [[ -f $tarball.sig ]] || curl -fsSL --retry 3 -o "$tarball.sig" "$url.sig"
 
-# Signature check, against the repository's keyring only. gpgv on the host
-# if there is one; otherwise sqv in a digest-pinned container with no
-# network and only the three files mounted read-only.
+# Signature check, against the repository's keyring only: sqv in a
+# digest-pinned container with no network and only the three files mounted
+# read-only. One verifier on every host, so results cannot differ by host.
 [[ -f $tarball && -f $tarball.sig ]] || die "tarball or signature missing after download"
-if command -v gpgv >/dev/null; then
-  status=$(gpgv --status-fd 1 --keyring "$keyring" "$tarball.sig" "$tarball" 2>/dev/null || true)
-  # VALIDSIG <sig-fpr> ... <primary-fpr>: accept the pinned key as either
-  signer=$(awk '$2=="VALIDSIG"{print $NF; print $3}' <<<"$status")
-else
-  signer=$(docker run --rm --network none \
-    -v "$keyring:/k/keyring.gpg:ro" -v "$tarball:/k/t:ro" -v "$tarball.sig:/k/t.sig:ro" \
-    "$gpgv_image" sqv --keyring /k/keyring.gpg --signature-file /k/t.sig /k/t 2>/dev/null || true)
-fi
+errlog=$(mktemp)
+trap 'rm -f "$errlog"' EXIT
+signer=$(docker run --rm --network none \
+  -v "$keyring:/k/keyring.gpg:ro" -v "$tarball:/k/t:ro" -v "$tarball.sig:/k/t.sig:ro" \
+  "$verify_image" sqv --keyring /k/keyring.gpg --signature-file /k/t.sig /k/t 2>"$errlog" || true)
 grep -qx "$fpr" <<<"$signer" ||
-  { rm -f "$tarball"; die "no valid signature by $fpr (got: ${signer:-none}); tarball removed"; }
+  { cat "$errlog" >&2; rm -f "$tarball"; die "no valid signature by $fpr (got: ${signer:-none}); tarball removed"; }
 say "signature valid ($fpr)"
 
 actual=$( (sha256sum "$tarball" 2>/dev/null || shasum -a 256 "$tarball") | cut -d' ' -f1)
