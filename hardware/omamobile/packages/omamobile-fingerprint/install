@@ -41,7 +41,7 @@ install -Dm644 vendor/systemd/system/omamobile-fp.service "$d/usr/lib/systemd/sy
 # inert until tools/phone-provision has pushed Google's files.
 install -d "$d/usr/lib/systemd/system/multi-user.target.wants"
 ln -sfn ../omamobile-fp.service "$d/usr/lib/systemd/system/multi-user.target.wants/omamobile-fp.service"
-install -Dm644 vendor/pam.d/omarchy-lock-fingerprint "$d/etc/pam.d/omarchy-lock-fingerprint"
+install -Dm644 vendor/pam.d/materiux-lock-fingerprint "$d/etc/pam.d/materiux-lock-fingerprint"
 install -Dm644 vendor/systemd/system/fprintd.service.d/omamobile-udfps.conf \
   "$d/usr/lib/systemd/system/fprintd.service.d/omamobile-udfps.conf"
 install -Dm755 vendor/systemd/system-sleep/omamobile-fprintd-resume "$d/usr/lib/systemd/system-sleep/omamobile-fprintd-resume"

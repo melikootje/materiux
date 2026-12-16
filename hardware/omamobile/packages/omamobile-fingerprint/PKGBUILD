@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
-# Maintainer: Derek Ross <derekross@gmail.com>
-pkgname=omamobile-fingerprint
+# Maintainer: Materiux contributors
+# Contributor: Derek Ross <derekross@gmail.com>
+pkgname=materiux-fingerprint
 pkgver=$(cat "${startdir:-.}/version")
 pkgrel=1
-pkgdesc="Omamobile fingerprint: Google's HAL in a chroot (Pixel) or QSEE + Goodix stack (Galaxy S20 FE), bridged to fprintd"
+pkgdesc="Materiux fingerprint: Google's HAL in a chroot (Pixel) or QSEE + Goodix stack (Galaxy S20 FE), bridged to fprintd"
 arch=(aarch64)
-url="https://github.com/derekross/omamobile"
+url="https://github.com/melikootje/materiux"
 license=(MIT)
-backup=(etc/pam.d/omarchy-lock-fingerprint)
+backup=(etc/pam.d/materiux-lock-fingerprint)
 depends=(bash python util-linux coreutils diffutils systemd kmod fprintd e2fsprogs)
 optdepends=('fprintd: fingerprint unlock and sudo through PAM'
             'libfprint: the Omamobile build, with the omamobile_udfps driver')

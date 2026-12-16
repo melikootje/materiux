@@ -1,0 +1,6 @@
+#%PAM-1.0
+# The lock screen's fingerprint conversation. Imported from Omamobile, where
+# it served Omarchy's lock; in Materiux the lock screen service uses it
+# (porting plan C2). FINGERPRINT-PLAN F-steps.
+auth       required                    pam_fprintd.so
+account    include                     system-local-login
