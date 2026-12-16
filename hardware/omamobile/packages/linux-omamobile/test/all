@@ -187,7 +187,7 @@ if ./install "$t/root2" "$P" > "$t/log" 2>&1; then fail "install refuses a prebu
 
 # ---------------------------------------------------------------- PKGBUILD
 v=$( (startdir=$PKG LINUX_OMAMOBILE_PREBUILT=$P; source ./PKGBUILD; echo "$pkgname $pkgver-$pkgrel ${arch[*]} ${depends[*]}") )
-[[ $v == "linux-omamobile 7.3.0rc6.r3.g$head12-$(cat version) aarch64 kmod omamobile-boot-update" ]] || fail "PKGBUILD fields (got $v)"
+[[ $v == "linux-omamobile 7.3.0rc6.r3.g$head12-$(cat version) aarch64 kmod materiux-boot-update" ]] || fail "PKGBUILD fields (got $v)"
 v=$( (startdir=$PKG LINUX_OMAMOBILE_PREBUILT=$t/nowhere; source ./PKGBUILD; echo "$pkgver") )
 [[ $v == 0 ]] || fail "with nothing staged pkgver is 0 and package() refuses (got $v)"
 grep -qx 'options=(!strip !debug)' PKGBUILD || fail "makepkg must not strip the Image or the modules"
