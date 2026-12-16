@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Owner-side build of materiux-fingerprint. Public CI cannot build it: its two
+# bionic programs (hardware/omamobile/fingerprint: omamobile-fp-shim.so and
+# omamobile-fp-bridge) link against libc, libdl and libbinder_ndk taken from
+# Google's proprietary files, which only the owner extracts from their own
+# factory image. See docs/OWNER_BUILD_FINGERPRINT.md.
+#
+#   tools/build-fingerprint-owner --vendor-root DIR [--accept-google-terms] [--no-package]
+#   tools/build-fingerprint-owner --factory-zip ZIP [--accept-google-terms] [--no-package]
+#
+#   --vendor-root DIR  hardware/omamobile/tools/extract-fingerprint-vendor's
+#                      output root (OUT/root), made earlier
+#   --factory-zip ZIP  run extract-fingerprint-vendor on this factory image
+#                      first, into out/owner/fingerprint-vendor
+#   --accept-google-terms
+#                      passed to fetch-ndk for the first NDK download (Google's
+#                      terms: https://developer.android.com/ndk/downloads)
+#   --no-package       stop after the bionic programs; skip tools/build-packages
+#
+# Everything this writes stays in ignored, local directories:
+#   out/owner/fingerprint-vendor/       the extracted vendor tree (if --factory-zip)
+#   hardware/omamobile/packages/omamobile-fingerprint/prebuilt/   the two programs
+#   out/repo/aarch64/                   the package (tools/build-packages)
+# It refuses to run if any of them is not ignored by git, and it never
+# uploads, pushes or publishes anything. The vendor files are never copied
+# into the package: they reach the phone only through
+# hardware/omamobile/tools/phone-provision.
+#
+# Host: x86-64 Linux for the NDK; tools/build-packages also needs docker
+# able to run linux/arm64 containers (natively or through qemu binfmt).
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+om=$root/hardware/omamobile
+pkg=$om/packages/omamobile-fingerprint
+die() { echo "build-fingerprint-owner: $*" >&2; exit 1; }
+say() { echo "build-fingerprint-owner: $*" >&2; }
+
+vroot='' zip='' package=1 accept=()
+while (($#)); do
+  case $1 in
+    --vendor-root) vroot=${2:?--vendor-root needs a directory}; shift ;;
+    --factory-zip) zip=${2:?--factory-zip needs a file}; shift ;;
+    --accept-google-terms) accept=(--accept-google-terms) ;;
+    --no-package) package=0 ;;
+    *) die "unknown argument $1" ;;
+  esac
+  shift
+done
+[[ -n $vroot || -n $zip ]] || die "give --vendor-root DIR or --factory-zip ZIP"
+[[ -z $vroot || -z $zip ]] || die "give --vendor-root or --factory-zip, not both"
+[[ $(uname -m) == x86_64 ]] || die "the NDK's compilers run only on x86-64 Linux"
+
+# Nothing of Google's may land where git would pick it up
+ignored() { git -C "$root" check-ignore -q --no-index "${1#"$root"/}"; }
+for p in out/owner/fingerprint-vendor/x "$pkg/prebuilt/x" out/repo/aarch64/x; do
+  ignored "$p" || die "${p%/x} is not ignored by git: fix .gitignore before building"
+done
+
+# 1. The vendor tree (the owner's own factory image)
+if [[ -n $zip ]]; then
+  vout=$root/out/owner/fingerprint-vendor
+  "$om/tools/extract-fingerprint-vendor" -d cheetah -o "$vout" "$zip" >&2
+  vroot=$vout/root
+fi
+vroot=$(cd "$vroot" && pwd)
+case $vroot/ in "$root"/*) ignored "$vroot/x" || die "$vroot is inside the repository and not ignored";; esac
+for f in apex/com.android.runtime/lib64/bionic/libc.so apex/com.android.runtime/lib64/bionic/libdl.so system/lib64/libbinder_ndk.so; do
+  [[ -f $vroot/$f ]] || die "$vroot has no $f: not an extract-fingerprint-vendor root"
+done
+[[ -f $vroot/../SOURCE ]] && say "vendor tree from $(cat "$vroot/../SOURCE")"
+
+# 2. The pinned NDK and the two programs
+ndk=$("$om/tools/fetch-ndk" "${accept[@]}" --dir "${MATERIUX_NDK_DIR:-$root/out/cache/ndk}")
+rm -rf "$pkg/prebuilt"
+make -C "$om/fingerprint" NDK="$ndk" CHROOT="$vroot" OUT="$pkg/prebuilt" \
+  CFLAGS="-O2 -ffile-prefix-map=$root=. -ffile-prefix-map=$ndk=ndk -ffile-prefix-map=$vroot=vendor" >&2
+mapfile -t built < <(cd "$pkg/prebuilt" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+[[ ${built[*]} == "omamobile-fp-bridge omamobile-fp-shim.so" ]] || die "unexpected files in prebuilt/: ${built[*]}"
+for f in "${built[@]}"; do
+  [[ $(od -An -tx1 -j18 -N2 "$pkg/prebuilt/$f" | tr -d ' \n') == b700 ]] || die "$f is not aarch64"
+done
+(cd "$pkg/prebuilt" && sha256sum "${built[@]}") >&2
+
+# 3. The package, locally
+if ((package)); then
+  "$root/tools/build-builder"
+  "$root/tools/build-packages" hardware/omamobile/packages/omamobile-fingerprint
+  say "built into out/repo/aarch64 for your own phone; nothing was published"
+fi
