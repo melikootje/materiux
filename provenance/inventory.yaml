@@ -1,0 +1,373 @@
+# SPDX-License-Identifier: CC0-1.0
+# Machine-readable provenance inventory (Milestone 0 baseline).
+# Source: Omamobile at f4d7e3c2c99da70cd96ea378f788aadceb64f390 (2026-12-15),
+# read 2026-12-16. Licences are from PKGBUILD `license=` arrays and SPDX
+# headers; they have NOT yet been verified file by file (tools/licence-scan,
+# Milestone 2). Authorship counts come from `git log` on the listed paths.
+#
+# classification:
+#   1 independently developed Omamobile hardware infrastructure
+#   2 general-purpose third-party open source
+#   3 Omarchy-derived or Omarchy-coupled implementation
+#   4 Hyprland-specific implementation
+#   5 independently developed replacement (ours)
+#   6 unclear provenance, needs investigation
+#
+# Classification 3 describes what the code *is built against or modifies*.
+# It is not a statement about any individual. No commit in Omamobile's
+# history (1,529 commits) carries an author identity of Omarchy's creator;
+# Omarchy-derived material enters through patches against Omarchy's own
+# files and through code that runs Omarchy's install steps.
+#
+# replacement_status: keep | adapt | replace | drop | investigate
+
+schema_version: 1
+upstream:
+  name: omamobile
+  url: https://github.com/derekross/omamobile
+  rev: f4d7e3c2c99da70cd96ea378f788aadceb64f390
+
+components:
+
+  # ---- Kernel and boot -------------------------------------------------
+  - component: linux-omamobile (kernel tree)
+    original_source: https://github.com/derekross/linux-omamobile (branch omamobile, mainline v7.3-rc6 base)
+    upstream_revision: ec98bdbef9ba39686b8fdf6748914d31b2089178 (release tag kernel-2026.11.24)
+    licence: GPL-2.0-only
+    dependencies: [kmod, omamobile-boot-update]
+    classification: 1
+    notes: Mainline plus per-subsystem commits; some drivers port Google's GPL gs-6.1 kernel. Packaging only wraps a prebuilt build.
+    replacement_requirements: Rename package; build from tag in our CI instead of staging a prebuilt; keep GPL source offer.
+    replacement_status: adapt
+    acceptance_tests: [boot to SSH on slot B, all DEVICES.md cheetah rows re-verified by us]
+    exceptions: none
+  - component: kernel/configs/omamobile.config
+    original_source: omamobile kernel/configs
+    upstream_revision: f4d7e3c
+    licence: GPL-2.0 (per README ground rules; header to confirm)
+    dependencies: []
+    classification: 1
+    replacement_requirements: Import; drop options only Hyprland needed (none identified yet).
+    replacement_status: keep
+    acceptance_tests: [kernel builds; config diff reviewed]
+    exceptions: none
+  - component: omamobile-boot-update
+    original_source: packages/omamobile-boot-update
+    upstream_revision: f4d7e3c
+    licence: MIT AND Apache-2.0
+    dependencies: [bash, python, lz4, cpio, dtc, android-tools]
+    classification: 1
+    replacement_requirements: Rename paths/config; remove comment-level reference to omamobile-omarchy module cleanup; keep slot guard semantics.
+    replacement_status: adapt
+    acceptance_tests: [writes only slot B images, reads back, refuses wrong slot]
+    exceptions: none
+  - component: initramfs/init (storage guard, simplefb trigger)
+    original_source: initramfs/
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [busybox-style userspace]
+    classification: 1
+    replacement_requirements: Replace Omarchy splash logo reference with our own; keep read-only UFS guard unchanged.
+    replacement_status: adapt
+    acceptance_tests: [all non-allowlisted partitions read-only after boot]
+    exceptions: none
+  - component: omamobile-bootctl.c
+    original_source: packages/omamobile-device-cheetah/src (port of Google boot-control code)
+    upstream_revision: f4d7e3c
+    licence: Apache-2.0 (Google notice retained)
+    dependencies: [gcc]
+    classification: 2
+    replacement_requirements: Keep with Apache-2.0 notice.
+    replacement_status: keep
+    acceptance_tests: [boot-success mark sets slot B flags]
+    exceptions: none
+  - component: bin/omamobile (capture, kernel, modules, initramfs, images, flash, push)
+    original_source: bin/omamobile, tools/lib
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [docker, android-tools, e2fsprogs]
+    classification: 1
+    replacement_requirements: Import the images/initramfs paths into our image builder; drop Omarchy channel handling.
+    replacement_status: adapt
+    acceptance_tests: [byte-identical boot images from same inputs, then our own]
+    exceptions: none
+
+  # ---- Device package --------------------------------------------------
+  - component: omamobile-device-cheetah
+    original_source: packages/omamobile-device-cheetah
+    upstream_revision: f4d7e3c (package 0.1.63)
+    licence: MIT AND Apache-2.0
+    dependencies: [bash, systemd, util-linux, omamobile-keyring, i2c-tools, python]
+    classification: 1
+    notes: 9 of 70 files mention Hyprland/Omarchy. Functional couplings - omamobile-setup-system follows "Omarchy's lifecycle contract"; display udev rule exists for Omarchy's display off/on patch (patches/omarchy/0008); mirrorlist points at pkgs.omamobile.org.
+    replacement_requirements: Rename; replace mirrorlist and keyring dependency; restate setup-system as a plain systemd unit; keep bl_power udev rule (useful for any compositor DPMS).
+    replacement_status: adapt
+    acceptance_tests: [AoC, Wi-Fi, BT, charging, USB rescue all start with no graphical session running]
+    exceptions: none
+
+  # ---- Hardware services ----------------------------------------------
+  - component: omamobile-audio
+    original_source: packages/omamobile-audio
+    upstream_revision: f4d7e3c (0.5.22)
+    licence: MIT
+    dependencies: [python, pipewire, wireplumber, alsa-ucm-conf, swh-plugins]
+    classification: 1
+    notes: No Hyprland/Omarchy references.
+    replacement_requirements: Rename only.
+    replacement_status: keep
+    acceptance_tests: [speaker, earpiece, mic, speaker-protection watchdog mutes on fault]
+    exceptions: Python runtime retained (existing service).
+  - component: omamobile-speaker-tuning
+    original_source: packages/omamobile-speaker-tuning
+    upstream_revision: f4d7e3c
+    licence: MIT (needs user-extracted Waves libraries)
+    dependencies: [python, omamobile-audio]
+    classification: 1
+    replacement_requirements: Keep opt-in; never ship proprietary libraries.
+    replacement_status: keep
+    acceptance_tests: [off by default; enabling requires extracted blobs]
+    exceptions: proprietary runtime input supplied by user
+  - component: omamobile-sensors
+    original_source: packages/omamobile-sensors
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [python, python-gobject, dbus, hyprland]
+    classification: 1
+    notes: provides iio-sensor-proxy's D-Bus API from the AoC (keep). autorotate.py drives hyprctl and asks omarchy-shell whether locked (Hyprland-specific part).
+    replacement_requirements: Keep the sensor proxy. Drop autorotate.py; orientation goes through compositor output transform via our compositor adapter (wlr-output-management or Catacomb IPC). Remove hyprland dependency.
+    replacement_status: adapt
+    acceptance_tests: [monitor-sensor reports accel/light/proximity; rotation works under chosen compositor; lock screen stays portrait]
+    exceptions: none
+  - component: omamobile-sensors/autorotate.py
+    original_source: packages/omamobile-sensors/lib/autorotate.py
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [hyprctl, omarchy-shell]
+    classification: 4
+    replacement_requirements: Independent orientation service (Rust) in services/, compositor-agnostic.
+    replacement_status: replace
+    acceptance_tests: [rotation under Catacomb and Phoc test sessions]
+    exceptions: none
+  - component: omamobile-gnss
+    original_source: packages/omamobile-gnss
+    upstream_revision: f4d7e3c
+    licence: MIT (runs Google's GNSS stack from user's factory image in a chroot)
+    dependencies: [python, geoclue, curl, libnotify]
+    classification: 1
+    replacement_requirements: Rename; notification path via our notification service instead of notify-send if needed.
+    replacement_status: keep
+    acceptance_tests: [outdoor fix through GeoClue]
+    exceptions: proprietary chroot binaries supplied by user
+  - component: omamobile-fingerprint
+    original_source: packages/omamobile-fingerprint
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [python, fprintd, kmod, e2fsprogs]
+    classification: 1
+    notes: Ships /etc/pam.d/omarchy-lock-fingerprint (name and consumer are Omarchy's lock).
+    replacement_requirements: Keep HAL bridge; replace PAM file with one for our lock screen service; rename.
+    replacement_status: adapt
+    acceptance_tests: [fprintd-enroll, fprintd-verify, PAM unlock through our lock]
+    exceptions: proprietary HAL in chroot supplied by user
+  - component: libfprint (patched, omamobile_udfps driver)
+    original_source: packages/libfprint (freedesktop libfprint 1.94.100 + 1 patch)
+    upstream_revision: f4d7e3c
+    licence: LGPL-2.1-or-later
+    dependencies: [glib2, libgusb, openssl]
+    classification: 2
+    replacement_requirements: Same upstream version as ALARM; carry patch; propose upstream.
+    replacement_status: keep
+    acceptance_tests: [package builds against ALARM; driver enumerates]
+    exceptions: none
+  - component: omamobile-modem
+    original_source: packages/omamobile-modem
+    upstream_revision: f4d7e3c
+    licence: MIT (vendor chroot from user's factory image)
+    dependencies: [python, kmod, omamobile-gnss, omamobile-modem-policy]
+    classification: 1
+    replacement_requirements: Rename only.
+    replacement_status: keep
+    acceptance_tests: [modem boots from RAM copies; NV checksums verified; no NV write]
+    exceptions: proprietary chroot binaries supplied by user
+  - component: omamobile-modem-sit
+    original_source: packages/omamobile-modem-sit
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [python, iproute2, alsa-utils, omamobile-modem]
+    classification: 1
+    notes: lib/ims.py advertises a device string "Google Pixel 7 Pro / Omarchy Mobile" to the network.
+    replacement_requirements: Replace IMS identity strings with neutral/ours; otherwise keep.
+    replacement_status: adapt
+    acceptance_tests: [registration, call, SMS, data on an approved test SIM; NEVER live emergency numbers]
+    exceptions: none
+  - component: omamobile-mmd
+    original_source: packages/omamobile-mmd
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [python, python-gobject, dbus, polkit, omamobile-modem-sit]
+    classification: 1
+    notes: Implements ModemManager's D-Bus API; conflicts=modemmanager.
+    replacement_requirements: Keep. Long-term candidate for a Rust reimplementation (no Python in new services) once behaviour is pinned by tests.
+    replacement_status: keep
+    acceptance_tests: [mmcli, NetworkManager mobile data, GNOME Calls/Chatty]
+    exceptions: Python runtime retained (existing service).
+  - component: libcamera (58 patches)
+    original_source: packages/libcamera
+    upstream_revision: f4d7e3c (0.7.2)
+    licence: LGPL-2.1-or-later / GPL-2.0 (per libcamera)
+    dependencies: [standard]
+    classification: 2
+    notes: One patch mentions an Omarchy-era identifier (Pixel 9a autofocus, not cheetah).
+    replacement_requirements: Same version as ALARM; carry cheetah-relevant patches only after review.
+    replacement_status: adapt
+    acceptance_tests: [cam -l lists three cameras; capture from each]
+    exceptions: none
+  - component: mesa (10 patches, Mali G710 / panthor)
+    original_source: packages/mesa
+    upstream_revision: f4d7e3c (26.2.4)
+    licence: MIT AND BSD-3-Clause AND SGI-B-2.0
+    dependencies: [standard]
+    classification: 2
+    notes: ALARM now ships 26.3.2. Several patches are "backport" (may already be upstream in 26.3; unverified).
+    replacement_requirements: Rebase onto ALARM's version; drop patches upstream already has.
+    replacement_status: adapt
+    acceptance_tests: [eglinfo/vulkaninfo on panthor; kmscube; frame timing at 120 Hz]
+    exceptions: none
+  - component: omamobile-waydroid
+    original_source: packages/omamobile-waydroid
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [python, waydroid, lxc, nftables, dnsmasq]
+    classification: 1
+    notes: Sets persist.waydroid.multi_windows "one Hyprland window per app" (comment-level coupling).
+    replacement_requirements: Re-home under android/; Rust integration service later.
+    replacement_status: adapt
+    acceptance_tests: [Milestone 8 suite]
+    exceptions: none
+  - component: qrtr, rmtfs, pd-mapper, tqftpserv, hexagonrpc
+    original_source: linux-msm upstreams via packages/
+    upstream_revision: see PKGBUILDs (1.2, 1.3, 1.1, 1.3, 0.5.0)
+    licence: BSD-3-Clause / GPL-3.0-or-later (hexagonrpc)
+    dependencies: [glibc]
+    classification: 2
+    notes: Qualcomm-only; not needed for cheetah.
+    replacement_requirements: none for cheetah
+    replacement_status: drop
+    acceptance_tests: []
+    exceptions: none
+  - component: neard (patched)
+    original_source: packages/neard (linux-nfc 0.20)
+    upstream_revision: f4d7e3c
+    licence: GPL-2.0-only
+    dependencies: [dbus, glib2, libnl]
+    classification: 2
+    replacement_requirements: Not in ALARM; package ourselves.
+    replacement_status: keep
+    acceptance_tests: [read/write NFC tag]
+    exceptions: none
+  - component: lpac
+    original_source: estkme-group/lpac via packages/lpac
+    upstream_revision: 2b8cfbc
+    licence: AGPL-3.0-only AND LGPL-2.1-only AND GPL-2.0-only AND CC0-1.0 AND MIT
+    dependencies: [curl, cjson]
+    classification: 2
+    replacement_requirements: Optional (eSIM). Keep AGPL source obligations.
+    replacement_status: keep
+    acceptance_tests: [lpac chip info]
+    exceptions: none
+  - component: firmware extraction tools (extract-vendor-firmware, extract-vendor-chroot, extract-fingerprint-vendor, extract-camera-data, nv-backup, phone-provision)
+    original_source: tools/
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [user's own factory image]
+    classification: 1
+    replacement_requirements: Import; rename; keep "never commit or redistribute blobs" rule.
+    replacement_status: adapt
+    acceptance_tests: [extraction from a verified factory image reproduces expected file list and hashes]
+    exceptions: none
+
+  # ---- Graphical / Omarchy / Hyprland layer (not imported) --------------
+  - component: omamobile-shell
+    original_source: packages/omamobile-shell
+    upstream_revision: f4d7e3c (0.2.181)
+    licence: MIT AND GPL-3.0-or-later (squeekboard layouts)
+    dependencies: [omarchy, omamobile-omarchy, omamobile-owl-widgets, squeekboard, hyprland]
+    classification: 3
+    notes: Plugins for Omarchy's own shell; per-launch Hyprland exec rules; hypr/phone.lua.
+    replacement_requirements: New independent Quickshell shell (Milestones 5-7). Do not port or translate code; behaviour may be studied.
+    replacement_status: replace
+    acceptance_tests: [graphical-environment acceptance criteria]
+    exceptions: none
+  - component: omamobile-omarchy and patches/omarchy (38 files)
+    original_source: patches/omarchy, packages/omamobile-omarchy
+    upstream_revision: f4d7e3c
+    licence: MIT (modifications to Omarchy, which is MIT)
+    dependencies: ['omarchy>=4.0.6']
+    classification: 3
+    replacement_requirements: None; functionality covered by our lock, update and settings designs.
+    replacement_status: drop
+    acceptance_tests: [no omarchy package or path in image MANIFEST]
+    exceptions: none
+  - component: omamobile-firstboot
+    original_source: packages/omamobile-firstboot
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [bash, sddm, ufw, networkmanager, Omarchy install tree]
+    classification: 3
+    notes: Runs Omarchy's install/provisioning leaves in Omarchy's order; writes Omarchy-named sudoers file.
+    replacement_requirements: Independent first-boot service (user creation, firewall, locale) written from our own spec.
+    replacement_status: replace
+    acceptance_tests: [first boot creates owner, locks root, enables firewall, no Omarchy paths read]
+    exceptions: none
+  - component: omamobile-settings
+    original_source: packages/omamobile-settings
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: [omarchy, qt6, python]
+    classification: 3
+    replacement_requirements: New settings app over documented D-Bus APIs.
+    replacement_status: replace
+    acceptance_tests: [Milestone 7/9 settings suite]
+    exceptions: none
+  - component: hyprland (patched 0.57.0), omamobile-remote, wlrctl
+    original_source: packages/hyprland, packages/omamobile-remote, packages/wlrctl
+    upstream_revision: f4d7e3c
+    licence: BSD-3-Clause / MIT
+    dependencies: [hyprland]
+    classification: 4
+    notes: hyprland patches (DPMS retry, rotation hold, session-lock configure) document real hardware behaviour worth re-checking under our compositor.
+    replacement_requirements: Compositor from Milestone 4. Remote testing via compositor-agnostic protocols (virtual-keyboard/pointer, screencopy).
+    replacement_status: drop
+    acceptance_tests: [no hyprland/aquamarine in image]
+    exceptions: Recovery-only dev image may retain Omamobile's environment, isolated, until compositor qualification.
+  - component: omamobile-apps, omacam, omaphone, omamessages, omatel-agent, omamobile-mirror, omamobile-ai, omamobile-llama, omamobile-voice, omamobile-owl-widgets, omamobile-install-link
+    original_source: packages/ and derekross/* repos
+    upstream_revision: f4d7e3c
+    licence: mixed (MIT, GPL-3.0-or-later)
+    dependencies: [various]
+    classification: 6
+    notes: Not hardware. omacam/omaphone/omamessages/omatel are separate Rust+GTK repos; not yet audited. Evaluate as candidate applications in Milestone 9 against GNOME Calls, Chatty, Megapixels etc.
+    replacement_requirements: Audit before any use.
+    replacement_status: investigate
+    acceptance_tests: []
+    exceptions: none
+  - component: omamobile-keyring, pkgs.omamobile.org mirrorlist
+    original_source: packages/omamobile-keyring
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: []
+    classification: 1
+    replacement_requirements: Our own keyring and repository.
+    replacement_status: replace
+    acceptance_tests: [image trusts only archlinuxarm + materiux keys]
+    exceptions: none
+  - component: Other device ports (felix, raven, lynx, oriole, husky, akita, panther, tegu, dodge, r8q, achilles6, gta7litewifi, ...)
+    original_source: device/, packages/omamobile-device-*
+    upstream_revision: f4d7e3c
+    licence: MIT
+    dependencies: []
+    classification: 1
+    replacement_requirements: Out of scope for the cheetah-first plan. Sibling gs201 devices (panther, lynx, felix) are the cheapest later targets.
+    replacement_status: drop
+    acceptance_tests: []
+    exceptions: none

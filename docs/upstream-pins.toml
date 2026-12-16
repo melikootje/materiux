@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: CC0-1.0
+# Upstream revisions inspected for Milestone 0 (foundation evaluation).
+# Inspected 2026-12-16. Inspection = source reading only: nothing below was
+# compiled, run, or installed on a device by this project.
+# Local clones live in ./upstream/ (git-ignored); re-create them with
+# tools/fetch-upstreams (to be written) or by hand from these pins.
+
+[omamobile]
+url = "https://github.com/derekross/omamobile"
+rev = "f4d7e3c2c99da70cd96ea378f788aadceb64f390"
+date = "2026-12-15"
+licence = "MIT (repo default); GPL-2.0 kernel patches and board dtbo; Apache-2.0 bootctl port; GPL-3.0-or-later squeekboard layouts; per-file SPDX headers"
+role = "Pixel 7 Pro hardware reference (not the distribution foundation)"
+
+[linux-omamobile]
+url = "https://github.com/derekross/linux-omamobile"
+branch = "omamobile"
+rev = "ec98bdbef9ba39686b8fdf6748914d31b2089178"
+latest_release_tag = "kernel-2026.11.24"            # peeled: 00860bdedea46569f43602dd24fd1ca00ecb8e96
+note = "Not cloned (size). Rev read with git ls-remote. Kernel base per Omamobile README: mainline v7.3-rc6."
+licence = "GPL-2.0-only"
+
+[danctnix-packages]
+url = "https://github.com/dreemurrs-embedded/danctnix-packages"
+rev = "238e3f893deb157c5309ae05fbbd6c036c09a352"
+date = "2026-12-12"
+
+[danctnix-pine64-arch]
+url = "https://codeberg.org/DanctNIX/Pine64-Arch"
+rev = "b410249c5ca80cbfe682d94c03dd8d2ac0e505c5"
+date = "2026-07-13"
+note = "PKGBUILDs moved to danctnix-packages in 2025-01."
+
+[kupferbootstrap]
+url = "https://gitlab.com/kupfer/kupferbootstrap"
+branch = "dev"
+rev = "dc59d928027f29801fe20ce74b9f4d8982a8a623"
+date = "2026-04-10"
+
+[kupfer-pkgbuilds]
+url = "https://gitlab.com/kupfer/packages/pkgbuilds"
+branch = "dev"
+rev = "95ffe15a82a76ed2e5e2df0b5a8bce9330b7a2e9"
+date = "2026-09-27"
+
+[catacomb]
+url = "https://git.sr.ht/~undeadleech/catacomb"
+rev = "bc44730a2143f114ef5352363ca7ef5b8e78f8df"
+version = "1.7.1"
+date = "2026-12-05"
+licence = "GPL-3.0-only"
+smithay_rev = "0d66849533b475c40c0c461ec182d0f939424452"
+
+[catacomb-image-builder]
+url = "https://git.sr.ht/~undeadleech/arch-pin64-build"
+rev = "758a31287c3e36a9fb9ffb1d3bc1de1eff5e3074"
+date = "2026-11-06"
+licence = "GPL-3.0-only"
+
+[isotopia]
+url = "https://git.sr.ht/~undeadleech/isotopia"
+rev = "8cde92d641c260cdf7017087c041c0a7203b87c5"
+date = "2026-05-26"
+note = "Rust build dispatcher behind https://catacombing.org/builder"
+
+[phoc]
+url = "https://gitlab.gnome.org/World/Phosh/phoc"
+rev = "51808950fc4fb2cf3fc4c22d1d608b5ee9038fe9"
+describe = "v0.59.0-8-g5180895"
+date = "2026-11-27"
+licence = "GPL-3.0-or-later (with LGPL-2.1-or-later and MIT files)"
+wlroots = "0.20.2 (+5 Phoc patches)"
+
+# Repository database snapshots (aarch64), fetched 2026-12-16.
+[repo-snapshots]
+"archlinuxarm/core"   = "sha256:9fc33de22334e4a2c43b063dc9249d1547e85e381dbf08367a7d91fff6fb82a7"   # 314 packages
+"archlinuxarm/extra"  = "sha256:adb99906570c29811ef29809bb96838c43d212ba11e1f0a0f5360535fa56b7ad"   # 13247 packages
+"archlinuxarm/alarm"  = "sha256:9f31d332ad174270bcb6c40d73f76f4ab74f7631ab07ab792ef201b3d0f4257b"   # 75 packages
+"danctnix/danctnix"   = "sha256:e16071c388c266bac879bc55ff42701a54a40de6cefbcee98a321fa5adab7965"   # 116 packages
+"danctnix/phosh"      = "empty database (0 packages) — consolidated into [danctnix]"
+"danctnix/plasma"     = "empty database (0 packages) — consolidated into [danctnix]"
+
+[not-yet-inspected]
+items = [
+  "Omarchy itself (only its touch points inside Omamobile were read)",
+  "DroidDE (dixon-team-tech/droid-de-hyprland) and end-4/dots-hyprland",
+  "NAnDoroid shell (na-ive/nandoroid-shell)",
+  "Quickshell source (only its ALARM package version was checked: 0.3.2)",
+  "catacombing/packaging (Catacomb's own repository and keyring)",
+  "Waydroid source and images",
+]

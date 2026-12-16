@@ -1,0 +1,83 @@
+# Hardware porting plan (Milestone 2)
+
+Status: plan, 2026-12-16. Nothing here has been executed.
+Inputs: [FOUNDATION_EVALUATION](FOUNDATION_EVALUATION.md),
+[provenance inventory](../provenance/inventory.yaml),
+[PACKAGE_COMPATIBILITY_MATRIX](PACKAGE_COMPATIBILITY_MATRIX.md).
+
+## 1. Goal
+
+A set of `[materiux]` packages that bring up the Pixel 7 Pro on vanilla
+Arch Linux ARM **with no graphical session at all**, built from imported
+Omamobile code with its history intact, and with every Hyprland/Omarchy
+coupling removed.
+
+## 2. What is reused, adapted, or written new
+
+| Category | Components |
+| --- | --- |
+| **Reuse as is** (rename only) | `omamobile-audio`, `omamobile-speaker-tuning`, `omamobile-gnss`, `omamobile-modem`, `omamobile-mmd`, kernel config, `omamobile-bootctl.c`, `libfprint` patch, `neard`, `lpac` |
+| **Adapt** (functional edits) | kernel package (build from tag), `omamobile-device-cheetah`, `omamobile-boot-update`, initramfs, `omamobile-sensors` (keep proxy), `omamobile-fingerprint` (PAM), `omamobile-modem-sit` (IMS identity), `omamobile-waydroid`, `mesa` (rebase), `libcamera` (prune), firmware extraction tools, image builder, installer |
+| **Write new** | orientation service (replaces `autorotate.py`), first-boot service (replaces `omamobile-firstboot`), keyring and repo, update tool (replaces `omamobile-update`/Omarchy wrapper), hardware diagnostics CLI |
+| **Drop** | Hyprland, wlrctl, `omamobile-remote`, everything Omarchy, Qualcomm-only daemons, other devices' packages |
+
+## 3. Coupling fixes (exhaustive list from inspection)
+
+| # | Where | Change |
+| --- | --- | --- |
+| C1 | `omamobile-sensors/lib/autorotate.py` + its unit + `depends=hyprland` | Remove. New Rust `orientation` service reads `iio-sensor-proxy` D-Bus and asks the compositor adapter to set the output transform. Lock state comes from our session service, not `omarchy-shell`. |
+| C2 | `omamobile-fingerprint/vendor/pam.d/omarchy-lock-fingerprint` | New PAM service file for our lock screen (`materiux-lock`), stacked `pam_fprintd` + `pam_unix`. |
+| C3 | `omamobile-device-cheetah/bin/omamobile-setup-system` | Rewrite as idempotent systemd oneshot without Omarchy lifecycle hooks. |
+| C4 | `omamobile-device-cheetah/etc/omamobile-mirrorlist`, `omamobile-keyring` dependency | Our mirrorlist and keyring. |
+| C5 | `omamobile-modem-sit/lib/ims.py` device strings | Neutral identity. Test registration again: the network sees this string. |
+| C6 | `omamobile-firstboot` | Not imported; replaced by our first-boot service. |
+| C7 | Initramfs/Plymouth Omarchy logo | Our own artwork. |
+| C8 | `rootfs/packages.base` (`omarchy*`, `voxtype-bin`, `sddm`) | Our package lists; `greetd` instead of SDDM once a compositor is chosen. |
+| C9 | Path and unit names `omamobile-*` | Rename to `materiux-*` with `provides=`/`replaces=` only where an upgrade path matters (none yet: we have no installed base). |
+
+## 4. Import method (history-preserving)
+
+1. Add Omamobile as a remote, pinned at the audited revision.
+2. Extract each imported path with its history (`git filter-repo --path …`
+   into a temporary clone, then merge that unrelated history into our repo
+   under `hardware/omamobile/…`). Do **not** copy files flat.
+3. Do the renames and coupling fixes as separate, reviewable commits on top.
+4. Keep `LICENSE`, `LICENSE.Apache-2.0` and SPDX headers; add each import
+   to `THIRD_PARTY_NOTICES.md`.
+5. Record the import revision in `docs/upstream-pins.toml`.
+6. Sync: a script lists Omamobile commits since the last pin that touch
+   imported paths, for cherry-pick review. Target cadence: per Omamobile
+   kernel release tag.
+
+## 5. Work order
+
+1. Build the kernel from `kernel-2026.11.24` in our CI (container,
+   aarch64 cross). Compare the produced Image/modules with Omamobile's
+   release where possible.
+2. Rebuild `mesa`, `libfprint`, `libcamera`, `neard` against today's ALARM.
+3. Import + adapt device, boot-update, initramfs; produce boot images;
+   compare byte-for-byte with Omamobile's tooling for the same inputs.
+4. Import audio, sensors (minus autorotate), GNSS, modem, SIT, mmd,
+   fingerprint.
+5. Barebones image (Milestone 3).
+
+## 6. Acceptance (headless, physical device)
+
+Each item must be run on the phone and recorded with date, image hash and
+evidence (logs). Until then, the status is "not verified".
+
+| Area | Test |
+| --- | --- |
+| Boot | Boots slot B to SSH over USB NCM twice in a row; slot A still boots stock |
+| Storage guard | `blockdev --getro` true for every non-allowlisted partition |
+| Display | DRM device present, `modetest` lists 120 Hz mode; `kmscube` runs on panthor |
+| Touch | `libinput debug-events` shows multitouch |
+| Wi-Fi / BT | `nmcli` connects; `bluetoothctl` pairs |
+| Battery / charging | `upower -d` sane on and off cable |
+| Audio | speaker, earpiece, mic loopback via `pw-play`/`pw-record`; protection watchdog active |
+| Sensors | `monitor-sensor` |
+| GNSS | fix via GeoClue (outdoors) |
+| Fingerprint | `fprintd-enroll`, `fprintd-verify` |
+| Modem | registration, SMS, data, call on an approved test SIM. **No calls to live emergency numbers.** |
+| Suspend | s2idle enter/resume ×20, wake by Power |
+| Thermal | `/sys/class/thermal` readings under load |
