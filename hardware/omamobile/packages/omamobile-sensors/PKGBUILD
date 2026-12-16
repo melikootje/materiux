@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
-# Maintainer: Derek Ross <derekross@gmail.com>
-pkgname=omamobile-sensors
+# Maintainer: Materiux contributors
+# Contributor: Derek Ross <derekross@gmail.com>
+pkgname=materiux-sensors
 pkgver=$(cat "${startdir:-.}/version")
 pkgrel=1
-pkgdesc="Omamobile sensors for the Pixel 7 Pro and 8 Pro: iio-sensor-proxy's D-Bus API from the AoC, auto-rotate for Hyprland"
+pkgdesc="Materiux sensors for the Pixel 7 Pro and 8 Pro: iio-sensor-proxy's D-Bus API from the AoC, auto-rotate is the compositor's job"
 arch=(any)
-url="https://github.com/derekross/omamobile"
+url="https://github.com/melikootje/materiux"
 license=(MIT)
-depends=(python python-gobject dbus hyprland)
+depends=(python python-gobject dbus)
 optdepends=('e2fsprogs: load the factory sensor calibration from persist (debugfs, read-only)')
 provides=(iio-sensor-proxy)
 conflicts=(iio-sensor-proxy)
