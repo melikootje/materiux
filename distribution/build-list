@@ -14,6 +14,15 @@ hardware/omamobile/packages/linux-omamobile
 hardware/omamobile/packages/omamobile-audio
 hardware/omamobile/packages/omamobile-sensors
 hardware/omamobile/packages/omamobile-waydroid
+# Bionic helpers built with Google's Android NDK by tools/build-bionic (CI: the
+# bionic job) and staged into each package's bionic/prebuilt/ first
+hardware/omamobile/packages/omamobile-gnss
+hardware/omamobile/packages/omamobile-modem
+hardware/omamobile/packages/omamobile-modem-sit
+hardware/omamobile/packages/omamobile-mmd
+# Opt-in: built into the repository, but no default package depends on it and
+# it enables nothing; the user installs it and starts its service themselves
+hardware/omamobile/packages/omamobile-speaker-tuning
 
 # Third-party software and patched forks
 hardware/omamobile/packages/neard
@@ -22,15 +31,8 @@ hardware/omamobile/packages/libfprint
 hardware/omamobile/packages/libcamera
 
 # Not built yet:
-#   hardware/omamobile/packages/omamobile-gnss         needs bionic shims built with Google's
-#                                                      Android NDK (accepting Google's NDK terms:
-#                                                      the project owner's decision)
-#   hardware/omamobile/packages/omamobile-speaker-tuning  needs a bionic helper built with the NDK
-#                                                      (opt-in package, off by default)
-#   hardware/omamobile/packages/omamobile-modem        depends on materiux-gnss
-#   hardware/omamobile/packages/omamobile-modem-sit    depends on materiux-modem
-#   hardware/omamobile/packages/omamobile-mmd          depends on materiux-modem-sit
 #   hardware/omamobile/packages/omamobile-fingerprint  its HAL bridge links against Google's
 #                                                      proprietary libraries from the owner's
 #                                                      factory image: cannot be built in public CI
+#                                                      (owner-side: docs/OWNER_BUILD_FINGERPRINT.md)
 #   hardware/omamobile/packages/mesa             26.2.4 is older than ALARM's 26.3.2; rebase first
