@@ -107,9 +107,9 @@ below has been tested on a device:
 | Package | Result |
 | --- | --- |
 | `materiux-base` | built |
-| `materiux-device-cheetah` | built as a **development build** (`OMAMOBILE_BOOT_FILES=none`: no kernel boot files until the kernel is built in CI) |
+| `materiux-device-cheetah` | built as a **development build** (`OMAMOBILE_BOOT_FILES=none`: no dtbo or initramfs; boot files move to M3, see *Kernel and boot files*) |
 | `materiux-boot-update`, `materiux-audio`, `materiux-sensors`, `materiux-waydroid` | built, package tests pass |
-| `linux-omamobile` | built from the kernel job's staged kernel (see *Kernel and boot files*) |
+| `linux-omamobile` | `7.3.0rc6.r906.g00860bdedea4-1`, packed from the kernel job's staged kernel; package tests pass (see *Kernel and boot files*) |
 | `materiux-gnss` | built with the CI bionic helpers (gnss shim, two stubs; no Pixel 9a client); package tests pass, including the aarch64 ELF check of the helpers |
 | `materiux-modem`, `materiux-modem-sit`, `materiux-mmd` | built, package tests pass (simulator-dependent tests skip: no `SIT_SIM`, no ModemManager introspection XML) |
 | `materiux-speaker-tuning` | built with the CI waves host; package tests pass. **Opt-in**: no default package depends on it and it enables nothing |
@@ -160,6 +160,12 @@ Not built, and why:
   the name `linux-omamobile` and the `-omamobile` release suffix for now:
   Omamobile's `pkgver` and boot-update logic depend on them. The host's make,
   flex and bison come from the runner image, which is not pinned.
+  First built from source in run 49905024362 (43 min on a 4-core runner):
+  release `7.3.0-rc6-omamobile-g00860bdedea4`, 906 commits, 1828 modules,
+  10 board DTBs; `stage --verify` confirmed the tag on the published
+  repository. Later runs restore it from the cache keyed on its inputs.
+  **Not booted**: whether this build matches the kernel Omamobile ships
+  byte for byte has not been compared.
 - **Boot files** for `materiux-device-cheetah` (dtbo, initramfs) are not
   staged yet. Omamobile's release initramfs starts from a checksum-pinned
   Alpine minirootfs, but `tools/alpine-fetch.py` (not imported) adds
