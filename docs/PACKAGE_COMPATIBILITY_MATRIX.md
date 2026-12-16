@@ -10,7 +10,7 @@ Repository snapshots and their hashes: [upstream-pins.toml](upstream-pins.toml).
 
 | Package | Omamobile | ALARM (2026-12-16) | DanctNIX | Assessment | Action |
 | --- | --- | --- | --- | --- | --- |
-| `mesa` (+10 patches, Mali-G710/panthor) | 26.2.4 | 26.3.2 | – | **Version skew.** Patches must be rebased; some "backport" patches may now be upstream. | Rebase, test `eglinfo`/`vulkaninfo` |
+| `mesa` (+3 patches, Mali-G710/panthor) | 26.2.4 (10 patches) | 26.3.2 | – | **Rebased to 26.3.2** (pkgrel 1.1): 7 patches upstream, 3 kept. **Built in CI.** | Test `eglinfo`/`vulkaninfo` on device |
 | `libfprint` (+udfps driver) | 1.94.100 (pkgrel 1.7) | 1.94.100-2 | – | Same base version; **Omamobile's pkgrel sorted below ALARM's**. Ours is 2.1. **Built in CI.** | Done |
 | `libcamera` (+58 patches) | 0.7.2 (pkgrel 4.23) | 0.7.2-4 | – | Same base version; all patches apply. **Built in CI.** | Review patches |
 | `neard` (patched) | 0.20 | absent | – | Not in ALARM. **Built in CI.** | Done |

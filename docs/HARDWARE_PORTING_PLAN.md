@@ -114,6 +114,7 @@ below has been tested on a device:
 | `materiux-modem`, `materiux-modem-sit`, `materiux-mmd` | built, package tests pass (simulator-dependent tests skip: no `SIT_SIM`, no ModemManager introspection XML) |
 | `materiux-speaker-tuning` | built with the CI waves host; package tests pass. **Opt-in**: no default package depends on it and it enables nothing |
 | `neard`, `lpac`, `libfprint` (2.1), `libcamera` (4.23) | built |
+| `mesa`, `vulkan-panfrost`, `vulkan-mesa-implicit-layers` (`1:26.3.2-1.1`) | **rebased** from Omamobile's 26.2.4 onto ALARM's 26.3.2: 7 of 10 patches are upstream in 26.3 and dropped; G710, G78 and the panthor BO fix kept (fuzz 0). Tarball SHA-256 and release signature verified. Built in run 49924945885; whole pipeline green incl. upload in run 49929254842; fork guard passes (`1.1 > 1`). **Not run on the GPU** (see `hardware/omamobile/packages/mesa/README.md`) |
 
 All passed `tools/check-built-packages`: no Omarchy/Hyprland/Omamobile dependencies; every fork sorts above ALARM (libfprint 2.1 > 2, libcamera 4.23 > 4).
 
@@ -148,7 +149,6 @@ Not built, and why:
 | Package | Blocker | Who decides |
 | --- | --- | --- |
 | `materiux-fingerprint` | the HAL bridge links against Google's **proprietary** libraries from the owner's own factory image; it can never be built in public CI | owner-side step designed: `tools/build-fingerprint-owner`, [OWNER_BUILD_FINGERPRINT](OWNER_BUILD_FINGERPRINT.md); not run yet, and the built package is not published |
-| `mesa` | 26.2.4 is older than ALARM's 26.3.2; patches must be rebased | next M2 step |
 
 ### Kernel and boot files
 

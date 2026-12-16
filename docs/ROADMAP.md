@@ -39,9 +39,12 @@ plan §7), including gnss, the modem chain and speaker-tuning (opt-in) with
 bionic helpers built from source with the pinned Android NDK in the CI
 `bionic` job (owner accepted Google's NDK terms). Owner-side build for
 `materiux-fingerprint` designed and documented
-([OWNER_BUILD_FINGERPRINT](OWNER_BUILD_FINGERPRINT.md)), not run yet. Open:
-kernel build in CI, Mesa rebase, running the fingerprint owner build,
-licence scan, kernel audit. Nothing is tested on a device.
+([OWNER_BUILD_FINGERPRINT](OWNER_BUILD_FINGERPRINT.md)), not run yet. Kernel
+built in CI from the pinned tag (run 49905024362) and packaged; Mesa
+rebased onto ALARM's 26.3.2 (3 of 10 patches left) and built (run
+49924945885). Boot files (pinned initramfs packages, our own splash) moved
+to M3. Open: running the fingerprint owner build, licence scan, kernel
+audit. Nothing is tested on a device.
 
 ## M3 — Independent device bring-up
 
