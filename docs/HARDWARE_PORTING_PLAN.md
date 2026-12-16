@@ -100,29 +100,54 @@ Import: done, with history (687 + 16 upstream commits), recorded in
 | C8 rootfs package lists | not started (M3, image builder) |
 | C9 package identities | done by `tools/omamobile-rename`; on-disk paths, unit names and `linux-omamobile` deliberately unchanged |
 
-Built in CI run 49902244114 (GitHub `ubuntu-24.04-arm`, makepkg with each package's own
-`check()`), evidence level **built + automated tests**, not on device:
+Built in CI run 49916133035 (GitHub `ubuntu-24.04-arm`, makepkg with each package's own
+`check()`), evidence level **built + automated tests**, not on device. Nothing
+below has been tested on a device:
 
 | Package | Result |
 | --- | --- |
 | `materiux-base` | built |
 | `materiux-device-cheetah` | built as a **development build** (`OMAMOBILE_BOOT_FILES=none`: no kernel boot files until the kernel is built in CI) |
 | `materiux-boot-update`, `materiux-audio`, `materiux-sensors`, `materiux-waydroid` | built, package tests pass |
+| `linux-omamobile` | built from the kernel job's staged kernel (see *Kernel and boot files*) |
+| `materiux-gnss` | built with the CI bionic helpers (gnss shim, two stubs; no Pixel 9a client); package tests pass, including the aarch64 ELF check of the helpers |
+| `materiux-modem`, `materiux-modem-sit`, `materiux-mmd` | built, package tests pass (simulator-dependent tests skip: no `SIT_SIM`, no ModemManager introspection XML) |
+| `materiux-speaker-tuning` | built with the CI waves host; package tests pass. **Opt-in**: no default package depends on it and it enables nothing |
 | `neard`, `lpac`, `libfprint` (2.1), `libcamera` (4.23) | built |
 
 All passed `tools/check-built-packages`: no Omarchy/Hyprland/Omamobile dependencies; every fork sorts above ALARM (libfprint 2.1 > 2, libcamera 4.23 > 4).
 
+**Bionic helpers (Android NDK).** The CI `bionic` job (x86-64; the NDK's
+compilers are linux-x86_64 only) runs `tools/build-bionic --accept-google-terms`:
+it fetches the NDK pinned in `hardware/omamobile/tools/ndk.lock` (r30,
+30.0.16248370; size and SHA-256 checked by `fetch-ndk`), builds the
+NDK-only targets, checks each is an aarch64 ELF and writes `SHA256SUMS`. The
+result is cached on its inputs and uploaded as the `bionic-prebuilt`
+artifact; the `packages` job re-checks the sums and copies each package's
+part into its `bionic/prebuilt/` (ignored by git). The project owner accepted
+Google's NDK terms for this download; the NDK is not committed or
+redistributed. First built from source in run 49905824056 (NDK downloaded,
+four helpers built); run 49916133035 used the cached result of the same
+inputs.
+
+| Target | Needs | Built |
+| --- | --- | --- |
+| gnss: `omamobile-fp-shim.so` (from `fingerprint/shim`), `stubs/*.so` | NDK only | CI |
+| gnss: `omamobile-gnss-client` | NDK only, but Pixel 9a only | skipped; the package installs without it |
+| speaker-tuning: `omamobile-waves-host` | NDK only | CI |
+| fingerprint: `omamobile-fp-shim.so`, `omamobile-fp-bridge` | NDK **and** `CHROOT=` (libc, libdl, libbinder_ndk from the owner's factory image) | owner only: [OWNER_BUILD_FINGERPRINT](OWNER_BUILD_FINGERPRINT.md) (written, not run yet) |
+
 Fixes found by building that are worth sending upstream: the audio UCM
 test counted alsa-lib's error line; makepkg's default `srcdir` collides with
-the device package's own `src/` directory.
+the device package's own `src/` directory; the `linux-omamobile` test still
+expected the pre-rename `omamobile-boot-update` dependency (failed `check()`
+in run 49905824056, fixed in `ce3edbb`).
 
 Not built, and why:
 
 | Package | Blocker | Who decides |
 | --- | --- | --- |
-| `materiux-gnss` (+ `modem`, `modem-sit`, `mmd`, which depend on it) | bionic shims built with Google's Android NDK; downloading it requires accepting Google's NDK terms | project owner |
-| `materiux-speaker-tuning` | bionic helper built with the NDK (opt-in package) | project owner |
-| `materiux-fingerprint` | the HAL bridge links against Google's **proprietary** libraries from the owner's own factory image; it can never be built in public CI | design: owner-side build step (as Omamobile does) |
+| `materiux-fingerprint` | the HAL bridge links against Google's **proprietary** libraries from the owner's own factory image; it can never be built in public CI | owner-side step designed: `tools/build-fingerprint-owner`, [OWNER_BUILD_FINGERPRINT](OWNER_BUILD_FINGERPRINT.md); not run yet, and the built package is not published |
 | `mesa` | 26.2.4 is older than ALARM's 26.3.2; patches must be rebased | next M2 step |
 
 ### Kernel and boot files
