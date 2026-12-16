@@ -108,7 +108,7 @@ for entry in "${dirs[@]}"; do
     rm -rf "$cache/$key.new" && mkdir -p "$cache/$key.new"
     comm -13 <(printf '%s\n' "$before") <(LC_ALL=C ls "$repo") | grep '\.pkg\.tar\.zst$' |
       while read -r f; do cp "$repo/$f" "$cache/$key.new/"; done
-    rm -rf "$cache/$key" && mv "$cache/$key.new" "$cache/$key"
+    rm -rf "${cache:?}/${key:?}" && mv "$cache/$key.new" "$cache/$key"
   else
     echo "::endgroup::" >&2
     echo "::error::build-packages: $d failed" >&2
