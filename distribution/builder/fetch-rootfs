@@ -46,9 +46,23 @@ fi
 [[ -f $tarball && -f $tarball.sig ]] || die "tarball or signature missing after download"
 errlog=$(mktemp)
 trap 'rm -f "$errlog"' EXIT
+# Fetch the verifier image first, with retries: a registry hiccup is a
+# tooling failure, not evidence about the tarball.
+for i in 1 2 3; do
+  docker image inspect "$verify_image" >/dev/null 2>&1 && break
+  docker pull -q "$verify_image" >/dev/null 2>"$errlog" && break
+  say "pulling the verifier image failed (try $i): $(tail -n1 "$errlog")"; sleep $((i * 10))
+done
+docker image inspect "$verify_image" >/dev/null 2>&1 ||
+  die "could not get the verifier image $verify_image; tarball kept, nothing verified"
+rc=0
 signer=$(docker run --rm --network none \
   -v "$keyring:/k/keyring.gpg:ro" -v "$tarball:/k/t:ro" -v "$tarball.sig:/k/t.sig:ro" \
-  "$verify_image" sqv --keyring /k/keyring.gpg --signature-file /k/t.sig /k/t 2>"$errlog" || true)
+  "$verify_image" sqv --keyring /k/keyring.gpg --signature-file /k/t.sig /k/t 2>"$errlog") || rc=$?
+# 125-127: docker could not run the verifier at all
+if (( rc >= 125 && rc <= 127 )); then
+  cat "$errlog" >&2; die "could not run the verifier (docker exit $rc); tarball kept, nothing verified"
+fi
 grep -qx "$fpr" <<<"$signer" ||
   { cat "$errlog" >&2; rm -f "$tarball"; die "no valid signature by $fpr (got: ${signer:-none}); tarball removed"; }
 say "signature valid ($fpr)"
