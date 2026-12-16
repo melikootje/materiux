@@ -75,6 +75,7 @@ makedepends=(
   zlib
   zstd
 
+  clang
   cmake
   elfutils
   glslang
