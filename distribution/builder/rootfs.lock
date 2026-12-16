@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: CC0-1.0
+# The Arch Linux ARM generic aarch64 rootfs the package builder is made from.
+# Data only (KEY=value), read by distribution/builder/fetch-rootfs.
+# Update deliberately: `fetch-rootfs --update-lock`, review, commit.
+URL=http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
+SIGNER_FPR=68B3537F39A313B3E574D06777193F152BDBE6A6
+SHA256=42a4eeaa038994ffd31fa173256ef2f0ef511358eeb41b9ea1f8626391b9b319
+# Image used only to run gpgv where the host has none (pinned by digest).
+GPGV_IMAGE=debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0

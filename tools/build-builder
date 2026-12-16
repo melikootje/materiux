@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build the aarch64 package builder image (materiux-builder:<rootfs sha>)
+# from the verified ALARM rootfs. Needs Docker on an aarch64 host (or
+# binfmt/qemu, much slower).
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+tarball=$("$root/distribution/builder/fetch-rootfs")
+sha=$(sed -n 's/^SHA256=//p' "$root/distribution/builder/rootfs.lock")
+ctx=$(mktemp -d)
+trap 'rm -rf "$ctx"' EXIT
+ln "$tarball" "$ctx/rootfs.tar.gz" 2>/dev/null || cp "$tarball" "$ctx/rootfs.tar.gz"
+tag=materiux-builder:${sha:0:12}
+docker build --platform linux/arm64 -f "$root/distribution/builder/Containerfile" -t "$tag" "$ctx" >&2
+docker tag "$tag" materiux-builder:latest
+echo "$tag"

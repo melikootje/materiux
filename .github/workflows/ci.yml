@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Static checks
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck python3-yaml >/dev/null
+          tests/static-checks
+
+  packages:
+    needs: lint
+    runs-on: ubuntu-24.04-arm   # native aarch64, no emulation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache the verified ALARM rootfs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache
+          key: alarm-rootfs-${{ hashFiles('distribution/builder/rootfs.lock') }}
+      - name: Builder image (signature and SHA-256 checked first)
+        run: tools/build-builder
+      - name: Build packages
+        run: tools/build-packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repo-aarch64-unsigned
+          path: out/repo/aarch64
+          retention-days: 14

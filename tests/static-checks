@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Checks that need no builder: script lint, data-file syntax, the provenance
+# inventory's schema, and that no Omarchy/Hyprland package is named in a
+# package dependency. Run from anywhere; exits non-zero on the first class
+# of failure.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+fail=0
+
+echo "== shellcheck"
+mapfile -t scripts < <(grep -rlE '^#!/usr/bin/env bash|^#!/bin/bash' tools tests distribution 2>/dev/null)
+shellcheck -x "${scripts[@]}" || fail=1
+
+echo "== TOML / YAML"
+python3 -I - <<'PY' || fail=1
+import tomllib, yaml, sys
+tomllib.load(open("docs/upstream-pins.toml", "rb"))
+inv = yaml.safe_load(open("provenance/inventory.yaml"))
+need = {"component", "original_source", "upstream_revision", "licence", "dependencies",
+        "classification", "replacement_requirements", "replacement_status",
+        "acceptance_tests", "exceptions"}
+bad = 0
+for c in inv["components"]:
+    missing = need - c.keys()
+    if missing:
+        print(f"inventory: {c.get('component')}: missing {sorted(missing)}"); bad = 1
+    if c.get("classification") not in range(1, 7):
+        print(f"inventory: {c.get('component')}: classification must be 1-6"); bad = 1
+    if c.get("replacement_status") not in {"keep", "adapt", "replace", "drop", "investigate"}:
+        print(f"inventory: {c.get('component')}: bad replacement_status"); bad = 1
+print(f"inventory: {len(inv['components'])} components")
+sys.exit(bad)
+PY
+
+echo "== forbidden dependencies"
+if grep -nE "^\s*(depends|makedepends|optdepends)=|^\s+['\"]?(omarchy|hyprland|aquamarine|hyprpm|omamobile)" packages/*/PKGBUILD \
+   | grep -iE "omarchy|hyprland|aquamarine|hyprpm|omamobile"; then
+  echo "a PKGBUILD names Omarchy, Hyprland, Aquamarine or Omamobile"; fail=1
+fi
+
+exit $fail

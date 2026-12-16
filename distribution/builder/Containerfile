@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Package builder: Arch Linux ARM aarch64 from the signed, pinned rootfs
+# tarball (fetch-rootfs verifies it before this file sees it). Build with
+# tools/build-builder, which passes the tarball in as the only context file.
+FROM scratch
+ADD rootfs.tar.gz /
+
+# ALARM's own keys only; the generic image's kernel and firmware are not
+# needed to build packages.
+# pacman cannot measure free space on an overlay root
+RUN sed -i 's/^CheckSpace/#CheckSpace/' /etc/pacman.conf
+RUN pacman-key --init && pacman-key --populate archlinuxarm
+RUN pacman -Qq linux-aarch64 linux-firmware 2>/dev/null | xargs -r pacman -Rdd --noconfirm
+RUN pacman -Syu --noconfirm --needed base-devel git namcap \
+ && pacman -Scc --noconfirm \
+ && useradd -m -U builder \
+ && printf 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n' > /etc/sudoers.d/builder \
+ && chmod 440 /etc/sudoers.d/builder
+
+USER builder
+WORKDIR /home/builder

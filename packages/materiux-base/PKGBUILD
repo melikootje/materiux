@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: Materiux contributors
+#
+# The barebones system every Materiux image starts from (docs/ROADMAP.md
+# M3): Arch Linux ARM's base plus what a headless phone needs to be
+# reachable, updated and diagnosed. No graphical session, no device support
+# (that is materiux-device-<codename>).
+pkgname=materiux-base
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Materiux barebones system: base, networking, SSH, firewall, diagnostics'
+arch=(any)
+url='https://github.com/melikootje/materiux'
+license=(GPL-3.0-or-later)
+depends=(
+  base
+  archlinuxarm-keyring
+  sudo
+  # reachable
+  networkmanager
+  openssh
+  nftables
+  iw
+  wireless-regdb
+  # storage and modules
+  e2fsprogs
+  f2fs-tools
+  kmod
+  # diagnostics
+  usbutils
+  pciutils
+  i2c-tools
+  less
+  # policy
+  polkit
+)
+
+package() {
+  :
+}
