@@ -1,6 +1,6 @@
 # ADR-0001: Distribution foundation
 
-- Status: **proposed** (awaiting maintainer sign-off)
+- Status: **accepted** (2026-12-16, project owner)
 - Date: 2026-12-16
 - Evidence: [FOUNDATION_EVALUATION](../FOUNDATION_EVALUATION.md) (source inspection only)
 

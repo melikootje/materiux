@@ -7,19 +7,25 @@ Status as of 2026-12-16. Evidence levels used below: **inspected**
 Every milestone ships: implementation, tests, acceptance results, known
 limitations, recovery/rollback notes and updated docs.
 
-## M0 — Foundation evaluation · *in progress*
+## M0 — Foundation evaluation · *done (inspection level)*
 
 Done (inspected): Omamobile, DanctNIX, Kupfer, Catacomb builder, ALARM,
 Catacomb and Phoc protocol surfaces; pins recorded; provenance inventory
 v1; the eight initial documents.
 
-Remaining: licence scan of imported paths; kernel branch audit; Mesa patch
-upstream check; decision sign-off on ADR-0001.
+ADR-0001 accepted 2026-12-16. Carried into M2: licence scan of imported
+paths; kernel branch audit; Mesa patch upstream check.
 
-## M1 — Architecture selection
+## M1 — Architecture selection · *in progress*
 
-ADR-0001 (foundation), package naming, repo/channel layout, signing key
-ceremony, CI skeleton (container builds for aarch64), image builder design.
+Done: ADR-0001 accepted; [ADR-0002](adr/0002-packages-repositories-channels.md)
+(names, versions, repositories, channels); [SIGNING](SIGNING.md) procedure;
+[IMAGE_BUILDER](IMAGE_BUILDER.md) design; verified rootfs fetch (signature
+checked locally); builder container, package build script, `materiux-base`,
+CI workflow.
+
+Remaining: CI green on GitHub's arm64 runner; key ceremony (owner);
+repository hosting choice.
 
 ## M2 — Omamobile hardware extraction
 

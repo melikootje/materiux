@@ -5,8 +5,8 @@ An independent, mobile-first GNU/Linux distribution for the Google Pixel 7 Pro
 from Omamobile, Catacomb or Phoc, a new Quickshell Material 3 Expressive
 shell, Rust system services and Waydroid.
 
-**State:** Milestone 0 (foundation evaluation). Documents only. Nothing has
-been built or run on a device. The name is provisional.
+**State:** Milestone 1 (architecture selection). Build infrastructure is
+being set up; nothing has been run on a device. The name is provisional.
 
 ## Milestone 0 documents
 
@@ -21,4 +21,17 @@ been built or run on a device. The name is provisional.
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Layers, repos, compositor abstraction, protocol matrix |
 | [ROADMAP](docs/ROADMAP.md) | Milestones 0–12 |
 | [RECOVERY](docs/RECOVERY.md) | The way back to stock |
+| [adr/0002](docs/adr/0002-packages-repositories-channels.md) | Package names, versions, repositories, channels |
+| [SIGNING](docs/SIGNING.md) | Key layout and the key ceremony |
+| [IMAGE_BUILDER](docs/IMAGE_BUILDER.md) | Build pipeline design |
 | [upstream-pins.toml](docs/upstream-pins.toml) | Every inspected upstream revision |
+
+## Building
+
+On an aarch64 Docker host (GitHub's `ubuntu-24.04-arm`, or Apple silicon):
+
+```sh
+tools/build-builder      # verified Arch Linux ARM builder image
+tools/build-packages     # packages/* into out/repo/aarch64 (unsigned)
+tests/static-checks      # shellcheck, data files, forbidden dependencies
+```
