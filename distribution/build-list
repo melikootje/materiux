@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: CC0-1.0
+# Package directories tools/build-packages builds by default, relative to
+# the repository root. One per line; # comments.
+packages/materiux-base
+
+# Imported from Omamobile (hardware/omamobile), renamed materiux-*
+hardware/omamobile/packages/omamobile-device-cheetah
+hardware/omamobile/packages/omamobile-boot-update
+hardware/omamobile/packages/omamobile-audio
+hardware/omamobile/packages/omamobile-speaker-tuning
+hardware/omamobile/packages/omamobile-sensors
+hardware/omamobile/packages/omamobile-gnss
+hardware/omamobile/packages/omamobile-fingerprint
+hardware/omamobile/packages/omamobile-modem
+hardware/omamobile/packages/omamobile-modem-sit
+hardware/omamobile/packages/omamobile-mmd
+hardware/omamobile/packages/omamobile-waydroid
+
+# Third-party software and patched forks
+hardware/omamobile/packages/neard
+hardware/omamobile/packages/lpac
+hardware/omamobile/packages/libfprint
+hardware/omamobile/packages/libcamera
+
+# Not built yet:
+#   hardware/omamobile/packages/linux-omamobile  packs a prebuilt kernel; needs the CI kernel build
+#   hardware/omamobile/packages/mesa             26.2.4 is older than ALARM's 26.3.2; rebase first

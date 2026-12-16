@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Check the packages in out/repo/aarch64, from their .PKGINFO, inside the
+# builder image:
+#  1. no dependency of any kind on Omarchy, Hyprland, Aquamarine or Omamobile
+#     packages (ADR-0001);
+#  2. fork guard (ADR-0002): a package that Arch Linux ARM also ships must sort
+#     above ALARM's current version, or pacman -Syu would silently replace
+#     our build with ALARM's.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+image=${MATERIUX_BUILDER:-materiux-builder:latest}
+repo=$root/out/repo/aarch64
+compgen -G "$repo/*.pkg.tar.zst" >/dev/null || { echo "check-built-packages: no packages in $repo" >&2; exit 1; }
+
+docker run --rm --platform linux/arm64 -v "$repo:/out:ro" "$image" bash -euo pipefail -c '
+  sudo pacman -Sy >/dev/null
+  fail=0
+  for f in /out/*.pkg.tar.zst; do
+    info=$(bsdtar -xOf "$f" .PKGINFO)
+    name=$(sed -n "s/^pkgname = //p" <<<"$info")
+    ver=$(sed -n "s/^pkgver = //p" <<<"$info")
+    bad=$(sed -nE "s/^(depend|optdepend|makedepend|checkdepend) = ([^:<>= ]+).*/\2/p" <<<"$info" |
+          grep -E "^(omarchy|hyprland|hyprpm|aquamarine|omamobile)(-|$)" || true)
+    if [[ -n $bad ]]; then
+      echo "FAIL $name: depends on $(tr "\n" " " <<<"$bad")"; fail=1
+    fi
+    if theirs=$(pacman -Si "$name" 2>/dev/null | sed -n "s/^Version *: //p" | head -n1) && [[ -n $theirs ]]; then
+      if (( $(vercmp "$ver" "$theirs") > 0 )); then
+        echo "ok   $name $ver > ALARM $theirs"
+      else
+        echo "FAIL $name $ver does not sort above ALARM $theirs: pacman -Syu would replace it"; fail=1
+      fi
+    else
+      echo "ok   $name $ver (not in ALARM)"
+    fi
+  done
+  exit $fail'

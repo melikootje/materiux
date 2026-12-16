@@ -1,34 +1,53 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build packages/<name> (all, or those named) in the builder image and
-# collect them in out/repo/aarch64 as an unsigned [materiux] repository.
-# Signing is a separate step (docs/SIGNING.md).
+# Build package directories in the builder image and collect the results in
+# out/repo/aarch64 as an unsigned [materiux] repository. Signing is a
+# separate step (docs/SIGNING.md).
 #
-#   tools/build-packages [NAME...]
+#   tools/build-packages [DIR...]    DIR relative to the repository root;
+#                                    default: every entry in distribution/build-list
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 image=${MATERIUX_BUILDER:-materiux-builder:latest}
 repo=$root/out/repo/aarch64
 mkdir -p "$repo"
+rm -f "$repo"/build-local.*
 chmod a+rwx "$repo"   # the container's builder user writes here
 
-if (( $# )); then names=("$@"); else
-  names=(); for d in "$root"/packages/*/PKGBUILD; do names+=("$(basename "$(dirname "$d")")"); done
+if (( $# )); then dirs=("$@"); else
+  mapfile -t dirs < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$root/distribution/build-list" | grep -v '^$')
 fi
-(( ${#names[@]} )) || { echo "build-packages: nothing to build" >&2; exit 0; }
+(( ${#dirs[@]} )) || { echo "build-packages: nothing to build" >&2; exit 0; }
 
-for n in "${names[@]}"; do
-  [[ $n =~ ^[a-z0-9][a-z0-9+._-]*$ && -f $root/packages/$n/PKGBUILD ]] ||
-    { echo "build-packages: no package '$n'" >&2; exit 1; }
-  echo "==> $n" >&2
-  docker run --rm --platform linux/arm64 \
-    -v "$root/packages/$n:/src:ro" -v "$repo:/out" "$image" bash -euo pipefail -c '
+failed=()
+for d in "${dirs[@]}"; do
+  [[ $d =~ ^[a-z0-9][a-zA-Z0-9+._/-]*$ && $d != *..* && -f $root/$d/PKGBUILD ]] ||
+    { echo "build-packages: no package directory '$d'" >&2; exit 1; }
+  echo "::group::$d" >&2
+  if docker run --rm --platform linux/arm64 \
+    -v "$root/$d:/src:ro" -v "$repo:/out" "$image" bash -euo pipefail -c '
+      # Packages built earlier in this run, as a build-time-only local
+      # repository (unsigned, never shipped): our packages depend on each other.
+      if compgen -G "/out/*.pkg.tar.zst" >/dev/null; then
+        (cd /out && repo-add -q build-local.db.tar.zst *.pkg.tar.zst)
+        sudo sed -i "0,/^\[core\]/s//[build-local]\nSigLevel = Optional TrustAll\nServer = file:\/\/\/out\n\n[core]/" /etc/pacman.conf
+      fi
       cp -r /src ~/build && cd ~/build
       export PKGEXT=.pkg.tar.zst   # ALARM makepkg.conf defaults to .xz
       makepkg --syncdeps --noconfirm --cleanbuild --check
-      namcap -i PKGBUILD *.pkg.tar.* || true
-      cp *.pkg.tar.* /out/'
+      namcap -i PKGBUILD *.pkg.tar.zst || true
+      cp *.pkg.tar.zst /out/'; then
+    echo "::endgroup::" >&2
+  else
+    echo "::endgroup::" >&2
+    echo "::error::build-packages: $d failed" >&2
+    failed+=("$d")
+  fi
 done
 docker run --rm --platform linux/arm64 -v "$repo:/out" "$image" bash -c \
-  'cd /out && rm -f materiux.db* materiux.files* && repo-add -q materiux.db.tar.zst *.pkg.tar.zst'
+  'cd /out && rm -f materiux.db* materiux.files* build-local.* && repo-add -q materiux.db.tar.zst *.pkg.tar.zst'
 ls -1 "$repo" >&2
+if (( ${#failed[@]} )); then
+  printf 'build-packages: failed: %s\n' "${failed[@]}" >&2
+  exit 1
+fi

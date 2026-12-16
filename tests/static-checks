@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Checks that need no builder: script lint, data-file syntax, the provenance
-# inventory's schema, and that no Omarchy/Hyprland package is named in a
-# package dependency. Run from anywhere; exits non-zero on the first class
+# Checks that need no builder: script lint, data-file syntax and the
+# provenance inventory's schema. Run from anywhere; exits non-zero on the first class
 # of failure.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -34,10 +33,7 @@ print(f"inventory: {len(inv['components'])} components")
 sys.exit(bad)
 PY
 
-echo "== forbidden dependencies"
-if grep -nE "^\s*(depends|makedepends|optdepends)=|^\s+['\"]?(omarchy|hyprland|aquamarine|hyprpm|omamobile)" packages/*/PKGBUILD \
-   | grep -iE "omarchy|hyprland|aquamarine|hyprpm|omamobile"; then
-  echo "a PKGBUILD names Omarchy, Hyprland, Aquamarine or Omamobile"; fail=1
-fi
+# Forbidden dependencies are checked on the built packages' .PKGINFO by
+# tools/check-built-packages (CI), not by grepping PKGBUILD text.
 
 exit $fail

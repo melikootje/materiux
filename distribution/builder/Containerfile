@@ -19,8 +19,10 @@ RUN pacman -Qq linux-aarch64 linux-firmware 2>/dev/null | xargs -r pacman -Rdd -
 RUN pacman -Syu --noconfirm --needed base-devel git namcap \
  && pacman -Scc --noconfirm \
  && useradd -m -U builder \
- && printf 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n' > /etc/sudoers.d/builder \
+ && printf 'builder ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/builder \
  && chmod 440 /etc/sudoers.d/builder
 
+# Full sudo for the build user: this image is disposable, rebuilt per CI
+# run, and makepkg plus the build-time local repository need root steps.
 USER builder
 WORKDIR /home/builder
