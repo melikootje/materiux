@@ -7,8 +7,13 @@ ADD rootfs.tar.gz /
 
 # ALARM's own keys only; the generic image's kernel and firmware are not
 # needed to build packages.
-# pacman cannot measure free space on an overlay root
-RUN sed -i 's/^CheckSpace/#CheckSpace/' /etc/pacman.conf
+# Container adjustments to /etc/pacman.conf, builder image only:
+# - CheckSpace: pacman cannot measure free space on an overlay root.
+# - DisableSandbox: pacman 7's download sandbox needs Landlock and a switch
+#   to the alpm user, which Docker builds do not permit. Package and
+#   database signatures are still verified; only the downloader's extra
+#   isolation is off. Device images keep the sandbox.
+RUN sed -i -e 's/^CheckSpace/#CheckSpace/' -e '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 RUN pacman-key --init && pacman-key --populate archlinuxarm
 RUN pacman -Qq linux-aarch64 linux-firmware 2>/dev/null | xargs -r pacman -Rdd --noconfirm
 RUN pacman -Syu --noconfirm --needed base-devel git namcap \
