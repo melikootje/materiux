@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: MIT
-# Maintainer: Derek Ross <derekross@gmail.com>
-pkgname=omamobile-waydroid
+# Maintainer: Materiux contributors
+# Contributor: Derek Ross <derekross@gmail.com>
+pkgname=materiux-waydroid
 pkgver=$(cat "${startdir:-.}/version")
 pkgrel=1
-pkgdesc="Omamobile Waydroid integration: kernel checks, container hardening, Mali-G710 Mesa overlay, ufw rules"
+pkgdesc="Materiux Waydroid integration: kernel checks, container hardening, Mali-G710 Mesa overlay, ufw rules"
 arch=(any)
-url="https://github.com/derekross/omamobile"
+url="https://github.com/melikootje/materiux"
 license=(MIT)
 depends=(bash python waydroid lxc nftables dnsmasq e2fsprogs systemd)
-optdepends=('ufw: omamobile-waydroid firewall on')
+optdepends=('ufw: materiux-waydroid firewall on')
 backup=(etc/omamobile/waydroid.conf)
 install=omamobile-waydroid.install
 

@@ -6,7 +6,7 @@ Operation = Install
 Operation = Upgrade
 Type = Package
 Target = waydroid
-Target = omamobile-waydroid
+Target = materiux-waydroid
 
 [Action]
 Description = Keeping Waydroid's container away from the phone's hardware...

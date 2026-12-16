@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Rename the package identities of imported Omamobile packages (porting plan
+# C9) in hardware/omamobile/packages: PKGBUILD names, dependency arrays and
+# descriptions, the package tests that grep their own PKGBUILD, and pacman
+# hooks that target a package by name. Idempotent; run again after every
+# upstream sync and review the diff.
+#
+# Deliberately NOT renamed yet (tracked exception, docs/HARDWARE_PORTING_PLAN
+# section 3): on-disk paths and unit names (/usr/lib/omamobile/...,
+# /etc/omamobile/..., omamobile-*.service, commands such as omamobile-esim).
+# They are hardware-facing contracts between scripts and the initramfs and
+# need an on-device test to change safely. Also not renamed: linux-omamobile,
+# whose name is part of the boot-update contract (renamed with the CI kernel
+# build).
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+pk=$root/hardware/omamobile/packages
+
+names='device-cheetah|audio|speaker-tuning|sensors|gnss|fingerprint|modem-sit|modem|mmd|boot-update|waydroid|modem-policy|sitd-policy|device'
+# A whole package name: not part of a path (/x), a file name (x.install,
+# x-mirrorlist), or a longer name.
+re="(^|[^A-Za-z0-9/_.-])omamobile-($names)([^A-Za-z0-9/_.-]|$)"
+
+for b in "$pk"/*/PKGBUILD; do
+  # code lines only; comments keep upstream wording
+  sed -E -i.bak "/^[[:space:]]*#/!{
+    s/$re/\1materiux-\2\3/g
+    s/$re/\1materiux-\2\3/g
+  }" "$b"
+  # descriptions say whose package it is now; attribution stays in comments
+  sed -E -i.bak 's/^pkgdesc="Omamobile /pkgdesc="Materiux /; s/^pkgdesc="Omamobile'"'"'s /pkgdesc="Materiux /' "$b"
+  sed -E -i.bak 's|^url=["'"'"']https://github.com/derekross/omamobile["'"'"']$|url="https://github.com/melikootje/materiux"|' "$b"
+  # keep the original maintainer as a Contributor, as Arch does when a
+  # package changes hands
+  if grep -q '^# Maintainer: Derek Ross' "$b"; then
+    perl -pi -e 's/^# Maintainer: Derek Ross/# Maintainer: Materiux contributors\n# Contributor: Derek Ross/' "$b"
+  fi
+  # no [omamobile] keyring: the device must not trust Omamobile's key
+  sed -E -i.bak '/^[[:space:]]*#/!s/(^|[[:space:](])omamobile-keyring([[:space:])])/\1\2/g' "$b"
+  rm -f "$b.bak"
+done
+
+# package tests that read PKGBUILD text
+for t in "$pk"/*/test/all; do
+  sed -E -i.bak "s/'omamobile-(sitd-policy|modem-policy)'/'materiux-\1'/g; s/\('omamobile-modem-sit</('materiux-modem-sit</g" "$t"
+  rm -f "$t.bak"
+done
+
+# pacman hooks that match a package by name
+for h in "$pk"/*/libalpm/*.hook; do
+  sed -E -i.bak "s/^Target = omamobile-($names)\$/Target = materiux-\1/" "$h"
+  rm -f "$h.bak"
+done
+
+# Report what is left in code lines, for review
+grep -nE "$re" "$pk"/*/PKGBUILD | grep -vE ':[0-9]+:[[:space:]]*#' || echo "omamobile-rename: no package identities left in PKGBUILD code lines"

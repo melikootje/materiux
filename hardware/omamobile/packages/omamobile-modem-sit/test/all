@@ -102,5 +102,5 @@ if command -v systemd-analyze >/dev/null; then
 fi
 ! grep -qx 'Requires=omamobile-modem.service' systemd/omamobile-sitd.service \
   || fail "the base unit must use the device's sitd policy"
-grep -q 'omamobile-sitd-policy' PKGBUILD || fail "the RIL needs an installed device sitd policy"
+grep -q 'materiux-sitd-policy' PKGBUILD || fail "the RIL needs an installed device sitd policy"
 pass "staged layout, config and units"

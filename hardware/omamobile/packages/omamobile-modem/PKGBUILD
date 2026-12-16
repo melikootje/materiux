@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
-# Maintainer: Derek Ross <derekross@gmail.com>
-pkgname=omamobile-modem
+# Maintainer: Materiux contributors
+# Contributor: Derek Ross <derekross@gmail.com>
+pkgname=materiux-modem
 pkgver=$(cat "${startdir:-.}/version")
 pkgrel=1
-pkgdesc="Omamobile modem runtime for the Pixel 7 Pro: stock rfsd and cbd in a vendor chroot on RAM copies of NV, with a per-phone overlay for the modem's own NV writes"
+pkgdesc="Materiux modem runtime for the Pixel 7 Pro: stock rfsd and cbd in a vendor chroot on RAM copies of NV, with a per-phone overlay for the modem's own NV writes"
 arch=(aarch64)
-url="https://github.com/derekross/omamobile"
+url="https://github.com/melikootje/materiux"
 license=(MIT)
-depends=(bash python util-linux coreutils kmod systemd omamobile-gnss omamobile-modem-policy)
+depends=(bash python util-linux coreutils kmod systemd materiux-gnss materiux-modem-policy)
 install=omamobile-modem.install
 
 check() {
