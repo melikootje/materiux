@@ -111,3 +111,23 @@ written next to it, then the next group.
 Recorded here per run: date, image MANIFEST commit, kernel release, each
 check's result and its evidence (command output). Nothing is recorded as
 passed without that evidence.
+
+### Run 1: 2026-12-17, physical Pixel 7 Pro (cheetah)
+
+Image `materiux-cheetah-ci-50007527047` (MANIFEST commit 582b5aca7eee),
+kernel `7.3.0-rc6-omamobile-g00860bdedea4`, installed from macOS with
+`tools/install-phone --bootloader-slots-match cloudripper-17.0-16466937`
+(owner `meliko`, SSH key from the owner's agent). Before it: stock Android
+moved to slot A by one full-OTA sideload (CP4A.261205.008.B2, SHA-256
+checked); both slots then reported bootloader `cloudripper-17.0-16466937`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Install writes only slot B + userdata | pass | installer log: `boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b userdata` OKAY, `--set-active=b`, reboot; nothing else ran |
+| Kernel and initramfs start, USB gadget | pass | host saw USB device "Pixel 7 Pro (M1)" and a CDC NCM link; the phone answered IPv6 link-local ping |
+| Root system reaches sshd | pass | banner `SSH-2.0-OpenSSH_10.6` (not the initramfs's dropbear) |
+| First boot creates the owner from the answers file | pass | `ssh meliko@…` by key; `id`: uid 1000, groups wheel audio video input; journal "owner account meliko"; `/etc/materiux/` empty afterwards (answers shredded) |
+| Hostname, kernel release | pass | `materiux`; `7.3.0-rc6-omamobile-g00860bdedea4` |
+| Boot marked successful | **fail** | `omamobile-bootctl: devinfo version 3.19 is not the verified 3.15 layout; refusing to write`. The December 2026 bootloader changed devinfo; the tool refuses rather than guess. Until fixed, slot B's retry count runs down on each boot and the bootloader falls back to slot A (stock Android, data erased). Nothing wrote devinfo |
+| systemd state | degraded | also failed: `omamobile-aoc` (no `aoc.bin`: vendor firmware not extracted yet), `omamobile-wifi` (no interface after 30 s), `omamobile-bt-addr@hci0`, `systemd-firstboot` (no console for its prompts; the image should mask it, since materiux-firstboot sets hostname, time zone and locale) |
+| Radio-partition backup | not run | `tools/nv-backup` logs in as root, which our sshd refuses; needs a sudo path first |
