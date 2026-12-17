@@ -11,6 +11,9 @@ materiux-plymouth-theme
 materiux-device-cheetah
 materiux-boot-update
 linux-omamobile
+# Arm's Mali CSF firmware (arm/mali/arch10.8, redistributable, from
+# linux-firmware): without it Panthor fails to probe and there is no GPU
+linux-firmware-other
 # hardware services (each checks for its vendor firmware at run time;
 # the firmware is extracted on the owner's machine, never shipped)
 materiux-audio

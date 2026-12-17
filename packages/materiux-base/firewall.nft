@@ -1,0 +1,44 @@
+#!/usr/bin/nft -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Materiux firewall: nothing comes in unless it answers something the phone
+# started, keeps IPv6 working, or is SSH over the USB cable.
+#
+# Only this table is replaced on reload: tables of NetworkManager, Waydroid
+# or the owner's own are left alone (no "flush ruleset"). A drop here drops
+# the packet whatever other tables say, so a service that needs an incoming
+# port (Waydroid's DHCP and DNS on waydroid0, M8) adds its rule in
+# /etc/materiux/firewall.d/*.nft, read into the input chain below.
+# Owner example, SSH over Wi-Fi too:  iifname "wlp1s0" tcp dport 22 accept
+
+table inet materiux
+delete table inet materiux
+
+table inet materiux {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state invalid drop
+        ct state established,related accept
+        iif lo accept
+
+        # IPv6 needs ICMPv6 (neighbour discovery, router adverts, path MTU);
+        # the USB link to the host is IPv6 link-local
+        meta l4proto ipv6-icmp accept
+        icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+        icmp type echo-request limit rate 5/second accept
+
+        # DHCP client replies (v4 broadcast, v6 link-local)
+        udp sport 67 udp dport 68 accept
+        ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+
+        # SSH, by key only (sshd_config.d/10-materiux.conf), over USB only
+        iifname "usb0" tcp dport 22 accept
+
+        include "/etc/materiux/firewall.d/*.nft"
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        include "/etc/materiux/firewall.d/forward/*.nft"
+    }
+}

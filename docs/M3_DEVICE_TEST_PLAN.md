@@ -400,3 +400,33 @@ byte-identical only with one fixed signing key, which is K3-b's key
 ceremony (`distribution/kernel/hardening/k3b-modsig.config`); until then
 the modules of two builds are signed by different keys and only load
 with their own image.
+
+### Root size, GPU firmware and firewall (2026-12-17)
+
+Found while preparing M4: the root file system was the image's own size
+(3.1 GiB, 90 % full) on a 110 GiB userdata partition, and Panthor failed
+to probe at every boot (`mali_csffw.bin` missing, error -2), so there was
+no GPU. Fixed on the phone by hand first, then in the image and
+`materiux-base` 0.2.0, built on the owner's PC (pinned x86_64 Arch
+container; the package is `any`) and installed from there.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Root grows online | pass | `resize2fs /dev/sda31` mounted: 819200 → 28812821 blocks, `df /` 109G, 106G free |
+| Grow at boot (image: `/etc/fstab` `LABEL=materiux-root / ext4 rw,relatime,x-systemd.growfs 0 0`) | pass, as a no-op | `systemd-growfs-root.service` active after a reboot, exit 0; the growth itself checked on a mounted 64 MiB ext4 loop device: `systemd-growfs` took it to 256 MiB. A fresh install growing from 3.1 GiB is not tested yet |
+| GPU firmware (`linux-firmware-other` 20261124-1, signature checked; now in `packages.headless`, and `build-inside` refuses an image without it) | pass | Panthor: "CSF FW using interface v1.5.0", "Initialized panthor 1.9.0"; `/dev/dri/renderD128`; devfreq 151 MHz; present again after a reboot. No rendering tested (M4) |
+| Firewall (`materiux-firewall.service`, table `inet materiux`, input and forward drop) | pass | applied by hand first behind a 3-minute rollback timer; SSH over USB (IPv6 link-local) still works; LLMNR (5355, listening on all addresses) refused from the host; after `pacman -U` and a reboot the service starts before the network, only its own table loaded |
+| Not covered | — | IPv4 over USB (the host had no 172.16.42.x address); Wi-Fi (no network configured); DHCP replies |
+
+The same reboot showed `omamobile-modem` failed: its guard refused
+because an earlier boot (19:08–19:17, before this work) ended with a short
+power-key press and no clean modem stop, and its one automatic retry had
+gone on the next boot. Not caused by the firewall. My mistake on the way:
+`omamobile-modem-start --retry` clears the markers and then starts the
+modem itself (the unit is `Type=notify`, the script is its main process),
+so it ran under the SSH session, and the profile allows one start per
+boot. Stopped with the unit's own stop steps (`modem stop`, `--stopped`)
+and rebooted: `omamobile-modem` active at boot, no failed units,
+`materiux-firewall` and `systemd-growfs-root` active. The right order is
+`--retry` only to clear, inside the unit: `rm` the markers as the
+refusal message says, then `systemctl start omamobile-modem`.

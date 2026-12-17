@@ -6,8 +6,8 @@
 # reachable, updated and diagnosed. No graphical session, no device support
 # (that is materiux-device-<codename>).
 pkgname=materiux-base
-pkgver=0.1.0
-pkgrel=2
+pkgver=0.2.0
+pkgrel=1
 pkgdesc='Materiux barebones system: base, networking, SSH, firewall, diagnostics'
 arch=(any)
 url='https://github.com/melikootje/materiux'
@@ -35,14 +35,26 @@ depends=(
   polkit
 )
 
-source=(10-materiux.conf)
-sha256sums=('9954055b6c77e387a4cf500e7cd23125d4c0e2f73062179ede0e4e5a820832ea')
+backup=(etc/materiux/firewall.nft)
+source=(10-materiux.conf firewall.nft materiux-firewall.service)
+sha256sums=('9954055b6c77e387a4cf500e7cd23125d4c0e2f73062179ede0e4e5a820832ea'
+            'ad53bd996eec8bc477e78de240c12ceba951394c02ca0dd493b18171585ab7e0'
+            '5f468b3ea7e2a3c01f398d4c877a3f4c9fc0ea6ea1c802c70692388da086a3b6')
 
 check() {
   grep -qx 'PasswordAuthentication no' 10-materiux.conf
   grep -qx 'PermitRootLogin no' 10-materiux.conf
+  # the firewall drops by default, replaces only its own table, keeps SSH over USB
+  grep -q 'type filter hook input priority filter; policy drop;' firewall.nft
+  grep -q 'type filter hook forward priority filter; policy drop;' firewall.nft
+  grep -qx 'delete table inet materiux' firewall.nft
+  ! grep -q 'flush ruleset' firewall.nft
+  grep -q 'iifname "usb0" tcp dport 22 accept' firewall.nft
 }
 
 package() {
   install -Dm644 10-materiux.conf "$pkgdir/etc/ssh/sshd_config.d/10-materiux.conf"
+  install -Dm644 firewall.nft "$pkgdir/etc/materiux/firewall.nft"
+  install -d -m755 "$pkgdir/etc/materiux/firewall.d/forward"
+  install -Dm644 materiux-firewall.service "$pkgdir/usr/lib/systemd/system/materiux-firewall.service"
 }

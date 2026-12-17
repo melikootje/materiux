@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-12-16. Evidence levels used below: **inspected**
+Status as of 2026-12-17. Evidence levels used below: **inspected**
 (source read), **built**, **automated tests**, **virtualised**,
 **on device**, **qualified**. Nothing has reached "built" yet.
 
@@ -71,10 +71,15 @@ with evidence in [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md), Run 1).
   K2 (lockdown, Yama) and K3-a (strict `/dev/mem`) booted and checked on the
   phone, then K3-c (integrity lockdown; the display needs kernel patches 0001-0002) and K3-d (no TIOCSTI); K3-e (no debugfs) after device bring-up; K3-b waits for the key ceremony.
 
+Also on the phone (2026-12-17): the root file system grows to fill
+userdata at boot, the Mali firmware is in the image (Panthor probes at
+boot), and a default-drop firewall (`materiux-firewall`: SSH over USB
+only) is in `materiux-base`.
+
 Open: speaker protection (attended listening
 procedure); owner password and Wi-Fi network (owner); GNSS (owner's
-Location switch); a firewall policy; the signed `[materiux]` repository
-(key ceremony).
+Location switch); the signed `[materiux]` repository (key ceremony); a
+fresh install to confirm the root grows from the image's size.
 
 ## M4 — Compositor qualification
 

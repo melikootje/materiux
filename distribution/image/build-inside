@@ -112,13 +112,18 @@ if tq -Q materiux-plymouth-theme >/dev/null 2>&1; then
 fi
 
 say "Services and defaults"
-systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service bluetooth.service omamobile-audio-mics.service materiux-firstboot.service >/dev/null 2>&1
+systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service bluetooth.service omamobile-audio-mics.service materiux-firstboot.service materiux-firewall.service >/dev/null 2>&1
 # systemd-firstboot asks on the console, which a headless phone has none of
 # (status 208/STDIN on the first physical boot); materiux-firstboot sets
 # hostname, time zone and locale from the installer's answers instead.
 systemctl --root="$T" mask NetworkManager-wait-online.service systemd-networkd-wait-online.service systemd-firstboot.service >/dev/null 2>&1
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$T/etc/resolv.conf"
 echo materiux > "$T/etc/hostname"
+# The image is sized to its files; the installer writes it to userdata
+# (about 110 GiB). systemd-growfs-root grows it online to the partition at
+# every boot (a no-op once it fills it). Pass 0: the initramfs has already
+# mounted it read-write.
+printf '# Materiux: the root file system grows to fill its partition\nLABEL=materiux-root / ext4 rw,relatime,x-systemd.growfs 0 0\n' >> "$T/etc/fstab"
 [[ -e $T/etc/locale.conf ]] || printf 'LANG=C.UTF-8\n' > "$T/etc/locale.conf"
 [[ -e $T/etc/localtime || -L $T/etc/localtime ]] || ln -s /usr/share/zoneinfo/UTC "$T/etc/localtime"
 
@@ -126,6 +131,8 @@ echo materiux > "$T/etc/hostname"
 grep -qE '^Include /etc/ssh/sshd_config\.d/\*\.conf' "$T/etc/ssh/sshd_config" ||
   die "the image's sshd_config does not include sshd_config.d: the key-only rule would be ignored"
 grep -qx 'PasswordAuthentication no' "$T/etc/ssh/sshd_config.d/10-materiux.conf" || die "no key-only SSH rule"
+
+[[ -e $T/usr/lib/firmware/arm/mali/arch10.8/mali_csffw.bin ]] || die "no Mali CSF firmware: Panthor would not probe"
 
 say "Removing per-machine state"
 grep -q '^alarm:' "$T/etc/passwd" && die "an alarm account in the image"
