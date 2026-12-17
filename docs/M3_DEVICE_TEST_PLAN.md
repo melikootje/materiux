@@ -102,9 +102,13 @@ emergency numbers, ever.**
 
 ## 4. After the first boot: kernel fragment
 
-`distribution/kernel/release-hardening.config` (audit K2/K3) is staged, not
-built. Each group is enabled on its own, booted and checked with the test
-written next to it, then the next group.
+The audit K2/K3 groups are one fragment each in `distribution/kernel/hardening/`.
+`tools/build-kernel` merges those `ENABLED` names and stops if any of their
+options did not take effect (`tools/kernel-hardening check`). Each group is
+enabled on its own, booted and checked with the test written in its file,
+then the next group. The kernel release string does not change with the
+configuration, so the evidence is the running kernel's `/proc/config.gz`
+checked with `tools/kernel-hardening check`, plus the group's own test.
 
 ## 5. Results
 

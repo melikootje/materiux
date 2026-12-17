@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The kernel hardening groups (distribution/kernel/hardening, audit K2/K3).
+#
+#   tools/kernel-hardening list            the enabled groups' fragment files, in order
+#   tools/kernel-hardening check CONFIG    every option of every enabled group is
+#                                          in the final .config CONFIG as written
+#
+# Kconfig drops an option whose dependencies are missing without failing, so
+# tools/build-kernel runs check after olddefconfig. MATERIUX_HARDENING_DIR
+# points elsewhere for the tests.
+set -euo pipefail
+dir=${MATERIUX_HARDENING_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/distribution/kernel/hardening}
+die() { echo "kernel-hardening: $*" >&2; exit 1; }
+
+groups() {
+  local g
+  [[ -f $dir/ENABLED ]] || die "no $dir/ENABLED"
+  while read -r g; do
+    g=${g%%#*}; g=${g//[[:space:]]/}
+    [[ -n $g ]] || continue
+    [[ $g =~ ^[a-z0-9-]+$ ]] || die "bad group name '$g' in ENABLED"
+    [[ -f $dir/$g.config ]] || die "ENABLED names $g, but there is no $g.config"
+    echo "$dir/$g.config"
+  done < "$dir/ENABLED"
+}
+
+case ${1:-} in
+  list) groups ;;
+  check)
+    cfg=${2:?usage: kernel-hardening check CONFIG}
+    [[ -f $cfg ]] || die "no $cfg"
+    bad=0
+    while read -r f; do
+      while IFS= read -r line; do
+        if [[ $line =~ ^(CONFIG_[A-Z0-9_]+)=(.*)$ ]]; then
+          grep -qxF -- "$line" "$cfg" || { echo "kernel-hardening: ${f##*/}: $line is not in the final config (got: $(grep -E "^(# )?${BASH_REMATCH[1]}[= ]" "$cfg" || echo absent))" >&2; bad=1; }
+        elif [[ $line =~ ^#\ (CONFIG_[A-Z0-9_]+)\ is\ not\ set$ ]]; then
+          ! grep -qE "^${BASH_REMATCH[1]}=" "$cfg" || { echo "kernel-hardening: ${f##*/}: ${BASH_REMATCH[1]} should be off, the final config has $(grep -E "^${BASH_REMATCH[1]}=" "$cfg")" >&2; bad=1; }
+        fi
+      done < "$f"
+    done < <(groups)
+    ((bad == 0)) || die "an enabled hardening option did not take effect"
+    echo "kernel-hardening: enabled groups in effect: $(groups | sed 's|.*/||; s|\.config$||' | paste -sd' ' -)"
+    ;;
+  *) die "usage: kernel-hardening list | check CONFIG" ;;
+esac

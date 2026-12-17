@@ -8,7 +8,9 @@
 #     fetched and checked by its tree digest (x86-64 hosts only: Google
 #     builds that clang for linux-x86);
 #   - the tag's clean checkout, which must peel to the locked commit;
-#   - arm64 defconfig + kernel/configs/omamobile.config, LOCALVERSION
+#   - arm64 defconfig + kernel/configs/omamobile.config + the hardening
+#     groups distribution/kernel/hardening/ENABLED names (checked in
+#     effect after olddefconfig: tools/kernel-hardening), LOCALVERSION
 #     -omamobile with LOCALVERSION_AUTO, no device fragment;
 #   - fixed build identity (user, host, timestamp from the commit).
 # Then hardware/omamobile/packages/linux-omamobile/stage checks the result
@@ -61,9 +63,11 @@ export KBUILD_BUILD_USER=omamobile KBUILD_BUILD_HOST=omamobile-build KBUILD_BUIL
   PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=$epoch KBUILD_BUILD_TIMESTAMP=$stamp
 mk() { make -C "$src" ARCH=arm64 LLVM=1 O="$kout" "$@"; }
 mk defconfig >&2
-(cd "$src" && scripts/kconfig/merge_config.sh -m -O "$kout" "$kout/.config" "$om/kernel/configs/omamobile.config") >&2
+mapfile -t hardening < <("$root/tools/kernel-hardening" list)
+(cd "$src" && scripts/kconfig/merge_config.sh -m -O "$kout" "$kout/.config" "$om/kernel/configs/omamobile.config" "${hardening[@]}") >&2
 "$src/scripts/config" --file "$kout/.config" --set-str LOCALVERSION -omamobile --enable LOCALVERSION_AUTO
 mk olddefconfig >&2
+"$root/tools/kernel-hardening" check "$kout/.config" >&2
 mk -j"$(nproc)" Image.gz dtbs modules >&2
 rel=$(cat "$kout/include/config/kernel.release")
 [[ $rel =~ -omamobile-g[0-9a-f]{12}$ ]] || die "release $rel is not <version>-omamobile-g<sha12>"

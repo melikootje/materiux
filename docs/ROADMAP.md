@@ -61,8 +61,8 @@ Progress (built in CI, nothing on a device):
   Omarchy, Hyprland, Aquamarine or Omamobile's UI, checked on every build;
   SSH by key only;
 - first-boot service (`materiux-firstboot`, C6);
-- kernel hardening K2/K3 staged, not built
-  (`distribution/kernel/release-hardening.config`);
+- kernel hardening K2/K3: one group at a time, K2 enabled first
+  (`distribution/kernel/hardening/`, merged by `tools/build-kernel` as `ENABLED` lists them);
 - [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md).
 
 - slot-B boot images packed in CI from the image's own packages (run

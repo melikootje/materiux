@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tools/kernel-hardening: lists ENABLED in order, refuses unknown groups, and
+# fails a final .config in which an enabled option did not take effect.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+n=0; fail() { echo "not ok - $*"; exit 1; }; pass() { n=$((n + 1)); echo "ok - $*"; }
+kh() { MATERIUX_HARDENING_DIR=$t "$root/tools/kernel-hardening" "$@"; }
+
+printf 'CONFIG_A=y\nCONFIG_S="x y"\n# CONFIG_OFF is not set\n# test: ignored\n' > "$t/one.config"
+printf 'CONFIG_B=y\n' > "$t/two.config"
+printf '# comment\ntwo  # trailing\n\none\n' > "$t/ENABLED"
+[[ $(kh list | sed 's|.*/||' | paste -sd' ' -) == "two.config one.config" ]] || fail "list follows ENABLED's order"
+pass "list follows ENABLED's order, skips comments"
+
+printf 'CONFIG_A=y\nCONFIG_B=y\nCONFIG_S="x y"\n# CONFIG_OFF is not set\n' > "$t/good"
+kh check "$t/good" > /dev/null || fail "a config with every option passes"
+pass "a config with every enabled option passes"
+
+printf 'CONFIG_A=y\nCONFIG_B=y\nCONFIG_S="x y"\n' > "$t/absent-off"
+kh check "$t/absent-off" > /dev/null || fail "an off option may be absent"
+pass "an option to be off may be absent"
+
+printf 'CONFIG_A=y\n# CONFIG_B is not set\nCONFIG_S="x y"\n' > "$t/dropped"
+kh check "$t/dropped" > /dev/null 2>&1 && fail "a dropped option fails"
+printf 'CONFIG_A=y\nCONFIG_B=y\nCONFIG_S="x y"\nCONFIG_OFF=y\n' > "$t/on"
+kh check "$t/on" > /dev/null 2>&1 && fail "an option that should be off fails"
+printf 'CONFIG_A=m\nCONFIG_B=y\nCONFIG_S="x y"\n' > "$t/module"
+kh check "$t/module" > /dev/null 2>&1 && fail "=m is not =y"
+pass "dropped, wrongly on, and =m instead of =y all fail"
+
+echo three > "$t/ENABLED"
+kh list > /dev/null 2>&1 && fail "an unknown group fails"
+echo '../x' > "$t/ENABLED"
+kh list > /dev/null 2>&1 && fail "a path as group name fails"
+pass "unknown groups and path names are refused"
+
+# The real tree: every group file parses and ENABLED names existing groups
+"$root/tools/kernel-hardening" list > /dev/null || fail "the tree's ENABLED is valid"
+pass "the tree's ENABLED names existing groups ($n checks)"

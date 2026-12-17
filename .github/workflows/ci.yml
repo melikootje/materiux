@@ -51,7 +51,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/kernel/prebuilt
-          key: kernel-${{ hashFiles('distribution/kernel.lock', 'hardware/omamobile/tools/toolchain.lock', 'hardware/omamobile/tools/fetch-toolchain', 'hardware/omamobile/kernel/configs/**', 'hardware/omamobile/packages/linux-omamobile/stage', 'hardware/omamobile/packages/linux-omamobile/lib/**', 'tools/build-kernel') }}
+          key: kernel-${{ hashFiles('distribution/kernel.lock', 'hardware/omamobile/tools/toolchain.lock', 'hardware/omamobile/tools/fetch-toolchain', 'hardware/omamobile/kernel/configs/**', 'hardware/omamobile/packages/linux-omamobile/stage', 'hardware/omamobile/packages/linux-omamobile/lib/**', 'tools/build-kernel', 'tools/kernel-hardening', 'distribution/kernel/hardening/**') }}
       - name: Host build tools
         if: steps.kcache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev zstd >/dev/null

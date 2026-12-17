@@ -38,6 +38,7 @@ tools/licence-scan || fail=1
 
 echo "== materiux-firstboot answers and sshd drop-in"
 packages/materiux-firstboot/test/all || fail=1
+tests/kernel-hardening || fail=1
 
 # Forbidden dependencies are checked on the built packages' .PKGINFO by
 # tools/check-built-packages (CI), not by grepping PKGBUILD text.
