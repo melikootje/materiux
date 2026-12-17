@@ -25,10 +25,14 @@ is not that go-ahead.
    This is the way back in every case.
 3. Confirm the bootloader can be unlocked (Developer options → OEM unlocking;
    carrier-locked units often cannot). Unlocking erases the phone.
-4. Copy the radio partitions read-only first: `tools/nv-backup` (efs,
-   efs_backup, modem_userdata, persist, modem_a/b, devinfo) and keep the
-   copies off the phone. These hold the IMEI and calibration and cannot
-   be downloaded from anywhere.
+4. Radio partitions (efs, efs_backup, modem_userdata, persist, modem_a/b,
+   devinfo): they hold the IMEI and calibration and cannot be downloaded
+   from anywhere. `tools/nv-backup` copies them read-only **over USB SSH
+   from the booted phone**, so it cannot run before the first install
+   (stock Android gives no root access to them). Nothing in the install
+   writes them, and the phone's storage guard opens them read-only; the
+   backup is the first thing done after the first boot (§3, before any
+   other check), and its copies are kept off the phone.
 5. Check `fastboot` sees the phone (`fastboot getvar product` → `cheetah`)
    and that both bootloader slots report the same version.
 
