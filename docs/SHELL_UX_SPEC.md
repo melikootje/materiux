@@ -6,11 +6,14 @@ milestones M5–M7 and M10 ([ROADMAP](ROADMAP.md)); the compositor
 responsibilities in §19 feed the M4 qualification
 ([ARCHITECTURE](ARCHITECTURE.md) §3, ADR-0002).
 
-Nothing here is implemented yet. The interactive prototype named below is
-the visual and interaction reference; it is not yet in this repository
-(to be added under `design/prototype/`). Neither the prototype nor this
-document is evidence that a compositor or the hardware supports a feature
-(§21).
+Nothing here is implemented yet. The interactive prototype named below,
+[`design/prototype/materiux-prototype.html`](../design/prototype/materiux-prototype.html),
+is the authoritative visual and behavioural reference; together with this
+document it supersedes all earlier interface concepts. How it translates
+into native QML (tokens, components, state, gestures):
+[SHELL_PROTOTYPE_REFERENCE](SHELL_PROTOTYPE_REFERENCE.md). Neither the
+prototype nor this document is evidence that a compositor or the hardware
+supports a feature (§21).
 
 ## 1. Design objective
 

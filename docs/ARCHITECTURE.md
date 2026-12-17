@@ -10,7 +10,7 @@ Status: proposed, 2026-12-16. Builds on the foundation decision in
 │ Shell (Quickshell, Qt 6, QML)        shell/                         │
 │   design system · desktop dashboard · dock · Gesture Deck ·         │
 │   launcher · workspace overview · system controls · lock UI ·       │
-│   settings app            (UX: SHELL_UX_SPEC.md)                    │
+│   settings app   (UX: SHELL_UX_SPEC.md + design/prototype/)         │
 ├──────────────────────── D-Bus (documented) ─────────────────────────┤
 │ Rust services (zbus, tokio)          services/                      │
 │   compositor-bridge · apps · android · notifications · theme ·      │
@@ -77,7 +77,10 @@ bottom-edge activation zone and per-sequence touch ownership, §8), secure
 session locking, global gesture recognition and any application-surface
 animation. The shell (Quickshell) owns presentation: the desktop and its
 widgets, the docks, the Gesture Deck, the launcher, system panels,
-workspace presentation, design tokens and shell-level animation. Features
+workspace presentation, design tokens and shell-level animation, as native
+QML translated from the prototype
+([SHELL_PROTOTYPE_REFERENCE](SHELL_PROTOTYPE_REFERENCE.md); never a
+WebView). Features
 are exposed by capability: what the qualified compositor cannot do is
 hidden or shown as unavailable, never emulated.
 

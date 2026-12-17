@@ -90,7 +90,9 @@ Phoc lacks session-lock; Catacomb lacks toplevel management. ADR-0002.
 Quickshell session, compositor-bridge service and adapter, design tokens,
 app launching, D-Bus service skeletons. The shell's design target is the
 Gesture-first Hybrid Desktop UX specification
-([SHELL_UX_SPEC](SHELL_UX_SPEC.md), revision 3); M5 starts its Phase A
+([SHELL_UX_SPEC](SHELL_UX_SPEC.md), revision 3) and its interactive
+prototype (`design/prototype/`, translated per
+[SHELL_PROTOTYPE_REFERENCE](SHELL_PROTOTYPE_REFERENCE.md)); M5 starts its Phase A
 (desktop dashboard, floating dock, unified launcher, focused launching,
 minimal status area).
 
