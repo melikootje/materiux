@@ -22,7 +22,8 @@ Rules for the translation:
 
 The prototype keeps its theme in CSS variables on the phone element. They
 become semantic roles in one QML singleton (`Theme`), never literal
-colours in components.
+colours in components. (Content roles are named `…Content`, not
+`on…`: QML reads a property called `onX` as a signal handler.)
 
 | Prototype variable | Role (QML) | Dark | Light |
 | --- | --- | --- | --- |
@@ -30,11 +31,11 @@ colours in components.
 | `--surface` | `surface` | `#25212E` | `#E9E1EF` |
 | `--raised` | `surfaceRaised` | `#342D40` | `#DDD1E8` |
 | `--primary` | `primary` | `#D1BAFF` | `#694B9B` |
-| `--on` | `onPrimary` | `#34234C` | `#FFFFFF` |
+| `--on` | `primaryContent` | `#34234C` | `#FFFFFF` |
 | `--container` | `primaryContainer` | `#493779` | `#E4D3FF` |
 | `--pink` | `tertiary` | `#EFB6D2` | `#92516F` |
-| `--muted` | `onSurfaceMuted` | `#BCB0CB` | `#665A73` |
-| `--ink` | `onSurface` | `#F3EAF8` | `#251D31` |
+| `--muted` | `surfaceContentMuted` | `#BCB0CB` | `#665A73` |
+| `--ink` | `surfaceContent` | `#F3EAF8` | `#251D31` |
 | `--line` | `outline` | `#554962` | `#C4B5D3` |
 
 Fixed colours used outside the variables, to become roles too:
@@ -64,7 +65,7 @@ Base 14 px, the system UI font. Weight 650 for emphasis throughout.
 | App title | 25 | 650 | −0.7 | application headers (prototype apps) |
 | Sheet title | 23 | 650 | −0.7 | "Applications", "Workspaces", "Controls" |
 | Body | 14 / 13 | 400 | – | – |
-| Small | 11 | 400 | – | secondary text, `onSurfaceMuted` |
+| Small | 11 | 400 | – | secondary text, `surfaceContentMuted` |
 | Eyebrow | 10 | 650 | +1.3, upper case | section labels |
 | Status | 12 | 650 | – | status bar |
 
@@ -129,8 +130,8 @@ ARCHITECTURE §4).
   hidden while an app is focused); a system button with Wi-Fi, signal,
   battery icons and percentage that opens the system panel.
 - `WorkspaceDots`: on a `surfaceRaised` pill; inactive 13 × 13 with a
-  5 px `onSurfaceMuted` dot; selected 25 wide, `primary`, showing the
-  workspace number in `onPrimary`. Tapping a dot switches workspace.
+  5 px `surfaceContentMuted` dot; selected 25 wide, `primary`, showing the
+  workspace number in `primaryContent`. Tapping a dot switches workspace.
   Animate width and colour (the "morphing pill").
 - Data: clock (system time); workspaces (bridge); Wi-Fi (NetworkManager);
   signal (ModemManager or the device's modem service); battery (UPower).
@@ -392,28 +393,33 @@ settings beyond the sheet animation; the Mobile, Hybrid and Desktop
 profiles (§18); the lock screen (compositor-enforced
 `ext-session-lock-v1`, ARCHITECTURE §1).
 
-## 7. Proposed QML layout
+## 7. QML layout (started 2026-12-17)
+
+What exists is marked ✓; the rest is the plan. Details in
+[`shell/README.md`](../shell/README.md).
 
 ```
-shell/
-  Materiux/Theme/       Theme.qml (singleton: roles §1 per variant),
-                        Type.qml, Shape.qml, Motion.qml
-  Materiux/State/       ShellState.qml (singleton: mode, panel; bound to
-                        the bridge for focus, workspaces, windows, layout)
-  Materiux/Components/  Card, Tile, Meter, SearchField, AppIcon (with
-                        badge, running and focus marks), AppGrid,
-                        WindowCard, WorkspaceDots, FlowerClock, Sheet,
-                        SheetHandle, SheetHeader, Scrim, Icon
-  Materiux/Surfaces/    StatusBar (layer, exclusive zone), Desktop
-                        (background layer: ClockCard, widgets, windows,
-                        search), DesktopDock, EdgeZone (layer, strip
-                        input region), OverlayHost (layer: ContextualDock,
-                        GestureDeck, Launcher, WorkspaceOverview,
-                        SystemPanel, LayoutPicker)
-  shell.qml             Quickshell entry point
+shell/qml/Materiux/
+  Theme/       ✓ Theme (roles §1, dark and light), Type, Radius, Space,
+                 Motion (singletons; Radius, not Shape, which would hide
+                 QtQuick.Shapes' Shape)
+  Gesture/     ✓ EdgeGesture.js (Revision 3.2 classifier and tracker)
+  Components/  ✓ TypeText, Icon (+ generated Icons.js), Card, Tile,
+                 RoundButton, Meter, RunningDot, FocusRing, AppIcon,
+                 AppStrip, WorkspaceDots, FlowerClock, Sheet, SheetHandle,
+                 SheetHeader, Scrim, StageChip, SearchField, Wallpaper,
+                 StatusBar, ClockCard, DesktopDock, ContextualDock,
+                 GestureDeck, EdgeZone
+                 to do: Launcher, WorkspaceOverview, SystemPanel,
+                 LayoutPicker, WindowCard
+  State/         ShellState (mode, panel; bound to the bridge for focus,
+                 workspaces, windows, layout)
+  Surfaces/      the layer-shell surfaces: StatusBar (exclusive zone),
+                 Desktop (background), DesktopDock, EdgeZone (strip input
+                 region), OverlayHost
+shell/shell.qml  Quickshell entry point
 ```
 
 Components get colours, type, shapes and durations from the singletons
 only, so the light, OLED and high-contrast variants and dynamic colour
-are a change of tokens, not of components. A component test renders each
-one in every variant (M6).
+are a change of tokens, not of components.

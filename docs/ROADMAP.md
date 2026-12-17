@@ -102,6 +102,12 @@ minimal status area).
 Colour (audited Material colour implementation), shapes, motion, type,
 accessibility variants, component showcase + tests.
 
+Started 2026-12-17, off the phone: `shell/` holds the prototype's tokens
+(dark and light), the Revision 3.2 edge-gesture logic and the core
+components, linted, tested and rendered off-screen in CI
+(`tools/shell-check`); nothing runs on the phone or under a compositor
+yet.
+
 ## M7 — Complete mobile experience
 
 SHELL_UX_SPEC Phases B–D: progressive bottom-edge gestures with touch
