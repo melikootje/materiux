@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pack a staged kernel (tools/build-kernel's OUT/prebuilt) into the
+# linux-omamobile package on an Arch Linux build host, natively: the
+# package only packs files, so makepkg runs with CARCH=aarch64 and no arm64
+# emulation, the PKGBUILD's own tests (check()) included. For trying a
+# kernel on the phone from a local build host; the packages Materiux
+# publishes come from CI (tools/build-packages in the builder image).
+#
+#   tools/pack-kernel [OUT]        default OUT: out/kernel; the package
+#                                  lands in OUT/pkg/
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+out=$(cd "${1:-$root/out/kernel}" && pwd)
+die() { echo "pack-kernel: $*" >&2; exit 1; }
+command -v makepkg > /dev/null || die "makepkg is needed (an Arch Linux host)"
+[[ -f /etc/makepkg.conf ]] || die "no /etc/makepkg.conf"
+pre=$out/prebuilt
+"$root/hardware/omamobile/packages/linux-omamobile/stage" --verify "$pre" >&2
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# The host's makepkg.conf for an aarch64 package; options the PKGBUILD
+# sets (no strip, no debug) still apply
+sed -e 's/^CARCH=.*/CARCH="aarch64"/' -e 's/^CHOST=.*/CHOST="aarch64-unknown-linux-gnu"/' \
+  /etc/makepkg.conf > "$work/makepkg.conf"
+cp -R "$root/hardware/omamobile/packages/linux-omamobile" "$work/pkg"
+rm -rf "$work/pkg/prebuilt"
+rm -rf "$out/pkg"; mkdir -p "$out/pkg"
+(cd "$work/pkg" && LINUX_OMAMOBILE_PREBUILT=$pre LINUX_OMAMOBILE_IN_MAKEPKG=1 \
+  PKGDEST=$out/pkg BUILDDIR=$work/build SRCDEST=$work/src PKGEXT=.pkg.tar.zst \
+  makepkg --config "$work/makepkg.conf" -f -d --nosign >&2)
+find "$out/pkg" -name 'linux-omamobile-*-aarch64.pkg.tar.zst'
