@@ -100,7 +100,10 @@ install -Dm644 /etc/pacman.d/mirrorlist "$T/etc/pacman.d/mirrorlist"
 
 say "Services and defaults"
 systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service materiux-firstboot.service >/dev/null 2>&1
-systemctl --root="$T" mask NetworkManager-wait-online.service systemd-networkd-wait-online.service >/dev/null 2>&1
+# systemd-firstboot asks on the console, which a headless phone has none of
+# (status 208/STDIN on the first physical boot); materiux-firstboot sets
+# hostname, time zone and locale from the installer's answers instead.
+systemctl --root="$T" mask NetworkManager-wait-online.service systemd-networkd-wait-online.service systemd-firstboot.service >/dev/null 2>&1
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$T/etc/resolv.conf"
 echo materiux > "$T/etc/hostname"
 [[ -e $T/etc/locale.conf ]] || printf 'LANG=C.UTF-8\n' > "$T/etc/locale.conf"
