@@ -1,0 +1,12 @@
+start 2026-12-17T22:10:41+01:00 kernel 7.3.0-rc6-omamobile-g13dd9fca2999 gateway 10.1.2.1
+cycle 1: rtcwake=0 suspended=yes success 3->4 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 2: rtcwake=0 suspended=yes success 4->5 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 3: rtcwake=0 suspended=yes success 5->6 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 4: rtcwake=0 suspended=yes success 6->7 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 5: rtcwake=0 suspended=yes success 7->8 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 6: rtcwake=0 suspended=yes success 8->9 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 7: rtcwake=0 suspended=yes success 9->10 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 8: rtcwake=0 suspended=yes success 10->11 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 9: rtcwake=0 suspended=yes success 11->12 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 10: rtcwake=0 suspended=yes success 12->13 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+end 2026-12-17T22:16:44+01:00

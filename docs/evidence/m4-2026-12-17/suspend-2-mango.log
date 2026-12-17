@@ -1,0 +1,14 @@
+start 2026-12-17T22:17:13+01:00 kernel 7.3.0-rc6-omamobile-g13dd9fca2999 gateway 10.1.2.1
+20529
+WARNING: a compositor is running
+cycle 1: rtcwake=0 suspended=yes success 13->14 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 2: rtcwake=0 suspended=yes success 14->15 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 3: rtcwake=0 suspended=yes success 15->16 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 4: rtcwake=0 suspended=yes success 16->17 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 5: rtcwake=0 suspended=yes success 17->18 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 6: rtcwake=0 suspended=yes success 18->19 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 7: rtcwake=0 suspended=yes success 19->20 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 8: rtcwake=0 suspended=yes success 20->21 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 9: rtcwake=0 suspended=yes success 21->22 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+cycle 10: rtcwake=0 suspended=yes success 22->23 fail 3->3 entry=1 exit=1 brcmf_errors=0 wifi=up 
+end 2026-12-17T22:23:13+01:00

@@ -444,9 +444,13 @@ preference:
 - enlarge `display_pool` (a kernel DTS decision with its own memory
   cost).
 
-The pool's size also bounds every compositor: four full-screen scanout
-buffers in all. A second output or rotation reallocation will have to fit
-in that.
+This is the **measured limit for full-resolution (1440x3120, 32 bpp)
+dumb-buffer allocation on `card2` under the current `gs-decon` driver and
+device-tree configuration** (`display_pool`, 92 MiB reusable CMA). It is
+not a GPU allocation limit: Panthor allocates render buffers on
+`renderD128` from ordinary memory, outside this pool. It does bound
+scanout buffers, though: a compositor's swapchain, a second output or a
+rotation reallocation all have to fit in it.
 
 **Suite results.** Same tests as 0.19.15, as the user `meliko`:
 
@@ -565,6 +569,10 @@ MangoWM has neither. The patch sizes are the main remaining comparison.
 
 ## Still to qualify, needing a person or a controlled setup
 
+The attended session and the measurement are now prepared; see
+"Development session and attended test session" and "Comparative
+measurement" at the end of this document.
+
 Attended (someone at the phone), on Sway, MangoWM and wl-only:
 - touch input and scrolling isolation against the edge strip;
 - the physical keyboard and the on-screen keyboard while locked;
@@ -579,3 +587,350 @@ Controlled, with USB unplugged and the same load:
 
 Memory so far: wl-only 67-71 MB, SceneFX builds 75-81 MB, Catacomb
 110 MB.
+
+## Decision so far (2026-12-17): provisional, not a production selection
+
+- **MangoWM wl-only 0.19.17 at `a9ee2fb8` is the preferred development
+  candidate.** The test package is `packages/mangowm-wlonly` and the
+  config `tests/m4/mango/config.conf` (`monocle_tab_mode=0`, verified
+  stable 411x891 geometry).
+- **Sway 1.12 is the reference and fallback compositor.**
+- **Deprioritised:** the SceneFX builds (ALARM `mangowm`, the 0.19.17
+  control). The control package stays in the repository as evidence; it
+  is not developed further.
+- **Rejected baselines:** Catacomb 1.5.0 (fails exclusive lock, no
+  window activation or workspaces) and Phoc 0.59 (no
+  `ext-session-lock-v1`). Neither is reconsidered unless a newer
+  revision materially improves security and window management. Phoc's
+  missing session lock remains a possible upstream contribution.
+
+**Graphics policy.**
+- No kernel or `display_pool` change to accommodate SceneFX.
+- Material 3 Expressive styling, motion and shell animations live in
+  Quickshell. Depth comes from tonal surfaces (`Theme.surface`,
+  `surfaceRaised`, `primaryContainer`), not from compositor blur,
+  shadows or window rounding, which wl-only doesn't have.
+- Application windows are borderless, gapless and square-cornered, in
+  monocle.
+
+**Selection criteria.** Choose MangoWM wl-only if it passes the attended
+physical qualification and its security changes stay reasonably scoped
+and maintainable. Choose Sway if its security architecture can be built
+substantially more safely or with significantly less maintenance. Either
+way, UX Revision 3.2 and the Quickshell shell are unchanged.
+
+## Security feasibility: hardening MangoWM wl-only against Sway
+
+Sources: Sway 1.12 (`sway/server.c`, `sway/lock.c`, `sway/ipc-server.c`),
+MangoWM `a9ee2fb8`, wlroots 0.20. Effort is an estimate from reading
+the code, not a measured result.
+
+| Item | Sway 1.12 today | MangoWM wl-only today | Change needed (both unless noted) |
+| --- | --- | --- | --- |
+| Privileged Wayland protocol filtering | `wl_display_set_global_filter` with a 20-protocol privileged list (session lock, layer shell, both toplevel protocols, screencopy, image copy capture, data control, input method, virtual keyboard and pointer, output management, workspaces, …), denied **only** to security-context clients (`server.c:98-152`; upstream TODO: an allow-list) | no filter, no `wp_security_context_v1` | Sway: replace "security context = untrusted" with "trusted connection = allowed", which inverts the default for the main socket. MangoWM: add security-context support and port the filter, then the same allow-list. Small to moderate, about 100-300 lines |
+| Authenticated compositor connections | none; any client of `wayland-N` is trusted | same | The compositor creates the trusted services' connections itself (`socketpair` plus `wl_client_create`, handed over as `WAYLAND_SOCKET`) and records them as trusted; nothing that connects to the socket is trusted. Moderate |
+| Existing protocol objects | a global hidden from a client stops new binds only | same | Filtering must apply before bind. A trust change (a service restart) has to destroy that client's privileged objects; easiest is to tie trust to the connection's lifetime |
+| Compositor IPC authorisation | socket in `$XDG_RUNTIME_DIR`, no peer check, every command allowed | same, plus `spawn`, `reload_config`, `quit` | Check `SO_PEERCRED` and allow only the broker's UID, or hand the broker a socket fd and create no path. Refuse every state-changing command while locked. Small |
+| Lock: `locked` after presentation | sent immediately (`lock.c:301`) | sent immediately | State machine below. Sway already keeps per-output lock state (`sway_session_lock_output`), so this is moderate there; MangoWM has only `locked_bg`, more work |
+| Lock: authorised recovery | "Replacing abandoned lock" from any client | any client | Accept a replacement only from the lock service's connection. Small, once trusted connections exist |
+| Synthetic input while locked | `wtype` reaches the lock surface (measured) | same (measured) | Drop virtual keyboard and pointer events from every connection while lock is pending or locked; the trusted IME may only target the lock surface. Small |
+| Capture while locked | new one-window captures served (measured) | same (measured) | Refuse new sessions from lock initiation; stop existing image-copy-capture sessions (send `stopped`) and fail pending frames. Moderate: wlroots has the session objects, but neither compositor tracks them |
+| Input-device access | compositor via seatd | same | Outside the compositor, see below |
+
+**Outside both compositors (Materiux system work):**
+- **Input devices.** The owner `meliko` is in group `input`, so any of
+  their processes can read `/dev/input/event*` and log PIN entry with no
+  compositor involved. Remove `input` (and `video`) from the user. Only
+  the seat manager gives the compositor device access.
+- **The seat itself.** seatd started with `-g seat` lets every member
+  of `seat` open a seat session and ask for a session switch. A switch
+  would hand the display and input to the attacker's client while the
+  locked compositor sits in the background, which allows a phishing lock
+  screen. Production needs either:
+  - logind with a greeter-managed session, or
+  - seatd restricted to the session supervisor's UID,
+
+  and the user out of `seat`.
+- **Compositor process protection.** Today the compositor runs as the
+  owner:
+  - With Yama `ptrace_scope=1` (measured) the owner's other processes
+    can't ptrace it or read `/proc/<pid>/mem` unless they are its
+    descendants, so applications the compositor starts must not be able
+    to ptrace their parent (true under scope 1).
+  - They can still kill it. Killing it must end the session into the
+    greeter or lock, never into an unlocked state.
+  - The supervisor must be a **system** unit: a user unit can be
+    overridden from `~/.config/systemd/user`, and an environment set
+    there (`LD_PRELOAD`) would load into the compositor.
+- **Trusted executables and configuration.**
+  - Root-owned binaries in `/usr`.
+  - The compositor config from a root-owned path (`-c /etc/materiux/…`),
+    never `~/.config`. Today `mmsg dispatch reload_config` plus a
+    writable config could set `allow_lock_transparent=1`.
+  - The lock service, broker and IME configuration root-owned too.
+- **Separate service UIDs.** The lock service, broker, IME and capture
+  portal under their own UIDs: the owner can't signal or trace them.
+- **Authentication and rate limiting.**
+  - The lock service verifies through a small root-owned helper (PAM,
+    `pam_faillock`-style counters, increasing delay).
+  - The helper is reachable only from the lock service's UID.
+  - The PIN never enters a general-purpose input method.
+
+**What this protects, and what it doesn't.** It protects the **locked
+graphical session**:
+- a person holding the locked phone can't unlock, see or capture it;
+- a sandboxed app can't reach privileged protocols;
+- the owner's unrestricted processes can't unlock it, capture it, inject
+  into it, read the PIN or take over the display.
+
+It does **not** protect against malware already running as the owner:
+that malware can read the owner's files, talk to unsandboxed apps, and
+act while the session is unlocked. Security context, separate UIDs and
+systemd supervision each cover one part; none of them is a boundary
+alone.
+
+**Effort, provisional.** The patch set is nearly the same list for both
+compositors. Sway starts ahead on protocol filtering, security context
+and per-output lock state, and has a larger upstream with a history of
+security review. MangoWM needs those added first and lives on a side
+branch (`wl-only`) that follows `main`, so each patch is carried across
+upstream merges, a maintenance cost. The deciding numbers are the patch
+sizes once written. Until then the preference stays provisional.
+
+## Lock state machine (design)
+
+States, per session, held by the compositor:
+
+1. **Unlocked.**
+2. **Lock pending**: a lock request from the lock service's connection
+   was accepted. From this moment, not from confirmation:
+   - capture is refused and running sessions are stopped;
+   - virtual keyboard and pointer input is dropped;
+   - IPC state changes are refused;
+   - keyboard and touch focus are taken from every client;
+   - notifications or other overlays don't show;
+   - every output draws an opaque blank instead of client content.
+3. **Secure frame submitted**: on each enabled output, either the lock
+   surface for that output committed a buffer of the right size, or the
+   compositor's blank was rendered. The frame is queued on the output.
+4. **Presented**: the output's `present` event reported that frame (or a
+   later one) as on screen. Outputs that are off count as presented; an
+   output turned on or hot-plugged during the lock enters at state 2 for
+   itself and shows only blank or lock content.
+5. **Locked (confirmed)**: every output is in state 4, and only now is
+   `locked` sent. If the lock service dies, the session stays in this
+   state, blank, until the lock service's restarted connection takes it
+   over. No other client may.
+6. **Unlocking**: `unlock_and_destroy` from the lock service, accepted
+   only after the helper confirmed authentication (the service sends it;
+   the compositor can't check, so trust rests on the service's
+   connection). Restrictions end only after the first unlocked frame.
+
+Suspend: suspend while unlocked locks first (2 → 5) and suspends only
+after "locked". At resume the outputs come back showing the last
+presented (lock) frame. A failed or aborted suspend leaves the session
+locked.
+
+## Trusted PIN keypad (design)
+
+- The lock client draws its own Material 3 Expressive keypad: digits
+  0-9, delete and confirm, as large tonal buttons, with an optional
+  shuffled layout.
+- It reads touches on its own lock surface and never uses
+  `zwp_input_method` or the general on-screen keyboard. So no
+  general-purpose IME sees the PIN, and the compositor can drop all
+  virtual-keyboard input during the lock without breaking PIN entry.
+- **Physical keyboards** keep working: key events from real devices go
+  to the lock surface.
+- **Accessibility:**
+  - every key has an accessible name and the keypad works with a
+    keyboard;
+  - a screen reader would need its own trusted path; not designed yet;
+  - passphrase users (not only PINs) need a full keyboard, still inside
+    the trusted lock client.
+
+## Suspend, tracked apart from the compositor (2026-12-17)
+
+`tests/suspend/cycle.sh <cycles> <seconds> <log>` runs `rtcwake -m freeze`
+and checks every cycle:
+- it counts a cycle as suspended only if `suspend_stats/success` went up
+  by one and the kernel logged both "PM: suspend entry" and "PM: suspend
+  exit". An aborted attempt is logged with its counters and never counted;
+- it counts brcmfmac errors in the kernel log;
+- it pings the gateway over `wlp1s0` (up to 30 s).
+
+| Run | Conditions | Suspended | brcmfmac errors | Wi-Fi after every cycle |
+| --- | --- | --- | --- | --- |
+| `suspend-1` 22:10 | no compositor; same boot as the fault, after the brcmfmac reload | 10 of 10 | 0 | up |
+| `suspend-2-mango` 22:17 | MangoWM wl-only and one Qt window, same boot | 10 of 10 | 0 | up |
+| `suspend-3-boot` 22:24 | no compositor, fresh boot (no reload) | 9 of 10 | 0 | up |
+| attended dry run 22:50 | MangoWM wl-only, the session, Waydroid running | 1 of 1 | 0 | up |
+
+- In `suspend-3`, cycle 2 aborted with `last_failed_errno -16` (EBUSY) and
+  no device named. It was 20 s after the first resume, and the abort is
+  recorded as an abort. The next 8 cycles were clean.
+- The brcmfmac fault from 21:52 (`-5`/`-12`, then `pci_pm_suspend returns
+  -12` on every attempt) has **not reproduced in 30 cycles**. That does
+  not mean it is fixed. It first appeared after a day of uptime and
+  several Wi-Fi reconnects.
+- Next: a long run (100+ cycles) after long uptime, and a run that
+  reconnects Wi-Fi between cycles. Keep it out of the compositor decision.
+
+## Development session and attended test session (2026-12-17)
+
+**`Materiux.Wm`** (`shell/qml/Materiux/Wm/`) is the capability-aware
+window-management interface the shell talks to:
+- `WindowManager` declares the capabilities, windows, workspaces and
+  actions. An action that is missing logs a warning and does nothing.
+- `MangoBackend` implements it with `mmsg`: `watch all-clients` and
+  `all-tags`, plus `dispatch` for `focusid`, `killclient`, `view`,
+  `tagsilent` and `setlayout`.
+- The desktop is tag 9. It is never given windows, so showing the desktop
+  hides every window without moving any.
+- `qmllint` passes on all 46 shell files and the 31 `qmltestrunner` tests
+  pass on the PC (`tools/shell-check`). For files that create a
+  `PanelWindow`, the `uncreatable-type` category is switched off:
+  Quickshell 0.3.2's type data marks `PanelWindow` uncreatable although
+  it is its layer-shell window.
+
+**The development session** (`shell/session/shell.qml`) puts Revision 3.2
+on the phone as Quickshell layer surfaces:
+- the desktop (background layer);
+- the stage preview (overlay, no input);
+- the sheets (overlay; input everywhere except the edge strip);
+- the 15 px bottom-edge strip (overlay, `exclusiveZone 0`).
+
+The test apps live in `shell/session/apps/`:
+- Scroll test: vertical rows plus a horizontal strip just above the edge;
+- Typing test;
+- Touch test: draws each contact with its coordinates;
+- Android: Waydroid's window.
+
+It is not the production shell. It has no lock, status bar or system
+panel, and it calls the compositor IPC directly.
+
+**Pre-checks with a virtual touchscreen** (`tests/m4/touch.py`, uinput,
+root only):
+- The swipes and taps go through the kernel, libinput and the compositor
+  like a finger does.
+- They show what the code does. They do not show how it feels, and the
+  compositor sees a second touch device.
+- Results, all on MangoWM wl-only, as `meliko`:
+
+| Check | Result |
+| --- | --- |
+| Vertical scroll; horizontal scroll 10 px above the strip | scrolls; no edge events |
+| Short / medium / long edge swipe | commits dock / deck / desktop; previews in order |
+| Up past deck, back to the edge | previews dock, deck, dock, none; `cancelled` |
+| Launch from the desktop dock and from the launcher | window 411x891, focused; starts on the workspace the user came from (the desktop tag stays empty) |
+| Activate a window on another workspace from the deck | `focusid` follows it to workspace 2 |
+| Workspace overview, pick workspace 2 | `view,2`; overview shows each workspace's windows |
+| On-screen keyboard (squeekboard 1.43.1, `zwp_text_input_v3`) | shows on focus (layer `top`, window resized to 411x681); typed keys reach the field |
+| Rotation (`wlr-randr --transform 90`) | windows 891x411; panel (x,y) maps to (891 - y/3.5, x/3.5), the same transform as the picture |
+| Test lock while the session runs | covers the session and the guide card; an edge swipe under it reaches nothing (no session events) |
+
+Bugs found and fixed:
+- the overview delegate read `parent.width` from a Repeater delegate,
+  giving null errors on every frame;
+- launching from the desktop put apps on the desktop tag;
+- the overview listed every window under every workspace;
+- the dock icons for the test apps were not distinct.
+
+**Attended session** (`tests/m4/attended.sh`). Started once, as root,
+with `systemd-run --unit=m4-attended`. It starts, as `meliko`:
+- MangoWM wl-only;
+- the development session;
+- squeekboard;
+- a Waydroid session;
+- the test guide (`tests/m4/guide/shell.qml`).
+
+The guide is a card at the top of the screen. It walks through the eleven
+checks plus the measurement, records Pass / Fail / Skip, and offers the
+actions the checks need: Rotate / Upright and the test lock (both run as
+`meliko`), and Suspend 15 s and Start measuring.
+
+The tester types nothing. For the two root actions, the guide prints a
+fixed request word and `attended.sh` (root) does that one thing:
+- one checked s2idle cycle;
+- stop the session and run `measure.sh`.
+
+A test lock has no PIN and is not the Materiux lock. Results go to
+`/home/meliko/m4/attended/<time>/results.txt`. The dry run (actions
+driven by the virtual touchscreen) is kept as `dryrun-*`; it is not a
+result.
+
+## Waydroid on this phone (2026-12-17)
+
+- Installed from ALARM (signed): `waydroid 1.6.3-1`, `lxc 1:7.0.0-3`,
+  `python-gbinder 1.3.1-1`, `libgbinder 1.1.56-1`.
+- `waydroid init -s VANILLA` downloaded LineageOS 20 images:
+  - system `lineage-20.0-20260927-VANILLA-waydroid_arm64-system.zip`;
+  - vendor `lineage-20.0-20261022-MAINLINE-waydroid_arm64-vendor.zip`;
+  - both validated by Waydroid against the OTA index.
+
+  | Image | SHA-256 |
+  | --- | --- |
+  | `system.img` | `ba4da2882999bc09a63eab5f2b02a77cdce13df0b72b98fea58a4d7ccb125f4d` |
+  | `vendor.img` | `6dbf79ef655804c3f5d6eebbcac13108fe3bb8c2448bae4c04528a63920ff533` |
+
+- **GPU rendering fails.** SurfaceFlinger aborts in a loop with
+  "output buffer not gpu writeable", and minigbm's gbm_mesa allocator
+  cannot create a buffer.
+  - The image's Mesa is 26.0.8. It has the Panfrost driver with Panthor
+    support, but not our Mali-G710 model-table patch.
+  - Stock ALARM Mesa fails on this GPU for the same reason, so Android's
+    EGL falls back to llvmpipe and gralloc has no device.
+  - The images were not changed.
+- **To run the attended check anyway**, Waydroid is configured for its
+  software path: `ro.hardware.gralloc=default`,
+  `ro.hardware.egl=swiftshader` in `waydroid.cfg [properties]`; the
+  original is kept as `/root/m4/waydroid.cfg.orig`. Android then boots in
+  40 s and shows its home screen in the monocle window (411x891).
+  - Its speed says nothing about GPU-backed Waydroid.
+  - It is not a production configuration.
+- Production Waydroid needs a vendor image with a patched Mesa. Options:
+  - our own Waydroid vendor build;
+  - the patch upstream in Mesa and a newer image;
+  - a host-side gralloc path.
+
+  None is started; this is a hardware-enablement item, not a compositor
+  one.
+- The Android clock runs in UTC: no timezone is passed. That is cosmetic.
+
+## Comparative measurement: method and limits
+
+`tests/m4/measure.sh` runs only on battery. It waits for the status
+"Discharging" and sets the backlight to half of its maximum, restoring it
+afterwards. It runs rounds of MangoWM wl-only, Sway, MangoWM, Sway, each
+with the same refresh rate (120 Hz), Wi-Fi (connected, idle), user and
+apps:
+- **settle:** 60 s with `app.qml`;
+- **idle:** 180 s with one static window. It records mean power (the
+  battery's `current_now x voltage_now`, once a second), Panthor busy time
+  (the `drm-engine-*` DRM fdinfo of every process) and compositor RSS;
+- **active:** 120 s of `anim.qml`, a continuously scrolling list. It
+  records the same figures, plus frame intervals: frames, mean, p50, p95,
+  p99, and counts over 12 ms and over 17 ms;
+- **switching:** 20 switches between two `switch.qml` windows, by
+  `mmsg dispatch focusid` or `swaymsg [title=…] focus`. The latency is
+  measured from the command to the window's `activeChanged`.
+
+Limits, to be stated with every figure:
+- **Power** comes from the fuel gauge, which averages over seconds; it is
+  not a shunt. It is a relative comparison between rounds of the same
+  run, not an absolute figure, and it includes the panel, the SoC and
+  Wi-Fi.
+- **Frame intervals** are taken client-side (`frameSwapped`, 1 ms
+  resolution), not from presentation feedback. They show client pacing,
+  not scanout; `wp_presentation` timing is still to do.
+- **Switch latency** is wall clock from the IPC command to the client's
+  activation. It includes `runuser` and IPC start-up and excludes the
+  shell's own animation.
+- The rounds run one after another. Battery temperature and charge
+  change across the run, which is why the order is A B A B.
+- There is one device and one run per sitting. The differences need
+  repeat runs before they decide anything.
+
+Started from the guide's last step, or `systemd-run --unit=m4-measure
+/home/meliko/m4/measure.sh <dir>` with the USB cable then unplugged.
+No figures yet.

@@ -10,3 +10,4 @@
 - `mango-0.19.15-monocle-tab-bar.png` / `-tabs-off.png`: two windows in
   monocle with the default `monocle_tab_mode=1` (tab bar, windows 858 high)
   and with `monocle_tab_mode=0` (891, unchanged).
+- `suspend-1.log`, `suspend-2-mango.log`, `suspend-3-boot.log`: `tests/suspend/cycle.sh` runs (no compositor; MangoWM wl-only; fresh boot). `attended-dryrun-suspend.log`: the guide's suspend action in the dry run.
