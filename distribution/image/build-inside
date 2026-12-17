@@ -53,7 +53,8 @@ if ((${#kz[@]} != 1)); then
   die "expected exactly one /usr/lib/modules/<release>/vmlinuz in the image, found ${#kz[@]}"
 fi
 rel=${kz[0]#"$T"/usr/lib/modules/}; rel=${rel%/vmlinuz}
-tq -Qo "/usr/lib/modules/$rel/vmlinuz" | grep -q ' linux-omamobile ' || die "/usr/lib/modules/$rel/vmlinuz is not linux-omamobile's"
+# With --root, pacman takes and prints paths under the root
+tq -Qo "$T/usr/lib/modules/$rel/vmlinuz" | grep -q ' linux-omamobile ' || die "/usr/lib/modules/$rel/vmlinuz is not linux-omamobile's"
 depmod -b "$T" -a "$rel"
 echo "    $rel"
 
