@@ -270,3 +270,28 @@ Before k3c (integrity lockdown), checked on the phone and in the image's
 packages: no runtime device-tree overlays (no configfs `device-tree`), no
 kexec binary, no `resume=`, no swap; hibernation is already off in
 `sleep.conf.d`; no package calls TIOCSSERIAL.
+
+### Kernel hardening, group k3c-lockdown (2026-12-17)
+
+CI run 50066835753 ("enabled groups in effect: k2-lsm k3a-devmem k3c-lockdown");
+`linux-omamobile` …-4 (SHA-256 5e9c5b48…) installed, boot_b rewritten.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Running config | pass | `tools/kernel-hardening check` on `/proc/config.gz`: all three groups in effect |
+| Lockdown | pass | `/sys/kernel/security/lockdown`: `none [integrity] confidentiality`; dmesg "hibernation is restricted" |
+| Hibernation refused | pass | `/sys/power/state`: `freeze mem` (before: `freeze mem disk`) |
+| No kexec | pass | `kexec_load` syscall: "Function not implemented" |
+| Suspend and resume | pass, with one refusal | `rtcwake -m freeze -s 15` two minutes after boot: refused by the modem's PCIe ("sleep refused before the freeze: link up", errno -16), the link cycling while the modem searches without a SIM. Three more tries 3-6 minutes after boot: rc 0 each, `suspend_stats` success 3 fail 1; SSH, Wi-Fi, Bluetooth, sensors and modem services up after each. Whether the k2 kernel refuses at two minutes too was not tried (its baseline ran at eleven minutes) |
+| Services as before | pass | aoc, wifi, bluetooth, bt-addr, sensor proxy, audio-mics, modem, boot-success, camera, usb-rescue succeed; sound card present |
+
+**Lockdown blocks the initramfs's display-register writes.** dmesg at 1.1 s:
+four "Lockdown: devmem: /dev/mem,kmem,port is restricted". The initramfs
+writes DECON0's `TRIG_CON` through `/dev/mem` (`SIMPLEFB_TRIG_CON` in
+device/cheetah/device.conf, "stopgap until a real DECON/DSI driver") so
+the early splash refreshes, and reads watchdog/DPP registers for
+`BRINGUP_PROBE=1`. The screen itself is run by `gs-decon` from the root
+system (card1, panel on), so only the initramfs splash is affected; not
+yet looked at on the screen. To decide: drop the bring-up probe from the
+release descriptor, and either load `gs_decon` in the initramfs or accept
+no early splash under lockdown.
