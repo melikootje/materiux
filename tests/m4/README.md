@@ -19,3 +19,16 @@ runs as the owner's user through seatd. Results and the reasoning are in
   `mango/config-scenefx.conf` adds the SceneFX-only keys (all off) for
   builds with SceneFX.
 - `sway/config`: tabbed, no borders or title bars, no bindings.
+- `touch.py`: virtual uinput touchscreen (root) for pre-checking gestures
+  through the real input path: `swipe`, `path` (up and back), `tap`, in
+  panel pixels.
+- `attended.sh`: the attended session (root, `systemd-run`): MangoWM
+  wl-only, `shell/session`, squeekboard, Waydroid and `guide/shell.qml`,
+  a card that walks the tester through the checks and records Pass /
+  Fail / Skip; does the two root actions it asks for (one checked
+  suspend, the measurement).
+- `measure.sh <dir>`, `anim.qml`, `switch.qml`: unplugged comparison of
+  MangoWM wl-only and Sway (power, GPU busy, RSS, frame intervals, switch
+  latency); method and limits in `docs/M4_COMPOSITOR_QUALIFICATION.md`.
+- `../suspend/cycle.sh <cycles> <seconds> <log>`: s2idle cycles, each
+  checked for entry, exit, the success counter, brcmfmac errors and Wi-Fi.

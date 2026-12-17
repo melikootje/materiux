@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # M4 lock security test, run as the session user. $1: wayland display
 export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=$1 QT_QPA_PLATFORM=wayland
 D=/home/meliko/m4/out-$1; rm -rf $D; mkdir -p $D; cd $D
