@@ -196,7 +196,7 @@ scale 3.5, Xwayland off, **no bindings at all**.
 | Lock: fail closed | pass | the lock client killed (`SIGKILL`) and, separately, terminated (`SIGTERM`): the output turned solid red, no application content, in both cases |
 | Lock: recovery after a failed lock client | **finding** | a new ordinary client of the same user took the lock (`secure: true`) and unlocked without any authentication; the application content returned. Any program running as the user can therefore kill the lock client and then unlock |
 | Lock: capture privacy (whole output) | pass | `grim` as the user while locked: the lock surface only |
-| Lock: capture privacy (one window) | not tested | needs the window's `ext-foreign-toplevel-list` identifier; no tool on the phone prints it yet (`lswt` is not in ALARM) |
+| Lock: capture privacy (one window) | **FAIL** | the identifier from `swaymsg -t get_tree` (`foreign_toplevel_identifier`), then `grim -T` as the user while locked: the full window content (same 7700-byte image as unlocked) |
 | Lock: suspend and resume | pass (captures) | locked, `rtcwake -m freeze -s 15` (s2idle, `suspend_stats` success 0 → 1): first capture after resume black, then the lock surface; the app never appeared. Compositor captures, not the panel itself: a flash on the panel is not ruled out without a camera or a watcher |
 | Touch, keyboard isolation while locked | not tested | needs a person at the phone |
 | Edge strip (layer shell) | pass (geometry) | a Quickshell `PanelWindow` on the overlay layer, bottom anchored, 15 px, `exclusiveZone: 0`: the application's rectangle was 411x887 at (0,4) before and after the strip appeared (no layout space taken); the strip draws over the bottom edge only. Whether touches outside it reach the application needs a person at the phone |
@@ -243,3 +243,129 @@ the desktop" would still be missing compositor functions, not protocols:
 a significant fork. On Sway, everything above exists today: the gaps in
 standard protocols (membership, movement) are covered by Sway's
 documented, versioned IPC behind the same Materiux interface.
+
+## Catacomb v1.5.0, physical (2026-12-17)
+
+Our package `catacomb 1.5.0-1` (built from the pinned commit), run as
+`meliko` through `seatd`, no `initrc`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Rendering, unprivileged | pass | our `libgallium` on `renderD128` and `card2`; output scale 4 chosen by Catacomb (PPI 512) |
+| Lock: exclusive ownership | **FAIL (mandatory gate)** | with our Quickshell lock client holding the lock and still running, a second ordinary client got `secure: true`, unlocked, and the output showed the application again. `swaylock` was likewise accepted as a second locker. Any program of the user can unlock a live lock without authentication |
+| Lock: fail closed | pass | lock client killed (`SIGKILL`), no other locker: the last lock frame stays |
+| Lock: recovery | finding | as on Sway: a new ordinary client takes the dead lock and unlocks |
+| Lock: capture privacy (one window) | not tested | no tool prints Catacomb's toplevel identifiers (no IPC for windows) |
+| Handle at zero height + edge strip | pass (geometry) | `catacomb msg gesture-handle --height 0`: the application fills the screen (the handle bar is gone); the 15 px strip draws over the bottom edge |
+| Memory | 110 MB RSS (one client) | |
+
+**Verdict for Catacomb as it is:** it fails the exclusive-ownership gate,
+the case you asked to check, and it misses window activation, workspaces
+and desktop restoration. Fixing it means a significant fork. Not selected.
+
+## MangoWM 0.19.15, source and physical (2026-12-17)
+
+`mangowm 0.19.15-1` from Arch Linux ARM `[extra]`, signed (with
+`scenefx 0.5-1`); upstream `https://github.com/mangowm/mango`, tag
+`0.19.15` = `ab8446d94bd64960a7b5f991c01e11e1869bd353` (upstream is at
+0.19.17 and later). GPL-3.0 with dwl/dwm/sway/tinywl notices. Built on
+wlroots 0.20, like Sway.
+
+**Source (tag 0.19.15).**
+- **Protocols created:** `ext-session-lock-v1`, layer shell,
+  `wlr-foreign-toplevel-management`, `ext-foreign-toplevel-list`, toplevel
+  and output image capture plus `wlr-screencopy`, input-method-v2,
+  text-input-v3, virtual keyboard, `wlr-output-management`,
+  `ext-workspace-v1`, xdg-activation, presentation time, DRM syncobj.
+- **Not created:** `wp_security_context_v1`. Sway has it.
+- **Lock** (`src/manage/misc.c`):
+  - A new lock while one is held is destroyed, so the lock is exclusive.
+  - When the lock client dies, the session stays locked behind an opaque
+    `locked_bg` rectangle.
+  - `locked` is sent as soon as the lock is set up, not after a blanked
+    frame has been presented.
+  - `allow_lock_transparent=1` would show the windows under the lock. It
+    defaults to 0 and Materiux must keep it at 0.
+  - Key bindings flagged for lock still run while locked.
+  - IPC `dispatch` is not gated on the lock.
+- **Touch** (`src/input/touch.c`): the surface under the first touch
+  point owns the whole sequence, and later motion goes to it even outside
+  its bounds. That is what the edge strip needs. `gesturebind` is for
+  touchpads only, there are no built-in touch gestures, and hot corners
+  are off (`enable_hotarea=0`).
+- **IPC** (`mmsg`): JSON. It can list clients (ID, toplevel identifier,
+  app ID, tags, focus, geometry), list tags and layers, run any bindable
+  function on a chosen client, and watch clients, tags and monitors.
+
+**Physical, as `meliko`.** The config used: monocle on every tag, no
+borders, gaps, radius, blur, shadows, animations or bindings, and
+`monocle_tab_mode=0`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Rendering | pass, with errors | 1440x3120@120 on our `libgallium`. scenefx logs `DRM_IOCTL_MODE_CREATE_DUMB failed: Cannot allocate memory` / "Failed to create effect framebuffers" continuously, even idle (401 → 558 lines in about 90 s, effects off). Nothing visible yet; cause not known; open before selection |
+| Lock: exclusive ownership | pass | `swaylock` refused; a second Quickshell lock never became secure, and its unlock changed nothing |
+| Lock: fail closed | pass | lock client killed: the screen goes dark grey (`locked_bg`), with no content |
+| Lock: recovery | finding | as on Sway: a new ordinary client takes the dead lock and unlocks |
+| Lock: capture (whole output) | pass | lock surface only |
+| Lock: capture (one window) | **FAIL** | `grim -T` with the `mmsg` identifier, while locked: the full window content |
+| Lock: IPC while locked | finding | `mmsg dispatch spawn,…` ran a command, and `view,2` switched tags; the output stayed locked |
+| Lock: suspend and resume | pass (captures) | s2idle 15 s: first capture the dark background, then the lock surface |
+| Monocle, borderless, gapless | pass | each window 411x891 at (0,0) (logical, scale 3.5). The default `monocle_tab_mode=1` adds a tab bar and shrinks windows to 858 when two share a tag; `monocle_tab_mode=0` keeps 891 |
+| `mmsg` prototype | pass | enumerate (`get all-clients`); activate (`focusid client,N`); move to a workspace (`tagsilent,2 client,N`); switch (`view,2`); membership (`tags` per client); desktop (`view,4`, an empty tag); layout (`setlayout,tile` / `monocle`); events (`watch all-clients`: 23 updates in the run) |
+| Edge strip | pass (geometry) | layer `materiux-edge` on the overlay layer; windows stay 411x891 with it |
+| Memory | 99 MB RSS (two clients) | |
+
+## Shared lock findings and what Materiux must add
+
+The same gaps showed on every compositor tested:
+
+1. **Dead-lock takeover.** Any client of the user can take a dead lock
+   and unlock it.
+2. **Window capture while locked.** Any client can capture a window's
+   content through `ext-foreign-toplevel-image-capture` (seen on Sway and
+   MangoWM; Catacomb not tested).
+
+These are compositor policies, not protocol bugs, so Materiux has to add
+them itself. The production lock gate requires:
+- Only the Materiux lock client may bind `ext_session_lock_manager_v1`,
+  capture and IPC: a separate socket or a security context for everything
+  else. Sway has `wp_security_context_v1`; MangoWM would need a patch.
+- Capture of windows and outputs is refused while locked.
+- The lock client is supervised outside the reach of user programs.
+- IPC that changes state is refused while locked, or is limited to the
+  Materiux shell.
+
+Still untested on every compositor:
+- touch and keyboard isolation while locked;
+- whether the panel shows a frame at resume;
+- presentation-timed `locked`.
+
+Each of these needs a person at the phone or a camera.
+
+## Comparison so far
+
+| | Sway 1.12 | MangoWM 0.19.15 | Catacomb 1.5.0 | Phoc 0.59 |
+| --- | --- | --- | --- | --- |
+| Session lock present | yes | yes | yes | **no** |
+| Exclusive lock | pass | pass | **FAIL** | n/a |
+| Window and workspace control | IPC + protocols, complete | IPC + protocols, complete | list only | protocols, no workspaces |
+| Fullscreen-first | tabbed, borderless | monocle, tabs off | built in | built in |
+| Native touch gestures to disable | none | none (touchpad only) | handle, can be set to 0 | yes |
+| Security context for clients | yes | no | no | not checked |
+| Renderer on this GPU | clean | errors from scenefx | clean | clean |
+| Memory | not measured | 99 MB | 110 MB | not measured |
+| Packaging | signed ALARM | signed ALARM | ours (Rust, pinned) | signed ALARM |
+
+**Still to measure:** GPU usage, frame pacing and battery draw, all to be
+compared under the same load. Touch, scrolling isolation, rotation, the
+on-screen keyboard and Waydroid all need someone at the phone.
+
+**Where this points (no selection yet):** Sway and MangoWM both pass the
+mandatory exclusive-lock gate and offer the full window-management set
+through IPC, with no fork. Sway is ahead on client isolation
+(`wp_security_context_v1`) and a clean renderer. MangoWM is ahead on the
+mobile-shaped defaults (monocle, per-tag layouts, the touch-sequence
+ownership the strip needs) and has the richer event IPC. Before choosing:
+explain the scenefx allocation errors, and run the attended touch,
+Waydroid and resource tests on both.
