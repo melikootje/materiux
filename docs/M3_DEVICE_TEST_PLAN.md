@@ -14,7 +14,7 @@ is not that go-ahead.
 | Headless root image + MANIFEST, no Omarchy/Hyprland | built in CI (`tools/build-image`) |
 | First-boot service (owner account by SSH key, no password in files) | packaged (`materiux-firstboot`) |
 | Slot-B boot images (`boot`, `init_boot`, `vendor_boot`, `vendor_kernel_boot`, `dtbo`) | built in CI (run 49950859681) inside the image root by its own `materiux-boot-update` packer, from the installed packages. Checked off the phone: header v4 boot/vendor_boot, `boot` exactly 64 MiB and `init_boot` 8 MiB with AVB footers as `AVB_FOOTERS` says. **Development**: footers signed with AOSP's public test key |
-| **Installer** writing only slot B + userdata, and `/etc/materiux/firstboot.conf` into a local copy of the image | **not written yet**: Omamobile's `tools/install-phone` is the reference (not imported; it asks for a password, which ours must not) |
+| Installer writing only slot B + userdata, and `/etc/materiux/firstboot.conf` into a local copy of the image | written: `tools/install-phone` (adapted from Omamobile's, MIT; asks no password). Tested only against a stub fastboot and a fixture image (`tests/install-phone`, CI), and `--verify-only` on each CI-built image. **Never run against a phone** |
 | Vendor firmware | extracted on the owner's machine from Google's factory image (`tools/extract-vendor-firmware`), never shipped |
 
 ## 2. Recovery preparation (before any write)
@@ -45,7 +45,7 @@ rescue shell (dropbear on 172.16.42.1) and, once up, SSH.
 | # | Check | How |
 | --- | --- | --- |
 | 1 | Bootloader loads slot B and the kernel starts | the Materiux splash if the command line carries `splash` (where cheetah's gets it is to be confirmed when building the images); otherwise init's status lines on the screen |
-| 2 | Initramfs reaches USB recovery | host sees a USB network device; `ssh root@172.16.42.1` into the rescue shell with the installer's key (the release initramfs has none; Omamobile's installer appends the owner's key to a copy of the slot-B ramdisk, and ours must do the same) |
+| 2 | Initramfs reaches USB recovery | host sees a USB network device; `ssh root@172.16.42.1` into the rescue shell with the owner's key, which `tools/install-phone` appends to a copy of the slot-B ramdisk (the built initramfs has none) |
 | 3 | Storage guard: only slot B images and userdata writable | rescue shell: `cat /etc/omamobile-ufs-rw`, `blockdev --getro` on other partitions |
 | 4 | Root mounts, systemd reaches multi-user | rescue log, then SSH to the system |
 | 5 | First boot ran | `journalctl -u materiux-firstboot`; owner account exists; keyring initialised; host keys new |

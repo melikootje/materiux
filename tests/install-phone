@@ -67,7 +67,7 @@ fixture() {
   mkdir -p "$s/rootfs/usr/share/omamobile" "$s/rootfs/etc/omamobile" "$s/rootfs/root" "$s/boot-images" "$s/rd/root"
   cp "$desc" "$s/rootfs/usr/share/omamobile/device.conf"
   printf '#!/bin/sh\n' > "$s/rd/init"
-  mkfs.ext4 -q -L materiux-root -d "$s/rootfs" "$s/root.img" 64M
+  mkfs.ext4 -q -L materiux-root -d "$s/rootfs" "$s/root.img" 64M >/dev/null
   zstd -q "$s/root.img" -o "$d/$name.img.zst"
   avbimg "$s/boot-images/boot.img" $((0x4000000))
   avbimg "$s/boot-images/init_boot.img" $((0x800000))

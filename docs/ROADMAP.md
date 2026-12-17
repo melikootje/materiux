@@ -68,8 +68,12 @@ Progress (built in CI, nothing on a device):
 - slot-B boot images packed in CI from the image's own packages (run
   49950859681; development AVB test key).
 
-Open before a first boot: an installer that writes only slot B and
-userdata, with the owner's answers and SSH key. Open after: a firewall policy, the
+- installer (`tools/install-phone`): writes only slot B's five boot images
+  and userdata, the owner's answers and SSH key into local copies; asks no
+  password. Tested against a stub fastboot only.
+
+Open before a first boot: the owner's recovery preparation and go-ahead
+([M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md) §2). Open after: a firewall policy, the
 signed `[materiux]` repository (key ceremony), and every on-device check.
 
 ## M4 — Compositor qualification

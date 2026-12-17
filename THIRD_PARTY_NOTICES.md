@@ -6,6 +6,7 @@ are kept with the code; this file lists them in one place.
 | Path | Origin | Licence | Notes |
 | --- | --- | --- | --- |
 | `hardware/omamobile/` | [Omamobile](https://github.com/derekross/omamobile) by Derek Ross and contributors, revision `f4d7e3c2c99da70cd96ea378f788aadceb64f390` | MIT (`hardware/omamobile/LICENSE`), with per-file SPDX headers (scan below): Apache-2.0 bootctl port (`omamobile-bootctl.c`), GPL-2.0-only board overlay (`cheetah-m1-overlay.dts`), LGPL-2.1-or-later libfprint driver and libcamera patches, 0BSD PKGBUILDs derived from Arch | Imported with full history; see `hardware/omamobile/IMPORT.md`. Patched package sources (libfprint, libcamera, neard, mesa, lpac) keep their upstream licences. |
+| `tools/install-phone` | Adapted from Omamobile's `tools/install-phone` (same authors and revision as above) | MIT (header in the file; `hardware/omamobile/LICENSE`) | Phone checks, vendor ramdisk rewrite, debugfs writes and flash guard follow the original; the header lists what changed. |
 | `distribution/keys/archlinuxarm.gpg` | Arch Linux ARM `archlinuxarm-keyring` 20240419-2 | public keys, distributed by Arch Linux ARM | Used only to verify the ALARM root filesystem. |
 
 Not included: proprietary vendor binaries (GNSS, fingerprint HAL, modem,
