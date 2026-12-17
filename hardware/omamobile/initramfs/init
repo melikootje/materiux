@@ -24,8 +24,8 @@ mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
 SCREEN=/dev/tty0
 if grep -qw splash /proc/cmdline; then
   SCREEN=/dev/null
-  # Replace the bootloader's logo with Omarchy's at once; Plymouth draws the
-  # same screen when Arch starts, so the two join up. With the descriptor's
+  # Replace the bootloader's logo with the distribution's splash at once
+  # (Materiux: its own artwork, C7). With the descriptor's
   # INITRAMFS_FB_WAIT (raven: simpledrm's fb0 appears only once the PMIC
   # module loaded below gives it its rails), wait for fb0 in the background.
   if [ -f /etc/omamobile-fb-wait ]; then

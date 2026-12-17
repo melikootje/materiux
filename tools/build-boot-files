@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build a device's boot files for its device package, the way Omamobile's
+# release does (bin/omamobile initramfs --release, then
+# tools/stage-boot-files), with Materiux's inputs:
+#   - the initramfs's Alpine packages only from tools/alpine.lock (verified);
+#   - Materiux's own early splash (distribution/splash/make-splash), C7;
+#   - the pinned Android clang and mkdtboimg (tools/toolchain.lock) for the
+#     static helpers the initramfs links (devmem, reboot-to, bootctl).
+# The boot files do not depend on a kernel build: no kernel modules go into
+# this initramfs (stage-boot-files refuses INITRAMFS_MODULES), and the dtbo
+# and overlays are compiled with the host's dtc.
+#
+#   tools/build-boot-files [DEVICE] [OUT]    defaults: cheetah, out/boot
+#
+# Leaves OUT/boot-files (what the package installs) and checks it with
+# stage-boot-files --check. x86-64 Linux only (the pinned clang). Nothing
+# here touches a phone.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+om=$root/hardware/omamobile
+device=${1:-cheetah}
+out=$(mkdir -p "${2:-$root/out/boot}" && cd "${2:-$root/out/boot}" && pwd)
+die() { echo "build-boot-files: $*" >&2; exit 1; }
+[[ $device =~ ^[a-z0-9]+$ && -f $om/device/$device/device.conf ]] || die "no device $device"
+[[ $(uname -m) == x86_64 ]] || die "the pinned Android clang runs only on x86-64 Linux"
+for t in lz4 cpio dtc python3 gzip; do command -v "$t" >/dev/null || die "needs $t"; done
+
+tc=${MATERIUX_TOOLCHAIN:-$root/out/cache/toolchain}
+"$om/tools/fetch-toolchain" --dir "$tc" >&2
+clang_dir=$(sed -n 's/^tree \(clang-r[0-9a-z]*\) .*/\1/p' "$om/tools/toolchain.lock")
+[[ -x $tc/$clang_dir/bin/clang ]] || die "no clang at $tc/$clang_dir"
+
+panel=$(sed -n 's/^PANEL_SIZE=\([0-9]*x[0-9]*\)$/\1/p' "$om/device/$device/device.conf")
+[[ -n $panel ]] || die "$device has no PANEL_SIZE"
+python3 -I "$root/distribution/splash/make-splash" "$panel" "$out/splash.bgra.gz"
+
+kout=$out/build
+rm -rf "$kout" && mkdir -p "$kout"
+# Initramfs (packed reproducibly by tools/lib/initramfs-pack.sh)
+DEVICE=$device KERNEL_OUT=$kout WORK=$out/work CLANG_DIR=$tc/$clang_dir \
+  SPLASH_BGRA_GZ=$out/splash.bgra.gz OMAMOBILE_TOOLCHAIN=$tc \
+  "$om/bin/omamobile" initramfs --release >&2
+DEVICE=$device KERNEL_OUT=$kout DTC=$(command -v dtc) OMAMOBILE_TOOLCHAIN=$tc \
+  "$om/tools/stage-boot-files" "$out/boot-files" >&2
+"$om/tools/stage-boot-files" --check "$out/boot-files" >&2
+{ echo "dtc: $(dtc --version)"; echo "clang: $("$tc/$clang_dir/bin/clang" --version | sed -n 1p)"
+  echo "alpine: $(sed -n 's/^version //p' "$om/tools/alpine.lock") (tools/alpine.lock)"
+  echo "splash: distribution/splash/make-splash $panel, sha256 $(sha256sum < "$out/splash.bgra.gz" | cut -d' ' -f1)"; } > "$out/built-with.txt"
+echo "$out/boot-files"

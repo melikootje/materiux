@@ -826,12 +826,10 @@ cmd_initramfs() {
     say "Initramfs modules ($rel): $DEV_INITRAMFS_MODULES"
   fi
 
-  # Boot logo, drawn by init straight onto the framebuffer until Plymouth
-  # takes over: Omarchy's Plymouth screen (logo centred on #1a1b26, at scale
-  # 1), rendered from the theme installed on this Omarchy machine.
-  # SPLASH_BGRA_GZ: the same picture, rendered elsewhere (a build host
-  # without Omarchy's theme or ImageMagick), raw BGRA at PANEL_SIZE, gzipped.
-  local logo=/usr/share/plymouth/themes/omarchy/logo.png
+  # Boot logo, drawn by init straight onto the framebuffer until the
+  # system's own splash takes over. Materiux (C7): never Omarchy's logo; the
+  # picture is Materiux's, from distribution/splash/make-splash, passed as
+  # SPLASH_BGRA_GZ: raw BGRA at PANEL_SIZE, gzipped. Without it, no splash.
   if [[ -n ${SPLASH_BGRA_GZ:-} ]]; then
     [[ -f $SPLASH_BGRA_GZ ]] || die "SPLASH_BGRA_GZ: no file $SPLASH_BGRA_GZ"
     [[ ${DEV_PANEL_SIZE:-} =~ ^([0-9]+)x([0-9]+)$ ]] || die "SPLASH_BGRA_GZ needs the device's PANEL_SIZE"
@@ -842,11 +840,8 @@ cmd_initramfs() {
     ((got == want)) || die "SPLASH_BGRA_GZ: $got bytes, a ${DEV_PANEL_SIZE} BGRA frame is $want"
     say "Splash: $SPLASH_BGRA_GZ (sha256 $(sha256sum < "$SPLASH_BGRA_GZ" | cut -d' ' -f1))"
     cp "$SPLASH_BGRA_GZ" "$stage/splash.bgra.gz"
-  elif [[ -f $logo ]] && command -v magick >/dev/null; then
-    magick -size "$DEV_PANEL_SIZE" xc:'#1a1b26' "$logo" -gravity center -composite \
-      -alpha off -alpha on -depth 8 BGRA:- | gzip -9n > "$stage/splash.bgra.gz"
   else
-    say "No Omarchy Plymouth logo or ImageMagick here: building without the early splash"
+    say "No SPLASH_BGRA_GZ: building without the early splash"
   fi
 
   # devmem and bootctl are built against Alpine's musl with the Android

@@ -5,9 +5,9 @@
 packages/materiux-base
 
 # Imported from Omamobile (hardware/omamobile), renamed materiux-*
-# Development build without boot files until the kernel is built in CI
-# (upstream's documented option); not installable as a release device package.
-hardware/omamobile/packages/omamobile-device-cheetah OMAMOBILE_BOOT_FILES=none
+# Device package with its boot files: CI's kernel job builds them
+# (tools/build-boot-files) and the packages job puts them in boot-files/.
+hardware/omamobile/packages/omamobile-device-cheetah
 hardware/omamobile/packages/omamobile-boot-update
 # Packs the kernel tools/build-kernel staged into its prebuilt/ (CI: the kernel job)
 hardware/omamobile/packages/linux-omamobile
