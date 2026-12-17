@@ -98,8 +98,8 @@ manifest=$base.MANIFEST tarball=$base-boot-images.tar
 for f in "$image.sha256" "$manifest" "$tarball" "$tarball.sha256"; do
   [[ -f $f ]] || die "missing $f (tools/build-image writes it beside the image)"
 done
-tools=(debugfs dumpe2fs e2fsck img2simg zstd sha256sum lz4 cpio python3 tar stat flock)
-((verify_only)) || tools+=("$FASTBOOT")
+tools=(debugfs dumpe2fs e2fsck zstd sha256sum lz4 cpio python3 tar stat flock)
+((verify_only)) || tools+=(img2simg "$FASTBOOT")
 for t in "${tools[@]}"; do
   command -v "$t" >/dev/null || die "$t not found (fastboot, img2simg: android-tools, or fastboot and android-sdk-libsparse-utils on Debian and Ubuntu; debugfs: e2fsprogs)"
 done
