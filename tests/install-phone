@@ -172,10 +172,30 @@ o = -(-2128 // page) * page
 open(sys.argv[2], "wb").write(img[o:o + rd])
 PY
 lz4 -dc "$t/rd.out" > "$t/rd.cpio"
-mkdir -p "$t/rdx" && (cd "$t/rdx" && cpio -id --quiet < "$t/rd.cpio")
-if ! cmp -s "$t/rdx/root/.ssh/authorized_keys" "$t/key.pub" || [[ ! -f $t/rdx/init ]]; then
-  fail "the ramdisk: $(cd "$t/rdx" && find .)"
+# The key is a second newc archive after the first one's trailer, which the
+# kernel reads and GNU cpio -i does not: list every archive as the kernel does
+python3 -I - "$t/rd.cpio" "$t/rd.keys" > "$t/rd.list" <<'PY'
+import sys
+d, o = open(sys.argv[1], "rb").read(), 0
+while o < len(d):
+    if d[o:o + 4] == b"\0\0\0\0":
+        o += 4; continue
+    assert d[o:o + 6] == b"070701", "not newc at %d" % o
+    f = [int(d[o + 6 + 8 * i:o + 14 + 8 * i], 16) for i in range(13)]
+    mode, size, nlen = f[1], f[6], f[11]
+    name = d[o + 110:o + 110 + nlen - 1].decode()
+    o = (o + 110 + nlen + 3) & ~3
+    body = d[o:o + size]
+    o = (o + size + 3) & ~3
+    if name != "TRAILER!!!":
+        print("%o %s" % (mode, name))
+    if name == "root/.ssh/authorized_keys":
+        open(sys.argv[2], "wb").write(body)
+PY
+if ! grep -qx '100600 root/.ssh/authorized_keys' "$t/rd.list" || ! grep -qE '^[0-7]+ \.?/?init$' "$t/rd.list"; then
+  fail "the ramdisk: $(cat "$t/rd.list")"
 fi
+cmp -s "$t/rd.keys" "$t/key.pub" || fail "the ramdisk's authorized_keys is not the owner's key"
 pass "vendor_kernel_boot's ramdisk keeps /init and gains root's authorized_keys"
 [[ -z $(find "$work" -mindepth 1 ! -name .lock) ]] || fail "left behind in the work directory: $(ls -A "$work")"
 pass "the work directory is emptied (the copies held the answers)"
