@@ -70,7 +70,8 @@ if ((${#series[@]})); then
 fi
 
 # 3. Build
-# MATERIUX_KERNEL_KEEP=1 (CI): reuse the previous build's objects in
+# MATERIUX_KERNEL_KEEP=1 (a local build host; not CI, where the tree,
+# 8458 MiB in run 50105554770, does not fit GitHub's 10 GB cache): reuse the previous build's objects in
 # out/kernel/build, so a patch rebuilds what it changes rather than all of
 # it. make goes by timestamps and a fresh checkout makes every file new, so
 # every tracked file is set back to the tag commit's date, older than any
@@ -112,7 +113,13 @@ if [[ ${MATERIUX_CCACHE:-0} == 1 ]]; then
   cc_wrap=(CC="ccache clang" HOSTCC="ccache clang")
   say "compiling through ccache ($(ccache --get-config cache_dir), max $(ccache --get-config max_size))"
 fi
-mk() { make -C "$src" ARCH=arm64 LLVM=1 O="$kout" "${cc_wrap[@]}" "$@"; }
+# No Rust and no BTF in this kernel, so rustc and pahole are named as
+# missing: Kconfig records the host's versions of both in .config
+# (RUSTC_VERSION, PAHOLE_VERSION, PAHOLE_HAS_*), and IKCONFIG puts .config
+# into the Image, so a host with other versions built another Image.
+# OpenSSL is found on PATH (OPENSSL_SUPPORTS_ML_DSA): for CI's result, build
+# on Ubuntu 24.04 (tools/build-kernel-container).
+mk() { make -C "$src" ARCH=arm64 LLVM=1 O="$kout" RUSTC=/nonexistent/rustc PAHOLE=/nonexistent/pahole "${cc_wrap[@]}" "$@"; }
 mk defconfig >&2
 mapfile -t hardening < <("$root/tools/kernel-hardening" list)
 (cd "$src" && scripts/kconfig/merge_config.sh -m -O "$kout" "$kout/.config" "$om/kernel/configs/omamobile.config" "${hardening[@]}") >&2

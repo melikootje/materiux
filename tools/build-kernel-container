@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run tools/build-kernel on a local x86-64 build host inside Ubuntu 24.04,
+# the host CI's kernel job runs on, so the kernel is CI's byte for byte:
+# Kconfig records some host tools in .config (tools/build-kernel says which
+# it names as missing; OpenSSL's ML-DSA support it can't), and IKCONFIG
+# puts .config into the Image. The repository is mounted at CI's checkout
+# path, so the build paths are CI's too.
+#
+#   tools/build-kernel-container [OUT]      as tools/build-kernel
+#
+# Needs docker (the user in its group). The image is the digest-pinned
+# Ubuntu below plus the packages CI's job and runner provide, built once
+# per package list and tagged by its hash. MATERIUX_KERNEL_KEEP and
+# MATERIUX_TOOLCHAIN pass through. The pinned clang is fetched and checked
+# by tools/build-kernel as usual, into out/cache/toolchain.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+die() { echo "build-kernel-container: $*" >&2; exit 1; }
+command -v docker > /dev/null || die "docker is needed"
+
+# Ubuntu 24.04 as pulled 2026-12-17 (ubuntu:24.04, created 2026-12-14)
+base=docker.io/library/ubuntu@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+# CI's job installs the first line; the runner image has the rest
+packages="bc bison flex libssl-dev libelf-dev zstd
+  build-essential ca-certificates cpio curl git kmod make openssl perl python3 xz-utils"
+ci_root=/home/runner/work/materiux/materiux
+
+tag=materiux-kernel-build:$(printf '%s\n%s\n' "$base" "$packages" | sha256sum | cut -c1-12)
+if ! docker image inspect "$tag" > /dev/null 2>&1; then
+  echo "build-kernel-container: building $tag" >&2
+  # shellcheck disable=SC2086  # the package list is split on purpose
+  printf 'FROM %s\nRUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/*\n' \
+    "$base" "$(echo $packages)" | docker build -q -t "$tag" - > /dev/null
+fi
+
+exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e MATERIUX_KERNEL_KEEP -e MATERIUX_TOOLCHAIN \
+  -v "$root:$ci_root" -w "$ci_root" "$tag" tools/build-kernel "$@"
