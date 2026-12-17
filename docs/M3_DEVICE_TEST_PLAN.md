@@ -310,3 +310,28 @@ zumapro); `gs201_decon_data` (linux-omamobile `kernel-2026.11.24`,
 it, probe would turn ABL's `0x3070` into `0x3061`, the value the initramfs
 writes. So k3c's lockdown must not reach a graphical image (M4) until the
 kernel carries that line; headless M3 is unaffected.
+
+### Kernel patch 0001: gs-decon starts gs201's trigger (2026-12-17)
+
+Materiux now carries a patch series on the pinned tag
+(`distribution/kernel/patches`). Patch 0001 adds `.start_hw_trigger = true`
+to `gs201_decon_data`; cheetah's descriptor drops `SIMPLEFB_TRIG_CON` and
+`BRINGUP_PROBE`, so the initramfs no longer touches `/dev/mem`. CI run
+50080383166 built `linux-omamobile 7.3.0rc6.r907.gd00e6d820900-5` (sha256
+`23f5ca31…`) and `materiux-device-cheetah 0.1.63-3` (`52918484…`); the
+patched commit `d00e6d820900` is the one the same `git am` gave locally,
+twice. Installed on the phone with k1–k3c's hardening unchanged (integrity
+lockdown), slot B written, restarted.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Kernel and provenance | pass | `uname -r` 7.3.0-rc6-omamobile-gd00e6d820900; `/usr/share/omamobile/linux/SOURCE` names tag `kernel-2026.11.24`, base `00860bdedea4`, and patch 0001 with its SHA-256; the patch file ships beside it |
+| Lockdown | pass | `none [integrity] confidentiality`; the four "devmem … is restricted" lines are gone (nothing writes `/dev/mem` any more) |
+| Frames without a client | pass | `gs-decon-fs`/`-fd` 1093 each about 20 s after boot; 120 frame starts in 2 s (60 Hz). On the k3c kernel: 0 |
+| KMS commit | pass | the legacy-KMS client from the k3c check (`SETCRTC` on `card1`, 1440x3120@120): "SETCRTC ok", 478 frame-start and 478 frame-done interrupts in 4 s (120 Hz), no "flip not taken" |
+| Boot splash | not yet seen | the order fits: simpledrm's `fb0` at 2.70 s, `/init` writes the splash into it at 2.71 s, gs-decon starts the trigger at probe (4.23 s) while DPP0 still scans that buffer. Nobody looked at the screen during this boot |
+| Services, slot | pass | NetworkManager, sshd, bluetooth, audio-mics active; devinfo slot B active and successful, retry 1. `omamobile-sitd` waits 120 s for a USIM and fails as on every earlier boot (no SIM) |
+
+So the k3c display block is lifted: integrity lockdown and a working
+display together. Left for the screen: whether the splash shows from
+about 4 s (and, earlier, ABL's logo until then).

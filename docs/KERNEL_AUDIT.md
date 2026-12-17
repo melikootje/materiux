@@ -144,3 +144,11 @@ None of them is applied by this audit.
 - The 183 modified mainline files, beyond their count.
 - The kernel's firmware requests (`request_firmware` names) against what
   the image ships.
+
+## Materiux kernel patches
+
+Since 2026-12-17 the packaged kernel is linux-omamobile's pinned tag plus a
+short Materiux patch series ([`distribution/kernel/patches`](../distribution/kernel/patches/README.md)),
+recorded per patch in the package's `SOURCE`. 0001 makes `gs-decon` start
+DECON0's trigger on gs201, so the display works under K3-c's integrity
+lockdown without the initramfs writing `/dev/mem`.
