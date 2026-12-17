@@ -54,9 +54,35 @@ jobs:
           key: kernel-${{ hashFiles('distribution/kernel.lock', 'hardware/omamobile/tools/toolchain.lock', 'hardware/omamobile/tools/fetch-toolchain', 'hardware/omamobile/kernel/configs/**', 'hardware/omamobile/packages/linux-omamobile/stage', 'hardware/omamobile/packages/linux-omamobile/lib/**', 'tools/build-kernel', 'tools/kernel-hardening', 'distribution/kernel/hardening/**') }}
       - name: Host build tools
         if: steps.kcache.outputs.cache-hit != 'true'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev zstd >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev zstd ccache >/dev/null
+      # The pinned clang (about 4 minutes to fetch). A restored copy is hashed
+      # again against tools/toolchain.lock before use: the cache is a
+      # download shortcut, not a source of trust.
+      - name: Cache the toolchain
+        if: steps.kcache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache/toolchain
+          key: toolchain-${{ hashFiles('hardware/omamobile/tools/toolchain.lock', 'hardware/omamobile/tools/fetch-toolchain') }}
+      - name: Verify the toolchain (restored or fetched)
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: hardware/omamobile/tools/fetch-toolchain --dir out/cache/toolchain --verify
+      # Compiled objects across runs, so a configuration change (a hardening
+      # group) recompiles only what it changes. Always restored from the
+      # newest, saved under this run.
+      - name: Cache compiled kernel objects (ccache)
+        if: steps.kcache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/cache/ccache
+          key: kernel-ccache-${{ github.run_id }}
+          restore-keys: kernel-ccache-
       - name: Build the kernel (pinned tag, pinned clang)
         if: steps.kcache.outputs.cache-hit != 'true'
+        env:
+          MATERIUX_CCACHE: '1'
+          CCACHE_DIR: ${{ github.workspace }}/out/cache/ccache
+          CCACHE_MAXSIZE: 3G
         run: tools/build-kernel out/kernel
       - name: Re-check the staged kernel (checksums, published tag)
         run: hardware/omamobile/packages/linux-omamobile/stage --verify out/kernel/prebuilt
