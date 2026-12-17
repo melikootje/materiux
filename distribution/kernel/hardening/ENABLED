@@ -1,3 +1,5 @@
 # SPDX-License-Identifier: CC0-1.0
 # Hardening groups tools/build-kernel merges, in order (README.md here).
+# k2-lsm: booted and checked on the phone 2026-12-17 (M3 test plan).
 k2-lsm
+k3a-devmem

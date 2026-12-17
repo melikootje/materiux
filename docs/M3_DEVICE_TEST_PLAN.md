@@ -222,3 +222,28 @@ fails if either dependency is dropped, and the image enables
 The image now enables `omamobile-audio-mics` too, so the microphones work
 at boot with the speakers muted; enabling speaker protection later takes
 over from it (its `ConditionPathExists`).
+
+### Kernel hardening, group k2-lsm (2026-12-17)
+
+CI run 50040927987 built the kernel with `ENABLED: k2-lsm` (its log:
+"kernel-hardening: enabled groups in effect: k2-lsm"). Installed on the
+phone as `linux-omamobile` 7.3.0rc6.r906.g00860bdedea4-2 (SHA-256 69792a1d…)
+with `materiux-device-cheetah` 0.1.63-2, then `omamobile-boot-update write`
+(boot_b and vendor_kernel_boot_b written and verified; the other three
+already matched). The previous slot B kernel images were copied to the
+owner's machine first, checksums equal to the partitions.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Running config | pass | `tools/kernel-hardening check` on the phone's `/proc/config.gz`: k2-lsm in effect (before: all four options missing) |
+| LSMs | pass | `/sys/kernel/security/lsm`: `lockdown,capability,landlock,yama` (before: `capability,landlock`) |
+| Lockdown mode | pass | `[none] integrity confidentiality` |
+| Yama | pass | `ptrace_scope` 1; as `meliko`, PTRACE_ATTACH to another of its processes: "Operation not permitted"; to its own child: allowed |
+| Services as before | pass | aoc, wifi, bluetooth, sensor proxy, audio-mics, modem, boot-success, camera all succeed; sound card present; no failed units at the time of reading |
+| Packaged bootctl | pass | `materiux-device-cheetah` 0.1.63-2's `omamobile-bootctl` reads 3.19 as verified; the temporary copy in /usr/local/bin was removed. Slot B still successful |
+
+Preparation for later groups (read-only, same boot): no process had
+`/dev/mem` open and no image package refers to it (k3a). The only kernel
+debugfs reader in the image is `omamobile-sensors`' `usf_backend.py`, which
+takes the panel's refresh rate from `/sys/kernel/debug/dri/*/state` and falls
+back to 60 Hz without it: k3d needs that read replaced first.
