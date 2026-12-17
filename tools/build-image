@@ -7,8 +7,9 @@
 #
 #   tools/build-image [DEVICE] [VERSION]    defaults: cheetah, today's date
 #
-# Leaves out/image/materiux-<device>-<version>-aarch64.img.zst, its .sha256
-# and .MANIFEST. Needs docker (privileged: pacstrap mounts) on an arm64 host
+# Leaves out/image/materiux-<device>-<version>-aarch64.img.zst, its .sha256,
+# .MANIFEST, and -boot-images.tar (slot-B images; development AVB test key).
+# Needs docker (privileged: pacstrap mounts) on an arm64 host
 # or with arm64 emulation, and the builder image tools/build-packages uses.
 # Nothing here touches a phone.
 set -euo pipefail
@@ -39,4 +40,7 @@ zstd -q -dc "$work/$name.img.zst" | cmp -s - "$work/rootfs.img" || die "$name.im
 (cd "$work" && sha256sum "$name.img.zst" > "$name.img.zst.sha256")
 mv "$work/$name.img.zst" "$work/$name.img.zst.sha256" "$out/"
 mv "$work/MANIFEST" "$out/$name.MANIFEST"
+# Slot-B boot images, packed in the image root from its own packages
+tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf "$out/$name-boot-images.tar" boot-images
+(cd "$out" && sha256sum "$name-boot-images.tar" > "$name-boot-images.tar.sha256")
 ls -lh "$out/$name".*

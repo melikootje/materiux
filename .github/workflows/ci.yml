@@ -175,5 +175,7 @@ jobs:
           path: |
             out/image/*.img.zst
             out/image/*.img.zst.sha256
+            out/image/*-boot-images.tar
+            out/image/*-boot-images.tar.sha256
           retention-days: 3
           compression-level: 0

@@ -58,6 +58,30 @@ tq -Qo "$T/usr/lib/modules/$rel/vmlinuz" | grep -q ' linux-omamobile ' || die "/
 depmod -b "$T" -a "$rel"
 echo "    $rel"
 
+say "Slot-B boot images (development: AVB footers with AOSP's public test key)"
+# Packed inside the image root by the image's own materiux-boot-update, from
+# the installed kernel package and the device package's boot files: the same
+# bytes the phone would pack itself. No owner SSH key in the ramdisk: the
+# installer adds it.
+desc=$T/usr/share/omamobile/device.conf
+code=$(sed -n 's/^CODENAME=\([a-z0-9]*\)$/\1/p' "$desc")
+[[ $code == "$DEVICE" ]] || die "the installed descriptor is for ${code:-nothing}, not $DEVICE"
+mapfile -t ovl < <(sed -n 's/^DTB_OVERLAYS="\(.*\)"$/\1/p' "$desc" | tr ' ' '\n' | grep -v '^$')
+args=(--descriptor /usr/share/omamobile/device.conf --kernel "/usr/lib/modules/$rel/vmlinuz"
+      --dtbs "/usr/lib/modules/$rel/dtbs" --dtbo "/usr/lib/omamobile/$code/dtbo.img"
+      --initramfs "/usr/lib/omamobile/$code/initramfs.cpio.lz4" --out /tmp/boot-images
+      --avb-key /usr/share/omamobile-boot-update/avb/testkey_rsa4096.pem)
+((${#ovl[@]} == 0)) || args+=(--overlays "/usr/lib/omamobile/$code/overlays")
+arch-chroot "$T" /usr/lib/omamobile-boot-update/omamobile-boot-images "${args[@]}" >/var/log/boot-images.log 2>&1 ||
+  { tail -40 /var/log/boot-images.log; die "packing the slot-B boot images failed"; }
+mkdir -p /out/boot-images
+for i in $(sed -n 's/^BOOT_IMAGES="\(.*\)"$/\1/p' "$desc"); do
+  [[ -s $T/tmp/boot-images/$i.img ]] || die "no $i.img from omamobile-boot-images"
+  cp "$T/tmp/boot-images/$i.img" /out/boot-images/
+done
+rm -rf "$T/tmp/boot-images"
+(cd /out/boot-images && sha256sum ./*.img > SHA256SUMS && sed 's/^/    /' SHA256SUMS)
+
 say "pacman.conf"
 # Arch Linux ARM's repositories as the builder has them. [materiux] is left
 # out until its packages are signed: an unsigned remote repository is not
@@ -117,6 +141,8 @@ say "MANIFEST"
   echo "repository commit: $GIT_COMMIT"
   echo "arch linux arm tarball sha256: $ALARM_SHA256"
   echo "kernel: $rel"
+  echo "boot images (slot b, development AVB test key):"
+  sed 's/^/  /' /out/boot-images/SHA256SUMS
   echo "accounts: none; root locked; materiux-firstboot creates the owner from /etc/materiux/firstboot.conf"
   echo
   echo "# packages (name version repository)"
