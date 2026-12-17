@@ -6,14 +6,14 @@
 # for Materiux; Omamobile's omamobile-firstboot was not imported.
 pkgname=materiux-firstboot
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Materiux first boot: keyring, SSH host keys, owner account'
 arch=(any)
 url='https://github.com/melikootje/materiux'
 license=(GPL-3.0-or-later)
 depends=(bash coreutils shadow sudo openssh pacman systemd archlinuxarm-keyring)
 source=(materiux-firstboot materiux-firstboot.service)
-sha256sums=('fb34c1fc75b826f45e2d0c0d222edf3123bd2156870f4ea6f879aa13d5869335'
+sha256sums=('894376b98adbd0741df803ca98af68eeaa61fca786e90eb229ac3e597813e559'
             '05fa227cde7fefdffb69a7b94226bc111fddf2515ad9336e68a75830f694cb38')
 
 check() {

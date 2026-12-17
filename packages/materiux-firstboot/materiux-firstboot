@@ -5,6 +5,7 @@
 #
 #   materiux-firstboot            run once by materiux-firstboot.service
 #   materiux-firstboot --check F  validate an answers file, change nothing
+#   materiux-firstboot --sudoers U print the owner's sudoers rule (for tests)
 #
 # On the phone's first boot it makes what an image must not carry:
 #   - pacman's keyring (pacman-key --init, Arch Linux ARM's keys);
@@ -71,12 +72,24 @@ parse() {
   [[ -n $A_KEY ]] || die "$f: no SSH_AUTHORIZED_KEY (the only way into a headless phone)"
 }
 
+# The owner's sudoers rule. sudo uses the LAST matching line, so the
+# password-free passwd line must come after the general wheel line, or the
+# wheel line wins and asks for the password the owner doesn't have yet
+# (found on the phone, 2026-12-17).
+sudoers_rule() {
+  printf '%%wheel ALL=(ALL:ALL) ALL\n%s ALL=(root) NOPASSWD: /usr/bin/passwd %s\n' "$1" "$1"
+}
+
+if [[ ${1:-} == --sudoers ]]; then
+  sudoers_rule "${2:?--sudoers needs a user}"
+  exit 0
+fi
 if [[ ${1:-} == --check ]]; then
   parse "${2:?--check needs a file}"
   echo "$2: valid (user $A_USER)"
   exit 0
 fi
-(($# == 0)) || die "usage: materiux-firstboot [--check FILE]"
+(($# == 0)) || die "usage: materiux-firstboot [--check FILE | --sudoers USER]"
 [[ $EUID == 0 ]] || die "run as root (materiux-firstboot.service)"
 
 log "pacman keyring"
@@ -138,8 +151,7 @@ printf '%s\n' "$A_KEY" > "$home/.ssh/authorized_keys"
 chown "$A_USER:$A_USER" "$home/.ssh/authorized_keys"
 chmod 600 "$home/.ssh/authorized_keys"
 # One command without a password: setting the owner's own password
-printf '%s ALL=(root) NOPASSWD: /usr/bin/passwd %s\n%%wheel ALL=(ALL:ALL) ALL\n' "$A_USER" "$A_USER" \
-  > /etc/sudoers.d/10-materiux-owner.new
+sudoers_rule "$A_USER" > /etc/sudoers.d/10-materiux-owner.new
 chmod 440 /etc/sudoers.d/10-materiux-owner.new
 visudo -cqf /etc/sudoers.d/10-materiux-owner.new || die "generated sudoers rule does not parse"
 mv /etc/sudoers.d/10-materiux-owner.new /etc/sudoers.d/10-materiux-owner
