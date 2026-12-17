@@ -53,7 +53,7 @@ case ${1:-} in
       if [[ ${want[$opt]} == off ]]; then
         ! grep -qE "^$opt=" "$cfg" || { echo "kernel-hardening: ${from[$opt]}: $opt should be off, the final config has $(grep -E "^$opt=" "$cfg")" >&2; bad=1; }
       else
-        grep -qxF -- "${want[$opt]}" "$cfg" || { echo "kernel-hardening: ${from[$opt]}: ${want[$opt]} is not in the final config (got: $(grep -E "^(# )?$opt[= ]" "$cfg" || echo absent))" >&2; bad=1; }
+        grep -qxF -- "${want[$opt]}" "$cfg" || { echo "kernel-hardening: ${from[$opt]}: ${want[$opt]} is not in the final config (got: $(grep -E "^(# )?${opt}[= ]" "$cfg" || echo absent))" >&2; bad=1; }
       fi
     done
     ((bad == 0)) || die "an enabled hardening option did not take effect"
