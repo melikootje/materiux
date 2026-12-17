@@ -380,3 +380,23 @@ enabled: no shipped code reads it, but the bring-up plans do.
 Incremental kernel builds: the build tree is 8458 MiB, more than GitHub's
 10 GB cache can hold beside the others, so CI builds clean;
 `MATERIUX_KERNEL_KEEP=1` is for a local build host.
+
+### Local kernel builds against CI (2026-12-17)
+
+Commit `1398404`, the same kernel inputs on both sides: CI run
+50115644908 and the owner's x86_64 PC (CachyOS, i7-12700) through
+`tools/build-kernel-container` (digest-pinned Ubuntu 24.04 at CI's path).
+Off the phone; nothing installed from it yet.
+
+| Check | Result |
+| --- | --- |
+| PC clean build | `BUILD-EXIT 0` after 582 s (CI's kernel job: about 30 min); 1828 modules, 10 DTBs |
+| Host leaks into the config | gone: `CONFIG_RUSTC_VERSION=0`, `CONFIG_PAHOLE_VERSION=0` on both; the embedded configs (IKCONFIG) are identical |
+| Image, PC against CI | same size (43125248 bytes); 1082 bytes differ (before the fix about 94,662). 1062 of them are the X.509 certificate of the module-signing key, which the build generates at random each time (`CONFIG_MODULE_SIG_KEY="certs/signing_key.pem"`); the other 20 are the GNU build-id, derived from the contents. Banner identical |
+| `tools/pack-kernel` on the PC | 9 s; `linux-omamobile 7.3.0rc6.r908.g13dd9fca2999-8`, aarch64; the package's tests pass (makepkg check skipped there) |
+
+So the builds match apart from the per-build signing key. Images become
+byte-identical only with one fixed signing key, which is K3-b's key
+ceremony (`distribution/kernel/hardening/k3b-modsig.config`); until then
+the modules of two builds are signed by different keys and only load
+with their own image.
