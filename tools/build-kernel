@@ -61,7 +61,9 @@ export PATH=$clang/bin:$PATH
 stamp=$(LC_ALL=C date -u -d "@$epoch")
 export KBUILD_BUILD_USER=omamobile KBUILD_BUILD_HOST=omamobile-build KBUILD_BUILD_VERSION=1 \
   PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=$epoch KBUILD_BUILD_TIMESTAMP=$stamp
-# MATERIUX_CCACHE=1 (CI): compile through ccache. A hit returns the object
+# MATERIUX_CCACHE=1: compile through ccache (off by default, and not used in
+# CI: on GitHub's 4-core runner a cold ccache build took 62 minutes to the
+# point a plain build reached in 26.5, run 50053877646, 2026-12-17). A hit returns the object
 # the same compiler made from the same preprocessed input, so the result is
 # the build's own; a configuration change recompiles only the files whose
 # preprocessed source it changes. The compiler is identified by the pinned
