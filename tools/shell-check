@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lint and test the shell's QML, and optionally render the preview scenes,
+# in a pinned Arch Linux container (Qt 6 + Quickshell from a dated archive
+# snapshot), off-screen: no display, no phone.
+#
+#   tools/shell-check            qmllint + qmltestrunner
+#   tools/shell-check --render   also write out/shell-preview/*.png
+#   tools/shell-check --run CMD  run CMD in the container instead (debugging)
+#
+# Needs Docker. Runs on x86_64 or aarch64 (Arch Linux ARM is not used here:
+# this is a QML check, not a device build).
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+
+base=docker.io/library/archlinux@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+snapshot=2026/12/15
+packages="qt6-declarative qt6-svg quickshell noto-fonts"
+render=0 run=
+[[ ${1:-} == --render ]] && render=1
+[[ ${1:-} == --run ]] && run=${2:?--run needs a command}
+
+hash=$(printf '%s\n' "$base" "$snapshot" "$packages" | sha256sum | cut -c1-12)
+tag=materiux-shell-check:$hash
+if ! docker image inspect "$tag" >/dev/null 2>&1; then
+    # shellcheck disable=SC2016 # $repo and $arch are pacman's, not the shell's
+    printf 'FROM %s\nRUN echo "Server = https://archive.archlinux.org/repos/%s/\\$repo/os/\\$arch" > /etc/pacman.d/mirrorlist && pacman -Syyuu --noconfirm && pacman -S --noconfirm --needed %s && pacman -Scc --noconfirm\n' \
+        "$base" "$snapshot" "$packages" | docker build -q -t "$tag" - >/dev/null
+fi
+
+mkdir -p out/shell-preview
+flags=(--rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e QT_QPA_PLATFORM=offscreen
+    -e QT_QUICK_BACKEND=software -v "$root:/src" -w /src)
+if [[ -n $run ]]; then
+    exec docker run "${flags[@]}" "$tag" bash -c "$run"
+fi
+docker run "${flags[@]}" -e RENDER="$render" "$tag" bash -euo pipefail -c '
+bin=/usr/lib/qt6/bin
+echo "== versions"
+pacman -Q qt6-declarative quickshell | tr "\n" " "; echo
+echo "== qmllint"
+mapfile -t files < <(find shell -name "*.qml" | sort)
+mapfile -t singletons < <(grep -l "^pragma Singleton" "${files[@]}" || true)
+mapfile -t others < <(printf "%s\n" "${files[@]}" | grep -vxF -f <(printf "%s\n" "${singletons[@]}") || true)
+# qmllint warns "not declared as singleton in qmldir" for every singleton
+# linted as a file, even when qmldir declares it (seen with Qt 6.12.1);
+# lint those with only the import category off. Users of the singletons
+# are still checked against their real members.
+"$bin/qmllint" -I shell/qml --max-warnings 0 --import disable "${singletons[@]}"
+"$bin/qmllint" -I shell/qml --max-warnings 0 "${others[@]}"
+echo "qmllint: ${#files[@]} files (${#singletons[@]} singletons)"
+echo "== qmltestrunner"
+"$bin/qmltestrunner" -import shell/qml -input shell/tests
+if [[ $RENDER == 1 ]]; then
+    echo "== render"
+    for scene in desktop dock deck deck-light desktop-stage; do
+        "$bin/qml" -I shell/qml shell/preview/Preview.qml -- --scene "$scene" --out "out/shell-preview/$scene.png"
+        echo "rendered $scene"
+    done
+fi
+'
