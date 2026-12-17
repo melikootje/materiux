@@ -80,9 +80,16 @@ only) is in `materiux-base`. The owner set a password and joined Wi-Fi
 Speaker protection passed the attended check on the phone (2026-12-17)
 and runs at boot there.
 
-Open: GNSS (owner's
-Location switch); the signed `[materiux]` repository (key ceremony); a
-fresh install to confirm the root grows from the image's size.
+GNSS: switch and receiver work indoors; an outdoor fix on this phone is
+not tested (Omamobile's reference phone fixed; carried to M11 if not
+done earlier).
+
+State: the headless acceptance table is done on the phone except two
+items, carried forward rather than claimed: the outdoor GNSS fix (above)
+and the signed `[materiux]` repository (the owner's key ceremony; until
+then development installs use an explicit one-transaction override, as
+the image builder does). Also open: a fresh install to confirm the root
+grows from the image's size. M4 starts on that basis.
 
 ## M4 — Compositor qualification
 

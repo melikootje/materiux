@@ -463,3 +463,14 @@ The image still enables only `omamobile-audio-mics`: speaker protection
 needs the owner's extracted vendor firmware, and with it enabled but the
 firmware missing, the microphones service would be skipped too. Enabling it
 is a per-phone step after this check.
+
+### GNSS, indoors only (2026-12-17)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Location switch | pass | `omamobile-gnss on` enables the NMEA socket, the orbit-prediction timer and the GeoClue agent; `off` removes all three; status back to "location: off, receiver running: no, chip powered: no" |
+| Receiver and plumbing, forced, indoors | pass | chip powered, `/run/omamobile-gnss/nmea-tty` and `nmea.sock` present, NMEA flowing within seconds (`$GPGGA`, `$PGLOR` status, power and satellite-config lines); orbit predictions (LTO) downloaded over Wi-Fi, 0 h old |
+| Position fix outdoors | **not tested on this phone** | the owner could not take it outside. A 20-minute unattended run was prepared and stopped before it went out. The only fix evidence is Omamobile's, on its reference 7 Pro with its own kernel (GNSS-PLAN G4b, 2026-10-13: first fix within 148.5 s, GPS and Galileo used, HDOP 0.4). That is inherited evidence, not a result for this build |
+
+M3 is therefore not fully closed: an outdoor fix on this phone stays open
+and goes in the M11 hardware qualification if it is not done before.
