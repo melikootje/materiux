@@ -96,7 +96,7 @@ Import: done, with history (687 + 16 upstream commits), recorded in
 | C4 no `[omamobile]` repo in the device package | done; tests assert it |
 | C5 IMS identity strings | done; **needs re-validation on a network** |
 | C6 first-boot service | not started (M3) |
-| C7 splash artwork | not started (M3) |
+| C7 splash artwork | done: `distribution/splash/make-splash` (original, drawn by code); Omarchy's logo path removed from `bin/omamobile initramfs`. Seen only as a rendered preview, not on the panel |
 | C8 rootfs package lists | not started (M3, image builder) |
 | C9 package identities | done by `tools/omamobile-rename`; on-disk paths, unit names and `linux-omamobile` deliberately unchanged |
 
@@ -166,13 +166,15 @@ Not built, and why:
   repository. Later runs restore it from the cache keyed on its inputs.
   **Not booted**: whether this build matches the kernel Omamobile ships
   byte for byte has not been compared.
-- **Boot files** for `materiux-device-cheetah` (dtbo, initramfs) are not
-  staged yet. Omamobile's release initramfs starts from a checksum-pinned
-  Alpine minirootfs, but `tools/alpine-fetch.py` (not imported) adds
-  dropbear, kexec-tools and e2fsprogs from Alpine's index **without
-  verifying the index signature**, checking each package only by the size
-  that index states; its own RELEASES §9 lists pinning as open. The same
-  initramfs draws Omarchy's boot logo (C7). Both move to **M3**: a lock
-  file with every package's SHA-256 (or a signature check against Alpine's
-  keys, kept in the repository), and our own splash. Until then
-  `materiux-device-cheetah` stays a development build.
+- **Boot files** for `materiux-device-cheetah` (M3, CI run 49942784512):
+  `tools/build-boot-files` builds the release initramfs, dtbo and 16
+  overlays in the kernel job; the packages job re-checks them
+  (`stage-boot-files --check`) and the device package is now built with
+  them, no longer as a development build. The initramfs's Alpine packages
+  come only from `tools/alpine.lock` (15 packages, Alpine 3.24.2): Materiux's
+  `tools/alpine-fetch.py --lock` verified the APKINDEX RSA signatures with
+  the pinned minirootfs's keys and each package's control hash against that
+  index; builds then check each file's SHA-256. Checked in the built package:
+  the splash is ours (same SHA-256 as a local render), and there are no
+  builder SSH keys. **Not booted**: whether this initramfs brings the phone
+  up is an on-device question (M3 acceptance).

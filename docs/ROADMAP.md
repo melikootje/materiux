@@ -54,6 +54,12 @@ user's machine), NetworkManager, SSH over USB, diagnostics, installer and
 recovery tooling. No Omarchy, Hyprland or Aquamarine anywhere in the image
 manifest. Exit: headless acceptance table **on device**.
 
+Progress (built in CI, nothing on a device): release boot files for cheetah
+(initramfs with verified Alpine packages and our own splash, dtbo,
+overlays), packaged in `materiux-device-cheetah`. Open: C6 first-boot
+service, C8 image package lists and image builder, kernel fragment K2/K3,
+and everything that needs the phone.
+
 ## M4 — Compositor qualification
 
 Catacomb and Phoc test sessions on the M3 image. Gates (pass/fail, before
