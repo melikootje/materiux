@@ -65,8 +65,11 @@ Progress (built in CI, nothing on a device):
   (`distribution/kernel/release-hardening.config`);
 - [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md).
 
-Open before a first boot: slot-B boot images built in CI, and an installer
-that writes only slot B and userdata. Open after: a firewall policy, the
+- slot-B boot images packed in CI from the image's own packages (run
+  49950859681; development AVB test key).
+
+Open before a first boot: an installer that writes only slot B and
+userdata, with the owner's answers and SSH key. Open after: a firewall policy, the
 signed `[materiux]` repository (key ceremony), and every on-device check.
 
 ## M4 — Compositor qualification

@@ -13,7 +13,7 @@ is not that go-ahead.
 | Boot files (initramfs, dtbo, overlays) | built in CI, `stage-boot-files --check` passes |
 | Headless root image + MANIFEST, no Omarchy/Hyprland | built in CI (`tools/build-image`) |
 | First-boot service (owner account by SSH key, no password in files) | packaged (`materiux-firstboot`) |
-| **Slot-B boot images** (`boot`, `init_boot`, `vendor_boot`, `vendor_kernel_boot`, `dtbo`), AVB footers as `device.conf` says | **not built yet**: Omamobile's `bin/omamobile images` builds them; to be run in CI from the packaged kernel and boot files |
+| Slot-B boot images (`boot`, `init_boot`, `vendor_boot`, `vendor_kernel_boot`, `dtbo`) | built in CI (run 49950859681) inside the image root by its own `materiux-boot-update` packer, from the installed packages. Checked off the phone: header v4 boot/vendor_boot, `boot` exactly 64 MiB and `init_boot` 8 MiB with AVB footers as `AVB_FOOTERS` says. **Development**: footers signed with AOSP's public test key |
 | **Installer** writing only slot B + userdata, and `/etc/materiux/firstboot.conf` into a local copy of the image | **not written yet**: Omamobile's `tools/install-phone` is the reference (not imported; it asks for a password, which ours must not) |
 | Vendor firmware | extracted on the owner's machine from Google's factory image (`tools/extract-vendor-firmware`), never shipped |
 
