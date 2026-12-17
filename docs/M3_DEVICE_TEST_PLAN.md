@@ -131,3 +131,27 @@ checked); both slots then reported bootloader `cloudripper-17.0-16466937`.
 | Boot marked successful | **fail** | `omamobile-bootctl: devinfo version 3.19 is not the verified 3.15 layout; refusing to write`. The December 2026 bootloader changed devinfo; the tool refuses rather than guess. Until fixed, slot B's retry count runs down on each boot and the bootloader falls back to slot A (stock Android, data erased). Nothing wrote devinfo |
 | systemd state | degraded | also failed: `omamobile-aoc` (no `aoc.bin`: vendor firmware not extracted yet), `omamobile-wifi` (no interface after 30 s), `omamobile-bt-addr@hci0`, `systemd-firstboot` (no console for its prompts; the image should mask it, since materiux-firstboot sets hostname, time zone and locale) |
 | Radio-partition backup | not run | `tools/nv-backup` logs in as root, which our sshd refuses; needs a sudo path first |
+
+### Run 1, continued: reinstall with `--root-ssh`, backup, firmware
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Reinstall from slot B (`--reinstall --root-ssh`) | pass | same six writes; root logs in by key, `meliko` recreated |
+| Radio-partition backup | pass | `tools/nv-backup`: efs, efs_backup, modem_userdata, persist, modem_a, modem_b, devinfo copied and each verified against the phone (USB chunk reads retried, then matched). Kept off the repository, owner-only |
+| Vendor files from the factory image (CP4A.261205.008.B2, SHA-256 checked) | pass | `tools/phone-provision --first-install`: firmware 15, sensor registry 9, gnss 244, modem 1342, fingerprint 149 files pushed and verified; modem NV checksums and board id written. Camera data not extracted (needs python unicorn/pyelftools) |
+| AoC DSP | pass (service) | `omamobile-aoc` active after the firmware |
+| Wi-Fi | pass (scan) | `wlp1s0` up; NetworkManager lists nearby networks. Not yet connected to one |
+| Bluetooth | partial | `hci0` exists; `omamobile-bt-addr@hci0` still fails |
+| systemd-firstboot | fixed | masked on the phone and in the image build |
+
+**devinfo 3.19 (December 2026 bootloader).** Slot data at 0x30-0x37 decodes
+to what fastboot reports for both slots (retry, active, successful,
+unbootable), the same layout as 3.15. Comparing the first 128 bytes before
+and after one boot of slot B: 0x34 (slot B retry) 02 -> 01, and also
+0x6f 00 -> 01 and 0x70 01 -> 10. 0x6f moved by exactly the opposite of the
+retry byte, so it may be a checksum the bootloader keeps. Writes stay
+refused until that is known; the next step is to read how Google's boot
+control HAL for gs201 (in the factory image's vendor partition) writes
+devinfo 3.19. Until then slot B is not marked successful: each boot uses a
+try, and after the last the bootloader starts stock Android on slot A;
+`fastboot --set-active=b` gives slot B its tries back.
