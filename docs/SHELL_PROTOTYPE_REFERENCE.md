@@ -3,7 +3,7 @@
 Status: 2026-12-17, written from a complete reading of
 [`design/prototype/materiux-prototype.html`](../design/prototype/materiux-prototype.html)
 (HTML, CSS and JavaScript). That prototype and
-[SHELL_UX_SPEC](SHELL_UX_SPEC.md) (Revision 3) are the shell's design
+[SHELL_UX_SPEC](SHELL_UX_SPEC.md) (Revision 3.2, the authoritative baseline) are the shell's design
 target and supersede earlier interface concepts. Nothing here is
 implemented; nothing here says a compositor or the phone can do it.
 
@@ -108,8 +108,10 @@ container.
 
 ### Motion
 
-The prototype animates one thing: sheets rise 25 px and fade in over
-200 ms with `cubic-bezier(.2,.8,.2,1)`, and stop animating under
+The prototype animates little: sheets rise 25 px and fade in over 200 ms
+with `cubic-bezier(.2,.8,.2,1)`; during the edge gesture the pill widens
+(150 ms), the stage chip's highlight moves (120 ms) and, at the desktop
+stage, the deck fades and sinks (150 ms). All of it stops under
 `prefers-reduced-motion`. The spec asks for much more (dock retraction,
 dock-to-deck morph, shared icon transitions, indicator morphing, springs,
 §16), with reduced-motion and no-motion settings.
@@ -209,9 +211,12 @@ an app focuses it and closes the dock.
 ### Gesture Deck (`panel = deck`)
 
 `GestureDeck`: handle; header "GESTURE DECK · ⟨WORKSPACE⟩" with close;
-two large tiles, Desktop (active style) and Workspaces; "RUNNING
-APPLICATIONS" as a four-column app grid with running and focused marks
-(focused: 2 px `primary` outline on the icon); the search field; two tiles,
+two large tiles, Desktop (active style) and Workspaces (the one-tap way to
+the workspace overview); "RUNNING APPLICATIONS · n · swipe ⇆" over a
+horizontal, snap-scrolling strip of the workspace's apps (each item 23 %
+of the width, so a fifth app peeks in), with running and focused marks
+(focused: 2 px `primary` outline on the icon), scrolled to the focused app
+on opening, arrow keys moving between items; the search field; two tiles,
 Controls and Layouts. Compact: no further modules unless the user adds
 them (spec §6).
 
@@ -280,47 +285,50 @@ Transitions, as the prototype implements them:
   running ("Your applications remain open").
 - **Switch workspace** (`changeSpace(i)`): focus its last focused app if
   it has apps, else show its desktop; layout focused; close sheets.
-- **Next / previous** (`cycle(±1)`): directional within the workspace's
-  app list, wrapping around.
+- **Browse**: inside the Gesture Deck only, a sideways scroll of the
+  running-apps strip; tapping an app focuses it (Launch). No global
+  next / previous.
 - **Dismiss**: close the sheet; application input resumes.
 
 ## 4. Gestures and input ownership
 
-### The prototype's classifier
+### The prototype's classifier (Revision 3.2)
 
-On every pointer move inside the edge strip the gesture is classified
-again from the displacement (dx right, dy up) and the time since the
-touch began; the compact dock or the Gesture Deck is previewed live; on
-release the last class is executed:
+The prototype implements Revision 3.2 (revised 2026-12-17; the original
+Revision 3 file is commit `113423a`). On every pointer move inside the
+edge strip the gesture is classified again from the displacement (dx
+right, dy up); the stage a release would commit is previewed live; on
+release that stage is executed:
 
-1. Horizontal: |dx| > 1.5 |dy| and |dx| > 45 → next (right) or previous
-   (left) app. **Revision 3.1: off by default** in the shell (until proven
-   compatible with Waydroid); horizontal app navigation happens inside
-   the summoned contextual dock or Gesture Deck instead. The prototype
-   predates the amendment.
-2. Nothing: dy < 24, or dy < 0.8 |dx|.
-3. Desktop: dy > 65 % of the screen height.
-4. Workspace overview: more than 650 ms since touch-down and dy > 75.
-   **Revision 3.2: not in the default gesture** (dock → deck → desktop on
-   one path); the overview opens from the deck and the dock.
-5. Gesture Deck: dy > 25 % of the screen height.
-6. Otherwise: compact dock.
+1. Nothing: dy < 24, or dy < 0.8 |dx| (so a sideways movement along the
+   edge does nothing).
+2. Desktop: dy > 65 % of the screen height.
+3. Gesture Deck: dy > 25 % of the screen height.
+4. Otherwise: compact dock.
 
-Release with no class while a sheet is open and the finger moved down
-more than 20 px dismisses it. A cancelled pointer drops the gesture and
-restores the sheet that was open. Only the primary pointer counts; a
-second gesture can't start while one runs.
+Feedback while the finger is down: the edge pill widens and turns
+`primary`; a stage chip under the status bar ("Dock · Deck · Desktop")
+highlights the stage a release would commit, and dims all three when a
+release would commit nothing; the dock, then the deck, are drawn as
+non-interactive previews; at the desktop stage the deck fades to 35 % and
+sinks 40 px. Reduced motion turns these transitions off.
 
-Because classification repeats on every move, reversing the finger
-cancels (back under 24 px is "nothing"), as the spec wants (§7).
+Commitment is on release only. Moving back under the first band and
+releasing cancels ("Gesture cancelled. Nothing changed.") and restores the
+sheet that was open; so does a cancelled pointer. Release with no stage
+while a sheet is open after moving down more than 20 px dismisses it.
+Only the primary pointer counts; a second gesture can't start while one
+runs.
 
-What production changes (spec §7, §7a): thresholds from measurement on the
-phone, not these; "hold" as a dwell (the finger nearly still for a set
-time), not total time since touch-down, which the prototype uses; an
-explicit state machine with stated precedence (the prototype's order is
-horizontal, nothing, desktop, hold, deck, dock — distance beats hold);
-continuous feedback as the dock grows into the deck; haptics at each
-threshold (§17).
+Removed from the original: horizontal edge switching (|dx| > 1.5 |dy| and
+> 45 px → next or previous app) and swipe-and-hold (650 ms since
+touch-down and dy > 75 → workspace overview). Running apps are browsed
+sideways inside the Gesture Deck (§2), and the workspace overview is one
+tap away there.
+
+What production changes (spec §7, §7b): thresholds from measurement on the
+phone, not these; an explicit state machine for the three stages;
+haptics at each stage boundary (§17).
 
 ### Ownership
 
@@ -348,26 +356,16 @@ started on for its whole life. The candidate design to qualify in M4:
   compositor; the layer-shell strip is the fallback if the compositor
   offers nothing better).
 
-### Revision 3.2 (spec §7b)
-
-The default classifier keeps three classes on one upward path: dock, deck,
-desktop, with the live dock-to-deck preview the prototype already has.
-Horizontal and hold classes are not in the default. Horizontal browsing of
-running apps is a horizontal list inside the Gesture Deck's "RUNNING
-APPLICATIONS" (the prototype's four-column grid becomes swipeable when it
-overflows). Fewer, wider bands make the thresholds easier to set on the
-phone.
-
 ### Android edges (Revision 3.1, spec §7a)
 
 The prototype has only a bottom strip, which matches the amendment: no
 side-edge zones. The shell keeps it so — left and right edges are the
 application's and Android Back's. For Waydroid, M8 investigates turning
-off Android's own Home and Recents gestures (keeping Back, predictive
-Back, gesture exclusions and WindowInsets) so the bottom edge has one
-owner; Waydroid may not expose that, in which case a narrow Waydroid or
-SystemUI change is the fallback. Never both Android and Materiux on one
-touch sequence.
+off Android's own Home and Recents gestures (keeping Back, gesture
+exclusions and WindowInsets; predictive Back only if verified), starting
+with what Waydroid's multi-window mode already does (spec §7b). No
+SystemUI change before the interaction model is qualified. Never both
+Android and Materiux on one touch sequence.
 
 ## 5. What is simulation, not to carry over
 

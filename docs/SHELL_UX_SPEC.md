@@ -2,7 +2,8 @@
 
 Revision 3 — Interactive Prototype Reference, amended by Revision 3.1
 (Android gesture compatibility, §7a) and Revision 3.2 (unified navigation
-authority, §7b; where the two differ, 3.2 applies). Added 2026-12-17 (the owner's
+authority, §7b; where the two differ, 3.2 applies). **Revision 3.2 is the
+authoritative UX baseline** (owner, 2026-12-17). Added 2026-12-17 (the owner's
 specification). Status: design target for the shell (`shell/`),
 milestones M5–M7 and M10 ([ROADMAP](ROADMAP.md)); the compositor
 responsibilities in §19 feed the M4 qualification
@@ -321,7 +322,7 @@ outcomes.
 | Medium upward edge swipe | Expand into the Gesture Deck |
 | Long upward edge swipe | Return to the desktop while preserving the foreground application's state |
 | Upward edge swipe followed by a hold | Open the workspace overview. **Revision 3.2 (§7b): not in the default gesture**, which has three outcomes on one path; the overview opens from the Gesture Deck and the desktop dock |
-| Horizontal bottom-edge swipe | ~~Switch between running applications within the current workspace~~ **Off by default (Revision 3.1, §7a)**: horizontal app navigation happens inside the summoned contextual dock or Gesture Deck |
+| Horizontal bottom-edge swipe | ~~Switch between running applications within the current workspace~~ **Removed from the default (Revisions 3.1–3.2, §7a–§7b)**: horizontal app navigation happens inside the summoned contextual dock or Gesture Deck |
 | Downward gesture on the deck handle | Collapse or dismiss the contextual interface |
 | Tap outside the deck | Dismiss the contextual interface and resume application interaction |
 
@@ -345,7 +346,8 @@ Commit navigation actions according to a deterministic gesture state
 machine.
 
 Define clear precedence between distance-based actions, directional
-actions and hold-based actions.
+actions and hold-based actions. (Revision 3.2, §7b: the default has
+distance-based stages only — dock, deck, desktop — committed on release.)
 
 Do not trigger irreversible navigation solely because the finger briefly
 crosses a threshold during an unfinished gesture.
@@ -392,7 +394,9 @@ Do not assume that Waydroid already exposes all necessary navigation
 configuration options.
 
 Where conflicts cannot be resolved through existing interfaces,
-investigate narrowly scoped Waydroid or Android SystemUI modifications.
+investigate narrowly scoped Waydroid or Android SystemUI modifications —
+only after the interaction model of §7b has been qualified, and with no
+custom system image for the first version (Revision 3.2).
 
 ### Horizontal application switching
 
@@ -431,10 +435,26 @@ Materiux shall be the primary authority for operating-system navigation.
 A single bottom-edge swipe first reveals the contextual dock, expands into
 the Gesture Deck as it continues, and with continued deliberate movement
 reaches the desktop. Prefer fewer distinct gesture outcomes over several
-closely spaced thresholds: the default gesture has these three outcomes on
-one path. (Reading of "fewer outcomes": the hold-for-overview outcome of
-§7 is left out of the default; the workspace overview stays one tap away
-in the Gesture Deck and the desktop dock.)
+closely spaced thresholds: the default gesture has exactly these three
+outcomes on one path.
+
+- **Release-based commitment:** the stage under the finger is previewed
+  continuously; nothing is committed until the finger lifts.
+- **Cancellation:** moving back below the first threshold and releasing
+  commits nothing and restores what was there before; so does a
+  cancelled touch sequence.
+- **Visual feedback:** the dock grows into the deck as the finger rises,
+  and the stage that a release would commit (dock, deck or desktop) is
+  shown throughout.
+
+Swipe-and-hold is not part of the default configuration (owner,
+2026-12-17): the workspace overview is one tap away in the Gesture Deck,
+which is sufficient and preferable. No further gestures and no Android
+SystemUI modifications are introduced before this interaction model has
+been qualified on the phone. The optional gestures Revision 3 already
+names — the top-edge gesture for system controls (§14) and the two-stage
+immersive exit (§17) — stay off by default until then; the system panel
+is reachable from the status area and the Gesture Deck.
 
 Direct global horizontal edge switching is removed from the default
 navigation configuration. Horizontal application browsing happens inside
@@ -458,9 +478,16 @@ They stay with applications and with Android's own Back.
 2. Back: qualify native Android Back gestures first. Where they are
    unavailable, investigate targeted `KEY_BACK` (evdev 158) delivery
    exclusively to the focused Waydroid window — never a global key
-   injection (§13). The Omamobile plan notes the key should be held about
-   80 ms, as a press and release sent together can be dropped (designed,
-   not yet tested).
+   injection (§13). The Omamobile plan proposes holding the key about
+   80 ms, as a press and release sent together can be dropped (an untested
+   proposal). A seat-level mechanism such as `virtual-keyboard-unstable-v1`
+   is a possible route, not a guarantee of targeted delivery: it types into
+   whatever has keyboard focus. Before relying on any route, verify that
+   the compositor enforces focus on the Waydroid window, that press and
+   release both reach that window, and what happens when focus changes
+   between press and release; a Back event must never leak into a native
+   Linux application or another Android window. Where that can't be
+   guaranteed, send nothing and use the fallback controls.
 3. Do not claim predictive Back support unless independently verified.
    Respect application gesture exclusions where technically possible.
 4. Do not introduce a custom Android system image merely to implement the
@@ -470,14 +497,30 @@ They stay with applications and with Android's own Back.
 
 Distinguish host Wayland window geometry from internal Android activity
 geometry, and maximise both while avoiding repeated Android display
-reconfiguration. Recorded on hardware (OnePlus 7T Pro, 2026-11-05, Omamobile
-plan §9; not yet on the Pixel): the host window was maximised, but Android
-opened the app as a freeform task at its default size inside it until the
-task was resized in Android. Every `configure` of an Android window makes
-Waydroid re-report Android's display, and a stream of those can deadlock
-Android's display manager (plan §6.1), so: one maximise at launch, no
-resizing of Android windows for the on-screen keyboard or overlays, no
-tiling of two Android windows on one workspace until qualified.
+reconfiguration.
+
+- **Normal launch:** maximise once, and make no redundant geometry
+  changes afterwards. Shell overlays (dock, deck, panels) never resize an
+  Android window.
+- **Host-driven reconfiguration is what's avoided**, not Android's own
+  layout: Android's internal IME insets and activity layout adjustments
+  stay allowed, and keyboard interaction must keep working. The shell
+  doesn't resize the host window for the on-screen keyboard; Android
+  handles its keyboard inside the window.
+- **Necessary, controlled reconfiguration is allowed:** orientation
+  changes, external displays and explicitly requested compatible layouts
+  (§11, §12), one change per event.
+- No tiling of two Android windows on one workspace until qualified.
+
+### Evidence so far
+
+Three kinds, kept apart:
+
+| Source | Kind | What it says |
+| --- | --- | --- |
+| OnePlus 7T Pro, 2026-11-05 (Omamobile `WAYDROID-PLAN.md` §9) | Recorded on hardware, another phone | Android boots on the GPU with networking; an app opened in its own Wayland window, which the compositor maximised, but Android drew it as a freeform task at its default size inside the window until the task was resized inside Android |
+| Pixel 7 Pro, 2026-11-09 and 11-10 (Omamobile `WAYDROID-PLAN.md` status) | Recorded on hardware, this phone, container only | The container and the session started and the W4 container checks ran; no Android app UI, Back, keyboard or geometry has been tested on the Pixel |
+| Omamobile `WAYDROID-PLAN.md` §6.1 | Untested proposals | `KEY_BACK` held about 80 ms; hotplug storms (each host `configure` of an Android window re-reports Android's display, a stream of them can deadlock Android's display manager) and the rules against them; portrait lock if rotation destabilises Android |
 
 ### Fallback
 

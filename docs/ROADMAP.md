@@ -116,13 +116,16 @@ phone.
 Unified app discovery, per-app windows, notifications, clipboard,
 permissions, management UI. Navigation
 ([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §7a–§7b, Revisions 3.1–3.2), in order:
-Waydroid multi-window mode first (Omamobile `WAYDROID-PLAN.md` §6.1;
-on the Pixel only W4 has run); native Android Back, else `KEY_BACK` to the
-focused Waydroid window, else accessible Back controls; predictive Back
-only if verified; both geometries maximised (host window and Android task:
-the freeform default-size issue recorded on the 7T Pro) with one
-reconfiguration at launch; no SystemUI change or custom system image for
-the first version. Tested independently: Android Back, horizontal app
+Waydroid multi-window mode first (Omamobile `WAYDROID-PLAN.md` §6.1, an
+untested proposal; on the Pixel only the container has been qualified,
+W4); native Android Back, else `KEY_BACK` to the focused Waydroid window
+only (focus and leak checks, §7b), else accessible Back controls;
+predictive Back only if verified; both geometries maximised (host window
+and Android task: the freeform default-size issue recorded on the OnePlus
+7T Pro) once at launch, Android's IME insets kept, controlled
+reconfiguration only for rotation, external displays and requested
+layouts; no SystemUI change or custom system image for the first version,
+and no new gestures before the model is qualified. Tested independently: Android Back, horizontal app
 scrolling, keyboard swiping, immersive games, edge-to-edge apps, Materiux
 gestures.
 

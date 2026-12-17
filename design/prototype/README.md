@@ -1,11 +1,18 @@
-# Materiux UX prototype (Revision 3)
+# Materiux UX prototype (Revision 3.2)`materiux-prototype.html`: the owner's interactive prototype, the
+**authoritative visual and behavioural reference** for the shell, together
+with [SHELL_UX_SPEC](../../docs/SHELL_UX_SPEC.md). Revision 3.2 is the
+baseline.
 
-`materiux-prototype.html`: the owner's interactive prototype, added
-2026-12-17 unchanged (SHA-256
-`03d7e7557d89f834a9482e949bc0ea9943279a6b8766f8c68225abd46c0ed9bd`), is
-the **authoritative visual and behavioural reference** for the
-shell, together with [SHELL_UX_SPEC](../../docs/SHELL_UX_SPEC.md)
-(Revision 3). Both supersede all earlier interface concepts.
+History: added 2026-12-17 as the owner supplied it (Revision 3, SHA-256
+`03d7e7557d89f834a9482e949bc0ea9943279a6b8766f8c68225abd46c0ed9bd`, commit
+`113423a`); revised the same day at the owner's request to Revision 3.2:
+one upward swipe with three stages (dock, Gesture Deck, desktop)
+committed on release, with cancellation and a stage indicator;
+horizontal edge switching and swipe-and-hold removed; running apps
+browsed sideways inside the Gesture Deck; sheet tiles that shrink in
+narrow frames. Look and everything else unchanged.
+
+
 
 Open it in any browser; it is self-contained (no network, no external
 files). The phone frame on the left is the reference; the "Interaction
