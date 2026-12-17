@@ -101,6 +101,12 @@ side-edge touch reaches the shell, §7a). Then the weighted score (hardware 25, 
 Waydroid 20, stability 15, animation 10, power 10). Known gaps going in:
 Phoc lacks session-lock; Catacomb lacks toplevel management. ADR-0002.
 
+Progress (2026-12-17, [M4_COMPOSITOR_QUALIFICATION](M4_COMPOSITOR_QUALIFICATION.md)):
+our patched Mesa drives the GPU (GLES 3.1, Vulkan 1.4); Phoc 0.59 renders
+on the panel at 120 Hz with it and runs the shell's QML on the GPU, and
+**fails the lock gate** (no `ext-session-lock-v1`), so it is not scored.
+Next: Catacomb from upstream source.
+
 ## M5 — Shell foundation
 
 Quickshell session, compositor-bridge service and adapter, design tokens,

@@ -52,5 +52,7 @@ edge (visible as a sliver at the right of the Gesture Deck): their
 containers are clipped, the stroked `Shape` glyphs are not, also under a
 clipping parent and with the geometry renderer, in the software scene
 graph (a run that asked for OpenGL gave the same picture, but it isn't
-confirmed that OpenGL was used). Not yet checked on the phone's GPU; to
-settle before M6 sign-off.
+confirmed that OpenGL was used). On the phone's GPU (Phoc, Qt's Wayland
+EGL client on Panfrost, 2026-12-17) the deck draws correctly, without the
+sliver: an artifact of the off-screen software renders only
+(docs/M4_COMPOSITOR_QUALIFICATION.md).
