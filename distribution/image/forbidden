@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Package names (extended regular expressions, whole name) that must never be
+# in a Materiux image: the M3 exit criterion "no Omarchy, Hyprland or
+# Aquamarine anywhere in the image manifest", plus Omamobile's own UI and
+# infrastructure packages. tools/build-image fails if one is installed.
+omarchy.*
+hyprland.*
+hypr.*
+aquamarine
+sddm
+voxtype.*
+omamobile-.*
+omaphone|omamessages|omacam|omatel-agent

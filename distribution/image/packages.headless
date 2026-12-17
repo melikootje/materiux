@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: CC0-1.0
+# M3 headless image: what tools/build-image installs, one package per line.
+# Arch Linux ARM's packages come through materiux-base's dependencies;
+# the rest is the [materiux] repository (out/repo). No compositor, shell
+# or display manager: those arrive with M4/M5. Replaces Omamobile's
+# rootfs/packages.base and packages.omamobile (porting plan C8).
+materiux-base
+# device
+materiux-device-cheetah
+materiux-boot-update
+linux-omamobile
+# hardware services (each checks for its vendor firmware at run time;
+# the firmware is extracted on the owner's machine, never shipped)
+materiux-audio
+materiux-speaker-tuning
+materiux-sensors
+materiux-gnss
+materiux-modem
+materiux-modem-sit
+materiux-mmd

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build Materiux's M3 headless root image for a device from Arch Linux ARM
+# and this run's [materiux] repository (out/repo/aarch64, from
+# tools/build-packages). Replaces Omamobile's tools/build-rootfs, which
+# installs Omarchy (porting plan C8).
+#
+#   tools/build-image [DEVICE] [VERSION]    defaults: cheetah, today's date
+#
+# Leaves out/image/materiux-<device>-<version>-aarch64.img.zst, its .sha256
+# and .MANIFEST. Needs docker (privileged: pacstrap mounts) on an arm64 host
+# or with arm64 emulation, and the builder image tools/build-packages uses.
+# Nothing here touches a phone.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+device=${1:-cheetah}
+version=${2:-$(date -u +%Y.%m.%d)}
+image=${MATERIUX_BUILDER:-materiux-builder:latest}
+die() { echo "build-image: $*" >&2; exit 1; }
+[[ $device =~ ^[a-z0-9]+$ && -f $root/hardware/omamobile/device/$device/device.conf ]] || die "no device $device"
+[[ $version =~ ^[0-9A-Za-z._-]+$ ]] || die "bad version $version"
+repo=$root/out/repo/aarch64
+[[ -f $repo/materiux.db ]] || die "no out/repo/aarch64/materiux.db: run tools/build-packages first"
+docker image inspect "$image" >/dev/null 2>&1 || die "no builder image $image (tools/build-packages builds it)"
+# shellcheck disable=SC1091  # plain KEY=value lock file
+source "$root/distribution/builder/rootfs.lock"
+name=materiux-$device-$version-aarch64
+out=$root/out/image
+mkdir -p "$out"
+work=$(mktemp -d "$out/.$name.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+commit=$(git -C "$root" rev-parse --short=12 HEAD)$(git -C "$root" diff --quiet HEAD -- distribution packages hardware tools 2>/dev/null || echo -dirty)
+docker run --rm --privileged --platform linux/arm64 --user root \
+  -v "$root:/src:ro" -v "$repo:/repo:ro" -v "$work:/out" \
+  -e VERSION="$version" -e DEVICE="$device" -e GIT_COMMIT="$commit" -e ALARM_SHA256="${SHA256:-unknown}" \
+  "$image" bash /src/distribution/image/build-inside
+zstd -q -T0 -12 "$work/rootfs.img" -o "$work/$name.img.zst"
+zstd -q -dc "$work/$name.img.zst" | cmp -s - "$work/rootfs.img" || die "$name.img.zst does not unpack to the built image"
+(cd "$work" && sha256sum "$name.img.zst" > "$name.img.zst.sha256")
+mv "$work/$name.img.zst" "$work/$name.img.zst.sha256" "$out/"
+mv "$work/MANIFEST" "$out/$name.MANIFEST"
+ls -lh "$out/$name".*

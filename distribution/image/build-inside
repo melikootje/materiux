@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs as root inside the builder container (tools/build-image):
+#   /src   the repository (read-only)    /repo  out/repo/aarch64 (read-only)
+#   /out   results                       /target the root being built
+# Builds the M3 headless root file system from Arch Linux ARM and the
+# [materiux] repository, removes per-machine state, writes MANIFEST and
+# an ext4 image. Written for Materiux (not derived from Omamobile's
+# rootfs/build-inside, which installs Omarchy).
+set -euo pipefail
+T=/target
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'build-image: %s\n' "$*" >&2; exit 1; }
+list() { sed -e 's/#.*//' -e 's/[[:space:]]//g' "$1" | grep -v '^$'; }
+out_owner=$(stat -c %u:%g /out)
+trap 'chown -R "$out_owner" /out 2>/dev/null || true' EXIT
+
+say "Builder up to date, arch-install-scripts"
+pacman -Syu --noconfirm --needed arch-install-scripts >/var/log/builder.log 2>&1 ||
+  { tail -40 /var/log/builder.log; die "could not prepare the builder"; }
+
+# [materiux] for this build only. Its packages are not signed yet (the
+# signing key ceremony is an owner task, docs/SIGNING.md), so pacman cannot
+# check them; they come from this run's out/repo, built in this same CI run
+# or on this machine. The image's own pacman.conf does NOT carry this.
+cp /etc/pacman.conf /tmp/pacman-build.conf
+printf '\n[materiux]\nSigLevel = Optional TrustAll\nServer = file:///repo\n' >> /tmp/pacman-build.conf
+pacman --config /tmp/pacman-build.conf -Sy >/dev/null
+
+mapfile -t pkgs < <(list /src/distribution/image/packages.headless)
+for p in "${pkgs[@]}"; do
+  r=$(pacman --config /tmp/pacman-build.conf -Sp -dd --print-format %r "$p" 2>/dev/null | tail -1 || true)
+  [[ $r == materiux ]] || die "$p is not in out/repo${r:+ (only in [$r])}: build it first (tools/build-packages)"
+done
+
+say "pacstrap: ${pkgs[*]}"
+mkdir -p "$T"
+pacstrap -C /tmp/pacman-build.conf -c -M "$T" "${pkgs[@]}" >/var/log/pacstrap.log 2>&1 ||
+  { tail -60 /var/log/pacstrap.log; die "pacstrap failed"; }
+
+say "Kernel"
+# The release is the modules directory that holds linux-omamobile's vmlinuz
+mapfile -t kz < <(pacman -r "$T" -Qlq linux-omamobile | grep -E '^/usr/lib/modules/[^/]+/vmlinuz$')
+((${#kz[@]} == 1)) || die "linux-omamobile should install exactly one /usr/lib/modules/<release>/vmlinuz, found ${#kz[@]}"
+rel=${kz[0]#/usr/lib/modules/}; rel=${rel%/vmlinuz}
+depmod -b "$T" -a "$rel"
+echo "    $rel"
+
+say "pacman.conf"
+# Arch Linux ARM's repositories as the builder has them. [materiux] is left
+# out until its packages are signed: an unsigned remote repository is not
+# something a phone should trust. Its packages show as "local" to pacman.
+install -Dm644 /etc/pacman.conf "$T/etc/pacman.conf"
+sed -i -e '/^DisableSandbox/d' -e 's/^#CheckSpace/CheckSpace/' "$T/etc/pacman.conf"
+cat >> "$T/etc/pacman.conf" <<'CONF'
+
+# [materiux] is enabled once its packages are signed (docs/SIGNING.md):
+#[materiux]
+#Server = https://<repository host, not chosen yet>/$arch
+CONF
+install -Dm644 /etc/pacman.d/mirrorlist "$T/etc/pacman.d/mirrorlist"
+
+say "Services and defaults"
+systemctl --root="$T" enable NetworkManager.service systemd-resolved.service sshd.service >/dev/null 2>&1
+systemctl --root="$T" mask NetworkManager-wait-online.service systemd-networkd-wait-online.service >/dev/null 2>&1
+ln -sfn /run/systemd/resolve/stub-resolv.conf "$T/etc/resolv.conf"
+echo materiux > "$T/etc/hostname"
+[[ -e $T/etc/locale.conf ]] || printf 'LANG=C.UTF-8\n' > "$T/etc/locale.conf"
+[[ -e $T/etc/localtime || -L $T/etc/localtime ]] || ln -s /usr/share/zoneinfo/UTC "$T/etc/localtime"
+
+say "Removing per-machine state"
+grep -q '^alarm:' "$T/etc/passwd" && die "an alarm account in the image"
+awk -F: '$3 >= 1000 && $3 != 65534 {print $1}' "$T/etc/passwd" | grep -c . >/dev/null && die "a user account in the image"
+sed -i 's/^root:[^:]*:/root:!*:/' "$T/etc/shadow"      # no root password, ever
+rm -rf "$T/etc/pacman.d/gnupg"                        # the phone makes its own keyring
+rm -f "$T"/etc/ssh/ssh_host_*                         # and its own host keys
+printf 'uninitialized\n' > "$T/etc/machine-id"        # and its own machine id
+rm -f "$T/var/lib/systemd/random-seed" "$T/var/lib/dbus/machine-id"
+rm -rf "$T"/root/.ssh "$T"/root/.bash_history "$T"/root/.gnupg
+rm -rf "$T"/etc/NetworkManager/system-connections/* "$T"/var/lib/NetworkManager/*
+rm -rf "$T"/var/cache/pacman/pkg/* "$T"/var/log/journal/* "$T"/tmp/* "$T"/var/tmp/*
+find "$T/var/log" -type f -exec truncate -s 0 {} +
+
+say "Forbidden packages"
+mapfile -t bad < <(list /src/distribution/image/forbidden)
+rx="^($(IFS='|'; echo "${bad[*]}"))$"
+hits=$(pacman -r "$T" -Qq | grep -E "$rx" || true)
+[[ -z $hits ]] || die "forbidden packages in the image: ${hits//$'\n'/ }"
+for d in usr/share/omarchy usr/share/hypr usr/share/wayland-sessions/hyprland.desktop usr/share/sddm; do
+  [[ ! -e $T/$d ]] || die "/$d is in the image"
+done
+echo "    none (checked $(pacman -r "$T" -Qq | wc -l) packages)"
+
+say "MANIFEST"
+{
+  echo "# Materiux root image (M3 headless; development: [materiux] unsigned)"
+  echo "version: $VERSION"
+  echo "device: $DEVICE"
+  echo "repository commit: $GIT_COMMIT"
+  echo "arch linux arm tarball sha256: $ALARM_SHA256"
+  echo "kernel: $rel"
+  echo "accounts: none; root locked (first-boot service C6 not written yet)"
+  echo
+  echo "# packages (name version repository)"
+  pacman --config /tmp/pacman-build.conf -Sl > /tmp/sync-list
+  pacman -r "$T" -Q | awk 'NR == FNR { if (!($2 in repo)) repo[$2] = $1; next }
+                           { print $1, $2, (($1 in repo) ? repo[$1] : "local") }' /tmp/sync-list -
+} > /out/MANIFEST
+install -Dm644 /out/MANIFEST "$T/usr/share/materiux/image/MANIFEST"
+
+say "ext4 image"
+used=$(du -sx --block-size=1M "$T" | cut -f1)
+size=$(( (used * 12 / 10 + 768 + 63) / 64 * 64 ))
+rm -f /out/rootfs.img
+truncate -s "${size}M" /out/rootfs.img
+mkfs.ext4 -q -L materiux-root -m 1 -d "$T" /out/rootfs.img
+e2fsck -fn /out/rootfs.img >/dev/null
+echo "    ${used} MiB of files in a ${size} MiB file system"

@@ -160,3 +160,20 @@ jobs:
           name: repo-aarch64-unsigned
           path: out/repo-aarch64-unsigned.tar
           retention-days: 14
+      # M3 headless root image from this run's repository (C8). The image is
+      # kept briefly (it is large and rebuilt every run); its MANIFEST longer.
+      - name: Build the root image (cheetah, headless)
+        run: tools/build-image cheetah ci-${{ github.run_id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-manifest-cheetah
+          path: out/image/*.MANIFEST
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-cheetah
+          path: |
+            out/image/*.img.zst
+            out/image/*.img.zst.sha256
+          retention-days: 3
+          compression-level: 0
