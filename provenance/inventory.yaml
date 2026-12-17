@@ -32,7 +32,7 @@ components:
   # ---- Kernel and boot -------------------------------------------------
   - component: linux-omamobile (kernel tree)
     original_source: https://github.com/derekross/linux-omamobile (branch omamobile, mainline v7.3-rc6 base)
-    upstream_revision: ec98bdbef9ba39686b8fdf6748914d31b2089178 (release tag kernel-2026.11.24)
+    upstream_revision: 00860bdedea46569f43602dd24fd1ca00ecb8e96 (release tag kernel-2026.11.24, what we build; branch tip at inspection was ec98bdbef9ba)
     licence: GPL-2.0-only
     dependencies: [kmod, omamobile-boot-update]
     classification: 1

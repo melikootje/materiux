@@ -88,8 +88,10 @@ implies nothing about any contributor's views.
 
 1. Run a licence scanner (e.g. `reuse lint` or ScanCode) over each imported
    path and record results in the inventory.
-2. Audit the kernel branch commit by commit against mainline; record which
-   commits port Google GPL code and which are original.
+2. ~~Audit the kernel branch commit by commit against mainline~~ First pass
+   done: [KERNEL_AUDIT](KERNEL_AUDIT.md) (base identical to mainline
+   v7.3-rc6; 127 of 905 commits cite or import Google/vendor code; finding
+   K1, an Apache-2.0-only header in GPL code; configuration baseline).
 3. Confirm Mesa patch upstream status against 26.3.2.
 4. Record the per-file results in `THIRD_PARTY_NOTICES.md` before the first
    binary release.
