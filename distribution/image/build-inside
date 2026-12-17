@@ -75,7 +75,9 @@ args=(--descriptor /usr/share/omamobile/device.conf --kernel "/usr/lib/modules/$
 arch-chroot "$T" /usr/lib/omamobile-boot-update/omamobile-boot-images "${args[@]}" >/var/log/boot-images.log 2>&1 ||
   { tail -40 /var/log/boot-images.log; die "packing the slot-B boot images failed"; }
 mkdir -p /out/boot-images
-for i in $(sed -n 's/^BOOT_IMAGES="\(.*\)"$/\1/p' "$desc"); do
+read -ra bimgs <<<"$(sed -n 's/^BOOT_IMAGES="\(.*\)"$/\1/p' "$desc")"
+((${#bimgs[@]})) || die "the descriptor names no BOOT_IMAGES"
+for i in "${bimgs[@]}"; do
   [[ -s $T/tmp/boot-images/$i.img ]] || die "no $i.img from omamobile-boot-images"
   cp "$T/tmp/boot-images/$i.img" /out/boot-images/
 done
