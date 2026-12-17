@@ -47,9 +47,19 @@ package `catacomb`).
 
 ## Catacomb: source prequalification (2026-12-17)
 
-**Source.** Upstream is `https://github.com/catacombing/catacomb`; the
-SourceHut paths (`~chrisduerr/catacomb`, `~catacombing/catacomb`) answer
-"not found", so the project has moved. Pinned: tag **v1.5.0**, commit
+**Source.** Correction (same day): the GitHub repository is **archived**
+("Moved to SourceHut") and names `https://git.sr.ht/~undeadleech/catacomb`
+as upstream; the SourceHut paths first tried (`~chrisduerr`,
+`~catacombing`) were wrong. SourceHut has the same `v1.5.0` commit and
+continues past it: v1.6.0 (2026-07-12), v1.7.0 (2026-10-18), **v1.7.1**
+(2026-10-29, latest release) and `master` at `bc44730a` (2026-12-05), 23
+commits after v1.5.0: Smithay and dependency updates, wvkbd as the
+default virtual keyboard, a fix for the virtual keyboard disturbing the
+libinput keymap and modifiers, popup positioning, ext-data-control. The
+session-lock handler is unchanged in substance (`catacomb.rs:749` in
+v1.7.1). The baseline below stays **v1.5.0** (already pinned and built);
+moving to v1.7.1 is a deliberate later choice, to be recorded with its
+own checksum. Pinned: tag **v1.5.0**, commit
 `d7163b5bae196d4673a3fbd56b8c0900c612ce3f` (2026-04-16, HEAD of the
 default branch on the day), GitHub archive SHA-256
 `61e67b2963d6079a18a753afdee6673d349b9a6960933ad4573bc68590beb379`.
@@ -129,3 +139,102 @@ missing. Next: build the pinned source and run the physical
 qualification, which decides the gates; the activation patch is scoped
 separately and does not change any gate. If a physical gate fails, Sway
 is evaluated as the reference and fallback before any larger fork.
+
+## Patched Mesa: what is qualified, and what production needs first
+
+The GPU results above (and the Phoc rendering results, which stand on
+their own whatever is decided about Phoc) were measured with exactly
+this package:
+
+| | |
+| --- | --- |
+| Package | `mesa 1:26.3.2-1.1` (with `vulkan-panfrost`, `vulkan-mesa-implicit-layers` from the same build), `hardware/omamobile/packages/mesa` |
+| Upstream | Mesa 26.3.2, `https://archive.mesa3d.org/mesa-26.3.2.tar.xz`, SHA-256 `a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d`, checked against its `.sig` (six release keys kept in `keys/pgp/`) |
+| Patches (SHA-256) | `0001-panfrost-add-Mali-G710-to-the-model-table.patch` `e9ec7377…cd47cb`; `0002-panfrost-don-t-make-image-BOs-private-on-panthor.patch` `f064ce85…dc9adecb8`; `0004-panfrost-add-Mali-G78-to-the-model-table.patch` `0a350ac8…644edb` |
+| Configuration | ALARM's 26.3.2-1 PKGBUILD with `gallium-drivers=panfrost,llvmpipe,softpipe,zink`, `vulkan-drivers=panfrost`, `vulkan-layers=device-select`, rusticl off, `gles1` off, `b_ndebug=true` (full list in the PKGBUILD) |
+| Build | CI run 50125668852, `packages` job; `.BUILDINFO` `pkgbuild_sha256sum 9f019fdb…0d904b9`; package SHA-256 `cc83ab38…42b0034bd2583` |
+| Evidence | this phone, 2026-12-17: Panfrost GLES 3.1 and PanVK Vulkan 1.4 on the Mali-G710 MC7; Phoc and a Qt Quick client rendering through it at 1440x3120@120; no Panthor errors. Stock ALARM `mesa 1:26.3.2-1` could not create a screen on the same GPU |
+
+Before patched Mesa goes into a production image, each of these is
+needed, and none is done:
+- **Reproducible packaging:** build it twice (CI and the PC builder) and
+  compare; explain every difference, as was done for the kernel.
+- **Signing:** the `[materiux]` repository signed after the owner's key
+  ceremony, so devices install it with `SigLevel = Required`. Until then
+  installs on the phone use a one-transaction `LocalFileSigLevel =
+  Optional` config passed with `--config`; the phone's `pacman.conf` is
+  never changed to accept unsigned packages.
+- **Upgrade compatibility:** `1.1` sorts above ALARM's `26.3.2-1` but
+  below any later ALARM release, so a plain `pacman -Syu` after ALARM's
+  next Mesa would replace ours with one that can't drive this GPU. The
+  signed `[materiux]` repository has to follow each ALARM Mesa release
+  promptly (rebase the patches, `pkgrel N.1`) or hold Mesa until it does;
+  the choice goes in ADR-0002. On the test phone today nothing guards
+  against this.
+- **Rollback:** the previous package stays in the pacman cache; rollback
+  is `pacman -U` of it, or of ALARM's package, which leaves the GPU
+  without acceleration (software rendering) but the system bootable and
+  reachable over SSH (the M3 headless state). To test once on the phone.
+
+## Sway 1.12 (reference and fallback), physical (2026-12-17)
+
+`sway 1:1.12-4` with `wlroots0.20 0.20.2-1` from Arch Linux ARM, run as
+the owner's user `meliko` (not root) through `seatd` (the user in group
+`seat`), config: `workspace_layout tabbed`, no borders or title bars,
+scale 3.5, Xwayland off, **no bindings at all**.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Rendering, unprivileged | pass | DSI-1 1440x3120@120; Sway maps our `libgallium` and holds `renderD128` and `card2` |
+| Protocols | — | 59 globals, among them `ext_session_lock_manager_v1`, `ext_workspace_manager_v1`, `zwlr_foreign_toplevel_manager_v1`, `ext_foreign_toplevel_list_v1`, `ext_foreign_toplevel_image_capture_source_manager_v1`, `ext_image_copy_capture_manager_v1`, `zwlr_layer_shell_v1`, `zwp_input_method_manager_v2`, `zwp_text_input_manager_v3`, `zwp_virtual_keyboard_manager_v1`, `zwlr_output_manager_v1`, `wp_security_context_manager_v1`; plus the Sway IPC socket |
+| Lock: exclusive ownership | pass | with a Quickshell `WlSessionLock` holding the lock: `swaylock` refused ("Failed to lock session -- is another lockscreen running?"); a second Quickshell lock client never became secure (`secure: false`) and its unlock changed nothing (screen capture identical) |
+| Lock: fail closed | pass | the lock client killed (`SIGKILL`) and, separately, terminated (`SIGTERM`): the output turned solid red, no application content, in both cases |
+| Lock: recovery after a failed lock client | **finding** | a new ordinary client of the same user took the lock (`secure: true`) and unlocked without any authentication; the application content returned. Any program running as the user can therefore kill the lock client and then unlock |
+| Lock: capture privacy (whole output) | pass | `grim` as the user while locked: the lock surface only |
+| Lock: capture privacy (one window) | not tested | needs the window's `ext-foreign-toplevel-list` identifier; no tool on the phone prints it yet (`lswt` is not in ALARM) |
+| Lock: suspend and resume | pass (captures) | locked, `rtcwake -m freeze -s 15` (s2idle, `suspend_stats` success 0 → 1): first capture after resume black, then the lock surface; the app never appeared. Compositor captures, not the panel itself: a flash on the panel is not ruled out without a camera or a watcher |
+| Touch, keyboard isolation while locked | not tested | needs a person at the phone |
+| Edge strip (layer shell) | pass (geometry) | a Quickshell `PanelWindow` on the overlay layer, bottom anchored, 15 px, `exclusiveZone: 0`: the application's rectangle was 411x887 at (0,4) before and after the strip appeared (no layout space taken); the strip draws over the bottom edge only. Whether touches outside it reach the application needs a person at the phone |
+| Gestures | — | Sway has no built-in touch navigation, so nothing competes with the Materiux edge strip; touch bindings exist only if configured |
+
+**The recovery finding applies to the protocol as compositors implement
+it, not to Sway alone:** Catacomb's source does the same (Smithay accepts
+a new lock after the old client dies, `set_lock_surface` installs it).
+Resolving it is Materiux's job whichever compositor is chosen: only the
+Materiux lock client may hold the lock global (a compositor policy: a
+filter on the global, e.g. by a dedicated socket or a security context
+for every other client), and the lock client must be out of reach of
+ordinary user programs (its own user or a systemd-supervised unit that
+restarts it into the lock). Until then no Materiux lock screen is
+exposed as production.
+
+## Window management Materiux needs, and who provides it
+
+From SHELL_UX_SPEC §9-§11 and the prototype (Gesture Deck strip,
+launcher, workspace overview, layouts). "Standard" means a Wayland
+protocol Quickshell or a small Materiux client can speak; the shell
+reaches every row through one Materiux window-management interface with
+capability flags, never through compositor internals.
+
+| Capability | Standard protocol | Sway 1.12 | Catacomb v1.5.0 | Phoc 0.59 |
+| --- | --- | --- | --- | --- |
+| Enumerate windows (app ID, title) | `ext-foreign-toplevel-list-v1`, `wlr-foreign-toplevel-management` | both | list only | both |
+| Stable window identity | `ext-foreign-toplevel-list` identifier | yes | yes | yes |
+| Focus / activate | `wlr-foreign-toplevel-management` | yes | **missing protocol** | yes |
+| Close | same | yes | **missing protocol** | yes |
+| State events (activated, fullscreen, closed) | same, plus `ext` list closed | yes | closed only | yes |
+| Show the desktop (no window in front) | none standard (`set_minimized` exists, Sway ignores it) | via IPC: an empty workspace | **missing function** for an outside shell | not checked |
+| Workspaces: list, activate, events | `ext-workspace-v1` | yes | **missing**: layouts aren't workspaces and aren't exposed | no |
+| Which windows are in which workspace | **no standard protocol** | Sway IPC (`get_tree`, window events) | missing | n/a |
+| Move a window to a workspace | **no standard protocol** | Sway IPC (`move container to workspace`) | missing | n/a |
+| Window thumbnails | `ext-image-copy-capture` with a toplevel source | yes | yes | no toplevel source |
+| Fullscreen-first placement | policy | config (`tabbed`, no decorations) | built in | built in |
+| Split, floating (§11, optional) | none standard | IPC | two-window layouts, not controllable | no |
+| Output, rotation, scale | `wlr-output-management` | yes | IPC only | yes |
+
+So adding `wlr-foreign-toplevel-management` to Catacomb would close focus,
+close and state events, but workspaces, membership, movement and "show
+the desktop" would still be missing compositor functions, not protocols:
+a significant fork. On Sway, everything above exists today: the gaps in
+standard protocols (membership, movement) are covered by Sway's
+documented, versioned IPC behind the same Materiux interface.
