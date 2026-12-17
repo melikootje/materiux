@@ -23,6 +23,7 @@ How they are used:
 | Patch | Why | Checked |
 | --- | --- | --- |
 | 0001 gs-decon: start the DECON trigger on gs201 | Under kernel lockdown the initramfs can't unmask DECON0's trigger through `/dev/mem`, so no frame reached the panel (M3 test plan, k3c) | on the phone (frames under integrity lockdown; splash not yet seen), M3 test plan |
+| 0002 gs-decon: probe the panel connector before registering | Without fbdev nothing probed the panel, so Plymouth (which drops DRM master before reading connectors) saw it "unknown" with no modes and drew no animation | on the phone, see the M3 test plan |
 
 The patches are not signed off (Developer Certificate of Origin): before
 any is sent upstream, its author signs it off.

@@ -2,3 +2,4 @@
 # Materiux's patches on linux-omamobile's release tag (distribution/kernel.lock),
 # applied in this order by tools/build-kernel (README.md here).
 0001-drm-google-gs-decon-start-the-DECON-trigger-on-gs201.patch
+0002-drm-google-gs-decon-probe-the-panel-connector-before.patch

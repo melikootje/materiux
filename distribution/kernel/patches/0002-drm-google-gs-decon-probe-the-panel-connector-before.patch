@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Materiux contributors <noreply@materiux.invalid>
+Date: Thu, 17 Dec 2026 16:43:47 +0100
+Subject: [PATCH] drm/google: gs-decon: probe the panel connector before
+ registering
+
+The kernel probes connectors only for the DRM master; any other client
+gets the stored state. gs-decon is usually run without fbdev, so nothing
+probes the built-in panel and its connector stays "unknown" with no
+modes until a master client asks.
+
+Plymouth drops master as soon as it opens the device and then reads the
+connectors. On the Pixel 7 Pro it found connector 39 "unknown" with no
+modes, assigned it no CRTC ("Using controller 0 for connector 39",
+"Could not initialize heads") and drew nothing, so the boot animation
+never replaced the bootloader-time splash. Opened as master, the same
+GETCONNECTOR returns connected with both modes.
+
+Probe the connector once, under mode_config.mutex, before
+drm_dev_register(), as fbdev emulation would have.
+
+Carried by Materiux (distribution/kernel/patches) on top of
+linux-omamobile kernel-2026.11.24; not sent upstream.
+---
+ drivers/gpu/drm/google/gs-decon.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/drivers/gpu/drm/google/gs-decon.c b/drivers/gpu/drm/google/gs-decon.c
+index 7ae8414..f66b8ce 100644
+--- a/drivers/gpu/drm/google/gs-decon.c
++++ b/drivers/gpu/drm/google/gs-decon.c
+@@ -1571,6 +1571,20 @@ static int gs_decon_probe(struct platform_device *pdev)
+ 			goto err_irqs;
+ 	}
+ 
++	/*
++	 * Probe the built-in panel once, before userspace can open the
++	 * device: the kernel probes connectors only for the DRM master, and
++	 * without fbdev nothing else does. Plymouth drops master as soon as it
++	 * opens the device, then reads the connectors, and saw this one as
++	 * "unknown" with no modes, so it drew nothing.
++	 */
++	mutex_lock(&dc->drm.mode_config.mutex);
++	if (!dc->connector.funcs->fill_modes(&dc->connector,
++					     dc->drm.mode_config.max_width,
++					     dc->drm.mode_config.max_height))
++		dev_warn(dev, "the panel connector has no modes\n");
++	mutex_unlock(&dc->drm.mode_config.mutex);
++
+ 	dc->kms = true;
+ 	ret = drm_dev_register(&dc->drm, 0);
+ 	if (ret)
