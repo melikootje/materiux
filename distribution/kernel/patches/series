@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
+# Materiux's patches on linux-omamobile's release tag (distribution/kernel.lock),
+# applied in this order by tools/build-kernel (README.md here).
+0001-drm-google-gs-decon-start-the-DECON-trigger-on-gs201.patch

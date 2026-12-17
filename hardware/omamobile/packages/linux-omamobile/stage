@@ -31,6 +31,16 @@
 # in prebuilt/SOURCE, which ./install requires. KERNEL_COMMITS=<n>, if set,
 # must agree with the count.
 #
+# Materiux: KERNEL_PATCHES=<dir> names a patch series carried on top of the
+# release tag (distribution/kernel/patches: a `series` file listing
+# git format-patch files, applied in order by tools/build-kernel). Then
+# HEAD is the tag's commit plus exactly one commit per listed patch, each
+# with the same patch-id as its file; the tag, the published repository
+# and the omamobile branch are checked against that base commit. SOURCE
+# adds "base <commit>" and one "patch <sha256> <file>" line per patch,
+# and the patch files go into prebuilt/patches/ to ship with the package.
+# Without KERNEL_PATCHES a patched HEAD is refused as before (no tag).
+#
 # --verify re-checks a staged prebuilt/ on the build machine (its
 # checksums, its SOURCE, and the tag on the published repository again);
 # tools/build-packages runs it before it packs linux-omamobile, which it
@@ -53,6 +63,19 @@ published() {
   [[ $got == "$2" ]] || die "$1 on $REMOTE is ${got:0:12}, not ${2:0:12}"
 }
 
+# series DIR: the patch files DIR/series lists, in order (comments, blanks skipped)
+series() {
+  local name
+  [[ -f $1/series ]] || die "no series file in $1"
+  while read -r name; do
+    name=${name%%#*}; name=${name//[[:space:]]/}
+    [[ -n $name ]] || continue
+    [[ $name =~ ^[A-Za-z0-9._-]+\.patch$ ]] || die "$1/series: bad patch name '$name'"
+    [[ -f $1/$name ]] || die "$1/series lists $name, which is missing"
+    echo "$name"
+  done < "$1/series"
+}
+
 if [[ ${1:-} == --verify ]]; then
   pre=${2:-$here/prebuilt}
   [[ -f $pre/kernel.release && -f $pre/SHA256SUMS ]] || die "no staged kernel in $pre"
@@ -60,11 +83,35 @@ if [[ ${1:-} == --verify ]]; then
   grep -cE '  SOURCE$' "$pre/SHA256SUMS" >/dev/null || die "$pre has no SOURCE (stage it again from a release tag's checkout)"
   rel=$(cat "$pre/kernel.release")
   commit=$(sed -n 's/^commit \([0-9a-f]\{40\}\)$/\1/p' "$pre/SOURCE")
+  base=$(sed -n 's/^base \([0-9a-f]\{40\}\)$/\1/p' "$pre/SOURCE")
   tag=$(sed -n 's/^tag //p' "$pre/SOURCE")
   [[ -n $commit && $rel =~ -g([0-9a-f]+)$ && $commit == "${BASH_REMATCH[1]}"* ]] || die "$pre/SOURCE does not name the commit $rel was built from"
   [[ $tag =~ $TAG_RE ]] || die "$pre/SOURCE names no release tag (kernel-YYYY.MM.DD)"
-  published "$tag" "$commit"
-  echo "verified: $rel is $tag (${commit:0:12}) on $REMOTE"
+  plines=$(grep -c '^patch ' "$pre/SOURCE" || true)
+  if [[ -n $base ]]; then
+    ((plines > 0)) || die "$pre/SOURCE names a base but no patches"
+    while read -r _ sum name; do
+      [[ $name =~ ^[A-Za-z0-9._-]+\.patch$ && -f $pre/patches/$name ]] || die "$pre/SOURCE lists patch '$name', which prebuilt/patches/ lacks"
+      [[ $(sha256sum < "$pre/patches/$name" | cut -d' ' -f1) == "$sum" ]] || die "$pre/patches/$name does not match SOURCE"
+      if [[ -n ${KERNEL_PATCHES:-} ]]; then
+        [[ -f $KERNEL_PATCHES/$name && $(sha256sum < "$KERNEL_PATCHES/$name" | cut -d' ' -f1) == "$sum" ]] \
+          || die "$name in $pre is not the one in $KERNEL_PATCHES"
+      fi
+    done < <(grep '^patch ' "$pre/SOURCE")
+    if [[ -n ${KERNEL_PATCHES:-} ]]; then
+      [[ $(series "$KERNEL_PATCHES" | paste -sd' ' -) == "$(grep '^patch ' "$pre/SOURCE" | awk '{print $3}' | paste -sd' ' -)" ]] \
+        || die "$pre was built with another patch series than $KERNEL_PATCHES"
+    fi
+  else
+    ((plines == 0)) || die "$pre/SOURCE lists patches but no base"
+    base=$commit
+  fi
+  published "$tag" "$base"
+  if [[ $base == "$commit" ]]; then
+    echo "verified: $rel is $tag (${commit:0:12}) on $REMOTE"
+  else
+    echo "verified: $rel is $tag (${base:0:12}) on $REMOTE plus $plines Materiux patch(es)"
+  fi
   exit 0
 fi
 
@@ -83,11 +130,29 @@ commit=$(git -C "$KERNEL_DIR" rev-parse HEAD)
 [[ $rel =~ -g([0-9a-f]+)$ && $commit == "${BASH_REMATCH[1]}"* ]] \
   || die "$KERNEL_DIR is at ${commit:0:12}, but $out was built from ${rel##*-g}"
 [[ -z $(git -C "$KERNEL_DIR" status --porcelain --untracked-files=no) ]] || die "$KERNEL_DIR has uncommitted changes"
-tag=$(git -C "$KERNEL_DIR" tag --points-at HEAD | grep -E "$TAG_RE" | LC_ALL=C sort | head -1 || true)
-[[ -n $tag ]] || die "$KERNEL_DIR's HEAD (${commit:0:12}) carries no release tag (kernel-YYYY.MM.DD): only a published release is packaged"
-published "$tag" "$commit"
+# Materiux's patch series on top of the tag (KERNEL_PATCHES, header)
+patches=()
+if [[ -n ${KERNEL_PATCHES:-} ]]; then
+  while IFS= read -r p; do patches+=("$p"); done < <(series "$KERNEL_PATCHES")
+  ((${#patches[@]})) || die "$KERNEL_PATCHES/series lists no patches"
+fi
+base=$commit
+if ((${#patches[@]})); then
+  base=$(git -C "$KERNEL_DIR" rev-parse --verify -q "HEAD~${#patches[@]}") || die "$KERNEL_DIR has fewer commits than the ${#patches[@]} patches"
+  i=0
+  while read -r c; do
+    want=$(git -C "$KERNEL_DIR" patch-id --stable < "$KERNEL_PATCHES/${patches[i]}" | cut -d' ' -f1)
+    got=$(git -C "$KERNEL_DIR" show "$c" | git -C "$KERNEL_DIR" patch-id --stable | cut -d' ' -f1)
+    [[ -n $want && $want == "$got" ]] || die "commit ${c:0:12} is not ${patches[i]} (patch-id differs)"
+    i=$((i + 1))
+  done < <(git -C "$KERNEL_DIR" rev-list --reverse --first-parent "$base..HEAD")
+  ((i == ${#patches[@]})) || die "$KERNEL_DIR has $i commits on its base, not the ${#patches[@]} patches"
+fi
+tag=$(git -C "$KERNEL_DIR" tag --points-at "$base" | grep -E "$TAG_RE" | LC_ALL=C sort | head -1 || true)
+[[ -n $tag ]] || die "$KERNEL_DIR's ${patches[*]:+base }(${base:0:12}) carries no release tag (kernel-YYYY.MM.DD): only a published release is packaged"
+published "$tag" "$base"
 git -C "$KERNEL_DIR" fetch -q --no-tags "$REMOTE" refs/heads/omamobile 2>/dev/null || die "can't fetch omamobile from $REMOTE"
-git -C "$KERNEL_DIR" merge-base --is-ancestor "$commit" FETCH_HEAD || die "$tag (${commit:0:12}) is not on omamobile at $REMOTE"
+git -C "$KERNEL_DIR" merge-base --is-ancestor "$base" FETCH_HEAD || die "$tag (${base:0:12}) is not on omamobile at $REMOTE"
 count=${KERNEL_COMMITS:-}
 n=$(git -C "$KERNEL_DIR" rev-list --count HEAD)
 [[ -z $count || $count == "$n" ]] || die "KERNEL_COMMITS=$count, but $KERNEL_DIR counts $n"
@@ -123,9 +188,17 @@ done
 { echo "commit $commit"
   echo "commits $count"
   echo "tag $tag"
-  echo "remote $REMOTE"; } > "$dest.new/SOURCE"
+  echo "remote $REMOTE"
+  if ((${#patches[@]})); then
+    echo "base $base"
+    for p in "${patches[@]}"; do echo "patch $(sha256sum < "$KERNEL_PATCHES/$p" | cut -d' ' -f1) $p"; done
+  fi; } > "$dest.new/SOURCE"
+if ((${#patches[@]})); then
+  mkdir -p "$dest.new/patches"
+  for p in "${patches[@]}"; do cp "$KERNEL_PATCHES/$p" "$dest.new/patches/"; done
+fi
 
 (cd "$dest.new" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum) > "$dest.new/SHA256SUMS"
 rm -rf "$dest"
 mv "$dest.new" "$dest"
-echo "staged $rel, $tag (pkgver $pkgver): Image, $(tar --zstd -tf "$modules" | grep -c '\.ko') modules, $n DTBs in $dest"
+echo "staged $rel, $tag${patches[*]:+ + ${#patches[@]} patch(es)} (pkgver $pkgver): Image, $(tar --zstd -tf "$modules" | grep -c '\.ko') modules, $n DTBs in $dest"

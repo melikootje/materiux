@@ -51,7 +51,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/kernel/prebuilt
-          key: kernel-${{ hashFiles('distribution/kernel.lock', 'hardware/omamobile/tools/toolchain.lock', 'hardware/omamobile/tools/fetch-toolchain', 'hardware/omamobile/kernel/configs/**', 'hardware/omamobile/packages/linux-omamobile/stage', 'hardware/omamobile/packages/linux-omamobile/lib/**', 'tools/build-kernel', 'tools/kernel-hardening', 'distribution/kernel/hardening/**') }}
+          key: kernel-${{ hashFiles('distribution/kernel.lock', 'hardware/omamobile/tools/toolchain.lock', 'hardware/omamobile/tools/fetch-toolchain', 'hardware/omamobile/kernel/configs/**', 'hardware/omamobile/packages/linux-omamobile/stage', 'hardware/omamobile/packages/linux-omamobile/lib/**', 'tools/build-kernel', 'tools/kernel-hardening', 'distribution/kernel/hardening/**', 'distribution/kernel/patches/**') }}
       - name: Host build tools
         if: steps.kcache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev zstd >/dev/null
@@ -71,6 +71,8 @@ jobs:
         if: steps.kcache.outputs.cache-hit != 'true'
         run: tools/build-kernel out/kernel
       - name: Re-check the staged kernel (checksums, published tag)
+        env:
+          KERNEL_PATCHES: distribution/kernel/patches
         run: hardware/omamobile/packages/linux-omamobile/stage --verify out/kernel/prebuilt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

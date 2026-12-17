@@ -7,7 +7,8 @@
 #   - the pinned Android clang from hardware/omamobile/tools/toolchain.lock,
 #     fetched and checked by its tree digest (x86-64 hosts only: Google
 #     builds that clang for linux-x86);
-#   - the tag's clean checkout, which must peel to the locked commit;
+#   - the tag's clean checkout, which must peel to the locked commit, plus
+#     Materiux's patch series (distribution/kernel/patches) as commits;
 #   - arm64 defconfig + kernel/configs/omamobile.config + the hardening
 #     groups distribution/kernel/hardening/ENABLED names (checked in
 #     effect after olddefconfig: tools/kernel-hardening), LOCALVERSION
@@ -52,6 +53,21 @@ got=$(git -C "$src" rev-parse "refs/tags/$TAG^{commit}")
 git -C "$src" checkout -q --force --detach "$COMMIT"
 git -C "$src" clean -qfdx
 say "source $TAG = $COMMIT ($(git -C "$src" rev-list --count HEAD) commits)"
+# Materiux's patch series (distribution/kernel/patches), as commits with a
+# fixed committer and the tag commit's date, so the result is the same
+# commit on every build; stage checks each one against its patch file.
+patches=$root/distribution/kernel/patches
+mapfile -t series < <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$patches/series")
+for p in "${series[@]}"; do
+  [[ $p =~ ^[A-Za-z0-9._-]+\.patch$ && -f $patches/$p ]] || die "patches/series: bad or missing '$p'"
+done
+if ((${#series[@]})); then
+  tag_date=$(git -C "$src" log -1 --format=%ct "$COMMIT")
+  (cd "$patches" && GIT_COMMITTER_NAME="Materiux build" GIT_COMMITTER_EMAIL=noreply@materiux.invalid \
+    GIT_COMMITTER_DATE="@$tag_date +0000" git -C "$src" am -q --no-3way "${series[@]/#/$patches/}") \
+    || { git -C "$src" am --abort 2>/dev/null || true; die "a patch in distribution/kernel/patches does not apply to $TAG"; }
+  say "applied ${#series[@]} Materiux patch(es): HEAD $(git -C "$src" rev-parse --short=12 HEAD)"
+fi
 
 # 3. Build
 kout=$out/build
@@ -97,6 +113,7 @@ tar -C "$stage/lib/modules" --sort=name --mtime="@$epoch" --owner=0 --group=0 --
   zstd -q -19 -T0 -f -o "$kout/modules-$rel.tar.zst"
 
 # 5. Stage for the package (its own checks)
+if ((${#series[@]})); then export KERNEL_PATCHES=$patches; fi
 KERNEL_DIR=$src "$om/packages/linux-omamobile/stage" "$kout" "$out/prebuilt" >&2
 cp "$kout/toolchain.txt" "$out/toolchain.txt"; cp "$kout/.config" "$out/config"
 echo "$out/prebuilt"

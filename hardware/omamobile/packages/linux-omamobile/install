@@ -13,6 +13,7 @@
 #       leaves a copy of the running release beside it, and release names
 #       end in a hash, so the newest-looking directory is not the answer)
 #   /usr/share/omamobile/linux/SOURCE             the release tag and commit
+#   /usr/share/omamobile/linux/patches/*.patch    Materiux's patches on the tag, if any
 #
 # depmod's files (modules.dep, .alias, .symbols, ...) are left out, as Arch's
 # kernels leave them out: kmod's 60-depmod hook makes them on the phone, and
@@ -67,6 +68,12 @@ find "$r/dtbs" -name '*.dtb' -print -quit 2>/dev/null | grep -c . >/dev/null || 
 echo linux-omamobile > "$r/pkgbase"
 chmod -R u+rwX,go+rX,go-w "$r"
 install -Dm644 "$pre/SOURCE" "$d/usr/share/omamobile/linux/SOURCE"
+# Materiux: the patches carried on top of the tag (SOURCE lists them)
+if [[ -d $pre/patches ]]; then
+  for f in "$pre"/patches/*.patch; do
+    install -Dm644 "$f" "$d/usr/share/omamobile/linux/patches/${f##*/}"
+  done
+fi
 printf '%s\n' "$rel" > "$d/usr/share/omamobile/linux/kernel.release"
 chmod 644 "$d/usr/share/omamobile/linux/kernel.release"
 install -Dm644 version "$d/usr/share/omamobile/linux/version"

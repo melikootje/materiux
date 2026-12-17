@@ -163,6 +163,39 @@ if packages_verify "$P"; then fail "--verify refuses a prebuilt/ that fails its 
 ./stage "$K" "$P" >/dev/null
 pass "--verify re-checks the checksums and the published tag; install needs SOURCE with a release tag"
 
+# ---------------------------------------------------------------- Materiux patches
+# KERNEL_PATCHES: the published tag plus one commit per listed patch, each
+# checked by patch-id; SOURCE and prebuilt/patches/ record them
+pd=$t/patches && mkdir -p "$pd"
+(cd "$src" && echo patched > g && git add g && gitc commit -qm "fix: one Materiux patch" \
+  && git format-patch -1 -q --zero-commit -o "$pd" HEAD)
+pf=$(cd "$pd" && ls ./*.patch | sed 's|^\./||')
+printf '# comment\n%s\n' "$pf" > "$pd/series"
+prel=7.3.0-rc6-omamobile-g$(git -C "$src" rev-parse --short=12 HEAD)
+mkbuild "$prel"
+stage_refuses "a patched tree without KERNEL_PATCHES" "carries no release tag"
+KERNEL_PATCHES=$pd ./stage "$K" "$t/pp" > "$t/log" 2>&1 || { cat "$t/log"; fail "stage takes the tag plus its listed patch"; }
+grep -cx "commit $(git -C "$src" rev-parse HEAD)" "$t/pp/SOURCE" >/dev/null || fail "SOURCE: the patched commit"
+grep -cx "base $(git -C "$src" rev-parse HEAD~1)" "$t/pp/SOURCE" >/dev/null || fail "SOURCE: the tag's commit as base"
+grep -cx "tag kernel-2026.11.01" "$t/pp/SOURCE" >/dev/null || fail "SOURCE: the tag"
+grep -cx "patch $(sha256sum < "$pd/$pf" | cut -d' ' -f1) $pf" "$t/pp/SOURCE" >/dev/null || fail "SOURCE: the patch and its SHA-256"
+cmp -s "$t/pp/patches/$pf" "$pd/$pf" || fail "prebuilt/patches holds the patch"
+KERNEL_PATCHES=$pd ./stage --verify "$t/pp" > "$t/log" 2>&1 || { cat "$t/log"; fail "--verify passes the patched build"; }
+grep -c "plus 1 Materiux patch" "$t/log" >/dev/null || fail "--verify says it is patched"
+cp -r "$pd" "$t/pd2" && echo "# edited" >> "$t/pd2/$pf"
+if KERNEL_PATCHES=$t/pd2 ./stage --verify "$t/pp" > "$t/log" 2>&1; then fail "--verify refuses a build made with another patch"; fi
+pass "stage packages the published tag plus a listed patch, and records it"
+(cd "$src" && echo other > g && git add g && gitc commit -q --amend -m "fix: one Materiux patch")
+mkbuild "7.3.0-rc6-omamobile-g$(git -C "$src" rev-parse --short=12 HEAD)"
+KERNEL_PATCHES=$pd stage_refuses "a commit that is not its listed patch" "patch-id differs"
+printf '../x.patch\n' > "$t/pd2/series"
+KERNEL_PATCHES=$t/pd2 stage_refuses "a series naming a path" "bad patch name"
+./install "$t/rootp" "$t/pp" > "$t/log" 2>&1 || { cat "$t/log"; fail "install takes the patched build"; }
+cmp -s "$t/rootp/usr/share/omamobile/linux/patches/$pf" "$pd/$pf" || fail "the package ships the patch"
+(cd "$src" && git checkout -q kernel-2026.11.01)
+mkbuild $rel
+pass "stage refuses a commit that differs from its patch and bad names; the package ships the patches"
+
 # ---------------------------------------------------------------- install
 ./install "$t/root" "$P" > "$t/log" 2>&1 || { cat "$t/log"; fail "install stages the package"; }
 r=$t/root/usr/lib/modules/$rel

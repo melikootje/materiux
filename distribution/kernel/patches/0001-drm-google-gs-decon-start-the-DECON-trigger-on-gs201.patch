@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Materiux contributors <noreply@materiux.invalid>
+Date: Thu, 17 Dec 2026 15:45:55 +0100
+Subject: [PATCH] drm/google: gs-decon: start the DECON trigger on gs201 too
+
+On gs201 (Pixel 7, 7 Pro) the bootloader leaves DECON0's hardware
+trigger masked after its logo (TRIG_CON 0x3070). gs-decon relied on the
+initramfs unmasking it through /dev/mem (TRIG_CON 0x3061). Under kernel
+lockdown that write is refused, the trigger stays masked and no flip
+reaches the panel ("flip not taken in 100 ms (no TE?)", no frame-start
+interrupts).
+
+gs_decon_start_boot_trigger() already does this at probe for Tensor G4
+and G3; set start_hw_trigger for gs201. It clears HW_TRIG_MASK_DECON and
+sets HW_TRIG_EN, which turns 0x3070 into 0x3061, the value the initramfs
+wrote, and gs_decon_restore_boot_trigger() puts ABL's value back on unbind
+and shutdown.
+
+Carried by Materiux (distribution/kernel/patches) on top of
+linux-omamobile kernel-2026.11.24; not sent upstream.
+---
+ drivers/gpu/drm/google/gs-decon.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/gpu/drm/google/gs-decon.c b/drivers/gpu/drm/google/gs-decon.c
+index 1a5dd8c..7ae8414 100644
+--- a/drivers/gpu/drm/google/gs-decon.c
++++ b/drivers/gpu/drm/google/gs-decon.c
+@@ -276,12 +276,18 @@ struct gs_decon_soc_data {
+ 	bool vt_switch_fbdev_only;
+ };
+ 
++/*
++ * ABL leaves gs201's trigger masked after its logo (TRIG_CON 0x3070). Start
++ * it here rather than from the initramfs through /dev/mem, which kernel
++ * lockdown refuses: without it no flip reaches the panel.
++ */
+ static const struct gs_decon_soc_data gs201_decon_data = {
+ 	.modes = gs_decon_modes,
+ 	.num_modes = ARRAY_SIZE(gs_decon_modes),
+ 	.image_size_reg = RDMA_IMG_SIZE,
+ 	.source_offset_reg = RDMA_SRC_OFFSET,
+ 	.shadow_update_mask = SHD_REG_UP_REQ_FLIP(SHD_REG_UP_REQ_ALL_WIN),
++	.start_hw_trigger = true,
+ };
+ 
+ /*
