@@ -1,7 +1,8 @@
 # Materiux — Gesture-first Hybrid Desktop UX Specification
 
 Revision 3 — Interactive Prototype Reference, amended by Revision 3.1
-(Android gesture compatibility, §7a). Added 2026-12-17 (the owner's
+(Android gesture compatibility, §7a) and Revision 3.2 (unified navigation
+authority, §7b; where the two differ, 3.2 applies). Added 2026-12-17 (the owner's
 specification). Status: design target for the shell (`shell/`),
 milestones M5–M7 and M10 ([ROADMAP](ROADMAP.md)); the compositor
 responsibilities in §19 feed the M4 qualification
@@ -319,7 +320,7 @@ outcomes.
 | Short upward edge swipe | Reveal the compact contextual dock |
 | Medium upward edge swipe | Expand into the Gesture Deck |
 | Long upward edge swipe | Return to the desktop while preserving the foreground application's state |
-| Upward edge swipe followed by a hold | Open the workspace overview |
+| Upward edge swipe followed by a hold | Open the workspace overview. **Revision 3.2 (§7b): not in the default gesture**, which has three outcomes on one path; the overview opens from the Gesture Deck and the desktop dock |
 | Horizontal bottom-edge swipe | ~~Switch between running applications within the current workspace~~ **Off by default (Revision 3.1, §7a)**: horizontal app navigation happens inside the summoned contextual dock or Gesture Deck |
 | Downward gesture on the deck handle | Collapse or dismiss the contextual interface |
 | Tap outside the deck | Dismiss the contextual interface and resume application interaction |
@@ -375,11 +376,15 @@ application switching or opening global system panels.
 
 ### Android's own navigation
 
-Investigate suppressing Android's internal Home and Recents gestures
-during seamless application operation while preserving:
+(Revision 3.2, §7b: first establish whether Waydroid's multi-window mode
+already leaves Android without Home and Recents gestures; no SystemUI
+change and no custom system image before that.) Investigate suppressing
+Android's internal Home and Recents gestures during seamless application
+operation while preserving:
 
 - Native Android Back.
-- Predictive Back where supported.
+- Predictive Back where supported (claimed only when independently
+  verified, §7b).
 - Application gesture exclusions.
 - Appropriate WindowInsets behaviour.
 
@@ -413,6 +418,74 @@ Test independently:
 
 Retain the fullscreen-first visual design and the existing Gesture Deck
 concept.
+
+## 7b. Unified navigation authority (Revision 3.2)
+
+Refines §7 and §7a. The interactive prototype stays the visual reference;
+its gesture navigation is simplified.
+
+Materiux shall be the primary authority for operating-system navigation.
+
+### One progressive bottom-edge swipe
+
+A single bottom-edge swipe first reveals the contextual dock, expands into
+the Gesture Deck as it continues, and with continued deliberate movement
+reaches the desktop. Prefer fewer distinct gesture outcomes over several
+closely spaced thresholds: the default gesture has these three outcomes on
+one path. (Reading of "fewer outcomes": the hold-for-overview outcome of
+§7 is left out of the default; the workspace overview stays one tap away
+in the Gesture Deck and the desktop dock.)
+
+Direct global horizontal edge switching is removed from the default
+navigation configuration. Horizontal application browsing happens inside
+the already summoned Gesture Deck.
+
+Maintain strict touch-sequence ownership and a narrow bottom-edge
+activation region (§8).
+
+### Side edges
+
+Do not reserve the physical side edges for general Materiux navigation.
+They stay with applications and with Android's own Back.
+
+### Android integration, in order
+
+1. Investigate Waydroid's existing multi-window integration before
+   considering Android SystemUI modifications. In multi-window mode each
+   Android activity is its own Wayland window (app id
+   `waydroid.<package>`) and Android shows no home screen or navigation
+   bar of its own (Omamobile `device/cheetah/WAYDROID-PLAN.md` §6.1).
+2. Back: qualify native Android Back gestures first. Where they are
+   unavailable, investigate targeted `KEY_BACK` (evdev 158) delivery
+   exclusively to the focused Waydroid window — never a global key
+   injection (§13). The Omamobile plan notes the key should be held about
+   80 ms, as a press and release sent together can be dropped (designed,
+   not yet tested).
+3. Do not claim predictive Back support unless independently verified.
+   Respect application gesture exclusions where technically possible.
+4. Do not introduce a custom Android system image merely to implement the
+   first version of gesture navigation.
+
+### Two geometries
+
+Distinguish host Wayland window geometry from internal Android activity
+geometry, and maximise both while avoiding repeated Android display
+reconfiguration. Recorded on hardware (OnePlus 7T Pro, 2026-11-05, Omamobile
+plan §9; not yet on the Pixel): the host window was maximised, but Android
+opened the app as a freeform task at its default size inside it until the
+task was resized in Android. Every `configure` of an Android window makes
+Waydroid re-report Android's display, and a stream of those can deadlock
+Android's display manager (plan §6.1), so: one maximise at launch, no
+resizing of Android windows for the on-screen keyboard or overlays, no
+tiling of two Android windows on one workspace until qualified.
+
+### Fallback
+
+Provide a compatibility fallback with accessible Android Back controls if
+seamless navigation is unavailable.
+
+Preserve the desktop dashboard, Material 3 Expressive styling, contextual
+dock, Gesture Deck and workspace functionality from the prototype.
 
 ## 8. Input ownership and scrolling isolation
 
@@ -680,7 +753,9 @@ Back action.
 
 Side edges belong to the application and to Android Back by default
 (Revision 3.1, §7a); Materiux adds no global side-edge gesture. Qualify
-Android's own Back (and predictive Back) through Waydroid.
+Android's own Back through Waydroid first; where it is unavailable, send
+`KEY_BACK` to the focused Waydroid window only, with accessible Back
+controls as the fallback (Revision 3.2, §7b).
 
 Native Linux applications should retain their own navigation semantics.
 
@@ -994,6 +1069,11 @@ The implementation must demonstrate that:
 - Side-edge gestures reach the application or Android Back, never
   Materiux; no gesture triggers both Android and Materiux navigation
   (Revision 3.1).
+- Android applications have a working Back: native, targeted `KEY_BACK`,
+  or accessible Back controls (Revision 3.2).
+- Android applications fill both their host window and their Android
+  activity area, without repeated Android display reconfiguration
+  (Revision 3.2).
 - The compact dock expands naturally into the Gesture Deck.
 - Opening contextual overlays does not unnecessarily resize applications.
 - Dismissing an overlay restores application interaction.

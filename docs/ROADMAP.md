@@ -114,13 +114,17 @@ phone.
 ## M8 — Waydroid integration
 
 Unified app discovery, per-app windows, notifications, clipboard,
-permissions, management UI. Gesture compatibility
-([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §7a, Revision 3.1): side edges stay the
-app's and Android Back's; Android's Home and Recents gestures suppressed
-where possible (Back, predictive Back, gesture exclusions and WindowInsets
-kept), by Waydroid configuration or else a narrow Waydroid/SystemUI
-change; tested independently: Android Back, horizontal app scrolling,
-keyboard swiping, immersive games, edge-to-edge apps, Materiux gestures.
+permissions, management UI. Navigation
+([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §7a–§7b, Revisions 3.1–3.2), in order:
+Waydroid multi-window mode first (Omamobile `WAYDROID-PLAN.md` §6.1;
+on the Pixel only W4 has run); native Android Back, else `KEY_BACK` to the
+focused Waydroid window, else accessible Back controls; predictive Back
+only if verified; both geometries maximised (host window and Android task:
+the freeform default-size issue recorded on the 7T Pro) with one
+reconfiguration at launch; no SystemUI change or custom system image for
+the first version. Tested independently: Android Back, horizontal app
+scrolling, keyboard swiping, immersive games, edge-to-edge apps, Materiux
+gestures.
 
 ## M9 — Native applications and system services
 

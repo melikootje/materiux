@@ -124,7 +124,11 @@ Implications for Milestone 4, to be confirmed on hardware:
   edge-gesture input arbitration (a gesture that starts inside an
   application stays the application's; a bottom-edge gesture is the
   shell's; side edges are never the shell's, SHELL_UX_SPEC §7a), measured
-  on the phone, with Waydroid apps as well as native ones.
+  on the phone, with Waydroid apps as well as native ones. Also measured:
+  delivering a key (`KEY_BACK`) to the focused Waydroid window only
+  (SHELL_UX_SPEC §7b), e.g. through `virtual-keyboard-unstable-v1`, which
+  types into the focused client; and that a launch maximises an Android
+  window once, without further `configure` storms.
 
 ## 5. Security notes
 

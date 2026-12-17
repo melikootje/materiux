@@ -301,6 +301,8 @@ release the last class is executed:
 2. Nothing: dy < 24, or dy < 0.8 |dx|.
 3. Desktop: dy > 65 % of the screen height.
 4. Workspace overview: more than 650 ms since touch-down and dy > 75.
+   **Revision 3.2: not in the default gesture** (dock → deck → desktop on
+   one path); the overview opens from the deck and the dock.
 5. Gesture Deck: dy > 25 % of the screen height.
 6. Otherwise: compact dock.
 
@@ -345,6 +347,16 @@ started on for its whole life. The candidate design to qualify in M4:
   needed instead (spec §19 puts global gesture recognition in the
   compositor; the layer-shell strip is the fallback if the compositor
   offers nothing better).
+
+### Revision 3.2 (spec §7b)
+
+The default classifier keeps three classes on one upward path: dock, deck,
+desktop, with the live dock-to-deck preview the prototype already has.
+Horizontal and hold classes are not in the default. Horizontal browsing of
+running apps is a horizontal list inside the Gesture Deck's "RUNNING
+APPLICATIONS" (the prototype's four-column grid becomes swipeable when it
+overflows). Fewer, wider bands make the thresholds easier to set on the
+phone.
 
 ### Android edges (Revision 3.1, spec §7a)
 
