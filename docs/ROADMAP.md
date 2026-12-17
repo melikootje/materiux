@@ -78,16 +78,21 @@ Location switch); a firewall policy; the signed `[materiux]` repository
 
 ## M4 — Compositor qualification
 
-Catacomb and Phoc test sessions on the M3 image. Gates (pass/fail, before
-scoring): rendering, touch, `ext-session-lock-v1` lock, Waydroid basic
-apps. Then the weighted score (hardware 25, Quickshell/Wayland 20,
+Phoc first, then Catacomb ([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §19), test
+sessions on the M3 image. Gates (pass/fail, before scoring): rendering,
+touch, `ext-session-lock-v1` lock, Waydroid basic apps, edge-gesture input
+arbitration (no application scroll ever reaches shell navigation, §8). Then the weighted score (hardware 25, Quickshell/Wayland 20,
 Waydroid 20, stability 15, animation 10, power 10). Known gaps going in:
 Phoc lacks session-lock; Catacomb lacks toplevel management. ADR-0002.
 
 ## M5 — Shell foundation
 
 Quickshell session, compositor-bridge service and adapter, design tokens,
-app launching, D-Bus service skeletons.
+app launching, D-Bus service skeletons. The shell's design target is the
+Gesture-first Hybrid Desktop UX specification
+([SHELL_UX_SPEC](SHELL_UX_SPEC.md), revision 3); M5 starts its Phase A
+(desktop dashboard, floating dock, unified launcher, focused launching,
+minimal status area).
 
 ## M6 — Material 3 Expressive design system
 
@@ -96,8 +101,12 @@ accessibility variants, component showcase + tests.
 
 ## M7 — Complete mobile experience
 
-Launcher, notifications, quick settings, gestures, lock screen, overview,
-widgets, settings app.
+SHELL_UX_SPEC Phases B–D: progressive bottom-edge gestures with touch
+ownership and scrolling isolation, the compact contextual dock and the
+Gesture Deck, direct app switching, universal search, system controls,
+real workspaces and their overview; plus notifications, lock screen and
+the settings app. Done when the spec's §21 acceptance criteria hold on the
+phone.
 
 ## M8 — Waydroid integration
 
@@ -110,7 +119,9 @@ Telephony/SMS/contacts/camera/etc. selection; Flatpak + portals.
 
 ## M10 — Desktop convergence
 
-Landscape/tablet layouts, keyboard and mouse, external display **only after
+SHELL_UX_SPEC Phase E and §18 (Mobile, Hybrid and Desktop profiles: split,
+floating and companion layouts where the compositor supports them),
+landscape/tablet layouts, keyboard and mouse, external display **only after
 the Pixel 7 Pro's USB-C display capability is verified**.
 
 ## M11 — Hardware, security and performance qualification

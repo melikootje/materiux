@@ -1,0 +1,951 @@
+# Materiux — Gesture-first Hybrid Desktop UX Specification
+
+Revision 3 — Interactive Prototype Reference. Added 2026-12-17 (the
+owner's specification). Status: design target for the shell (`shell/`),
+milestones M5–M7 and M10 ([ROADMAP](ROADMAP.md)); the compositor
+responsibilities in §19 feed the M4 qualification
+([ARCHITECTURE](ARCHITECTURE.md) §3, ADR-0002).
+
+Nothing here is implemented yet. The interactive prototype named below is
+the visual and interaction reference; it is not yet in this repository
+(to be added under `design/prototype/`). Neither the prototype nor this
+document is evidence that a compositor or the hardware supports a feature
+(§21).
+
+## 1. Design objective
+
+Develop Materiux as an independent, fullscreen-first, gesture-driven
+hybrid mobile GNU/Linux desktop environment.
+
+Materiux must combine the visual expressiveness, modularity,
+customisation and desktop functionality associated with NAnDoroid,
+Illogical Impulse, DroidDE and other advanced custom Linux shells with the
+usability and application compatibility of a modern smartphone.
+
+Use these projects as inspiration, not as interfaces to directly
+reproduce.
+
+Materiux must establish its own recognisable identity through Material 3
+Expressive, contextual navigation, modular desktop widgets, real Linux
+workspaces and an original interface called the **Gesture Deck**.
+
+The latest interactive Materiux prototype shall serve as the primary
+visual and interaction reference.
+
+The defining principles are:
+
+- Applications own the screen; Materiux owns the edges.
+- Desktop functionality should be available on demand rather than
+  permanently imposed.
+- Fullscreen-first does not mean abandoning desktop functionality.
+- The system should adapt to applications rather than unnecessarily
+  forcing applications to adapt to the system.
+
+Materiux should feel like a Linux desktop when navigating the operating
+system and a modern smartphone when using applications.
+
+## 2. Primary interface states
+
+The shell shall consist of six principal interface states:
+
+1. Desktop.
+2. Focused application.
+3. Compact contextual dock.
+4. Expanded Gesture Deck.
+5. Universal launcher.
+6. Workspace overview.
+
+The system control centre and optional window-management panels shall be
+additional contextual surfaces.
+
+These states must feel like interconnected parts of the same shell rather
+than independent applications or unrelated pages.
+
+Transitions should preserve visual continuity through shared components,
+animated geometry, shape morphing and consistent colour roles.
+
+Do not require every transition to manipulate application surfaces
+directly. Where compositor support is unavailable, animate the shell
+components independently.
+
+## 3. Desktop experience
+
+The Materiux desktop shall be an expressive, modular computing dashboard
+rather than a conventional Android home screen.
+
+Use an asymmetric arrangement of differently sized widgets, tonal
+surfaces, organic shapes and responsive typography.
+
+The default desktop configuration should closely resemble the interactive
+prototype.
+
+### Top status area
+
+Include:
+
+- Current time.
+- Compact numbered workspace indicators.
+- Network connectivity.
+- Cellular signal.
+- Battery status.
+- Interactive access to system controls.
+
+Workspace indicators should use a morphing pill for the selected
+workspace and smaller dots for inactive workspaces.
+
+The status area must remain compact and respect display cutouts.
+
+### Primary clock widget
+
+Create a prominent expressive clock and date widget containing:
+
+- Large digital time.
+- Current date.
+- Current workspace name.
+- Decorative, organically shaped analogue clock.
+
+The analogue clock should use expressive geometric or floral shapes
+rather than a conventional circular clock face.
+
+### Secondary widgets
+
+Provide modular widgets for:
+
+- Weather.
+- Memory usage.
+- CPU activity.
+- Battery information.
+- Media playback.
+- Calendar events.
+- Notifications.
+- Tasks.
+- Optional system services.
+
+The default dashboard should include a two-column weather and
+system-monitoring arrangement, followed by a horizontal media widget.
+
+### Active windows
+
+Display a compact collection of running application cards for the current
+workspace.
+
+Cards should contain:
+
+- Application icon.
+- Application name.
+- Window thumbnail or representative preview.
+- Optional running-state indicator.
+
+Selecting a card should restore the corresponding application directly.
+
+Where live previews are unavailable, use cached thumbnails or application
+icons rather than requiring expensive continuous screen capture.
+
+### Universal search
+
+Provide a rounded search surface near the bottom of the desktop.
+
+The eventual search system should support applications, files, commands
+and configurable actions.
+
+Initial releases may implement application search first.
+
+### Desktop dock
+
+Provide a floating rounded dock anchored near the bottom of the desktop.
+
+The dock should contain:
+
+- Universal launcher button.
+- User-pinned applications.
+- Running application indicators.
+- Workspace overview button.
+
+Users must be able to customise the pinned applications, dock appearance
+and widget arrangement.
+
+The desktop dock should not remain visible during normal application use.
+
+## 4. Fullscreen-first application experience
+
+All applications must launch into a screen-filling, maximised and
+undecorated state by default wherever supported.
+
+This applies to:
+
+- Native Wayland applications.
+- Android applications through Waydroid.
+- Qt applications.
+- GTK applications.
+- Flatpak applications.
+- Compatible XWayland applications.
+
+The term fullscreen-first refers to maximising the usable application
+area. It does not require forcing every application into the Wayland
+fullscreen protocol state.
+
+Respect display cutouts, application orientation requirements and
+necessary safe-area insets.
+
+While an application is focused:
+
+- Hide the desktop dock completely.
+- Hide workspace indicators.
+- Do not display persistent window decorations.
+- Do not display permanent window-management buttons.
+- Do not display a traditional navigation bar.
+- Retain only a minimal optional status area and gesture indicator.
+
+The application should visually occupy the screen rather than appear
+inside a desktop window.
+
+Allow genuine immersive fullscreen operation when requested by compatible
+applications.
+
+The gesture indicator should be a small, unobtrusive horizontal pill near
+the physical bottom edge of the display.
+
+Users must be able to hide the indicator without disabling system
+gestures.
+
+## 5. Compact contextual dock
+
+The first stage of bottom-edge navigation shall reveal a compact
+contextual dock.
+
+This is not the permanent desktop dock, although it should share its
+visual language and transition naturally from it.
+
+The contextual dock must appear above the running application as a
+temporary overlay.
+
+Its default contents should include:
+
+- Return-to-desktop action.
+- Running applications within the current workspace.
+- Focus indicators.
+- Gesture Deck expansion control.
+
+Pinned shortcuts may optionally be included according to user
+configuration.
+
+The currently focused application should be distinguished through an
+expressive highlighted surface or elongated running indicator.
+
+Selecting another application should immediately focus that application
+and dismiss the contextual dock.
+
+The underlying application must retain its existing geometry while the
+contextual dock is visible.
+
+Do not shrink, restart or reconfigure an application merely to display
+the dock.
+
+## 6. Gesture Deck
+
+The Gesture Deck is Materiux's signature navigation interface.
+
+It shall expand from the compact contextual dock into a larger floating
+system surface positioned in the lower portion of the display.
+
+The default expanded deck should occupy approximately 35–45% of the usable
+portrait screen, adapting to its contents and accessibility requirements.
+
+It must not behave like a conventional Android recent-apps page.
+
+The foreground application should remain visually present underneath the
+deck.
+
+Apply optional background dimming, tonal effects or blur where
+technically supported.
+
+The default Gesture Deck arrangement should follow the interactive
+mockup:
+
+### Header
+
+- Small draggable handle.
+- Gesture Deck label.
+- Current workspace name.
+- Dismiss action.
+
+### Primary navigation actions
+
+Two prominent expressive controls:
+
+- Desktop.
+- Workspaces.
+
+### Running applications
+
+A compact grid or horizontal collection of application icons representing
+the current workspace.
+
+Include running and focused-state indicators.
+
+Selecting an application should directly switch focus without requiring
+the user to visit the desktop.
+
+### Universal search
+
+A full-width rounded search control opening the unified launcher.
+
+### Secondary controls
+
+Two contextual controls:
+
+- System controls.
+- Window layouts.
+
+Additional user-configurable modules may be introduced, including media
+controls, utilities and pinned shortcuts.
+
+The deck must remain compact by default rather than becoming an
+overloaded control centre.
+
+## 7. Progressive gesture navigation
+
+Implement a progressive bottom-edge gesture recogniser.
+
+A single continuous gesture may move between several potential navigation
+outcomes.
+
+| Gesture | Outcome |
+| --- | --- |
+| Short upward edge swipe | Reveal the compact contextual dock |
+| Medium upward edge swipe | Expand into the Gesture Deck |
+| Long upward edge swipe | Return to the desktop while preserving the foreground application's state |
+| Upward edge swipe followed by a hold | Open the workspace overview |
+| Horizontal bottom-edge swipe | Switch between running applications within the current workspace |
+| Downward gesture on the deck handle | Collapse or dismiss the contextual interface |
+| Tap outside the deck | Dismiss the contextual interface and resume application interaction |
+
+For horizontal switching, prefer directional recent-application switching
+rather than cycling applications in only one direction.
+
+The dismissal tap must not simultaneously activate underlying application
+content.
+
+### Gesture progression
+
+Where technically supported, provide continuous visual feedback indicating
+the currently selected gesture outcome.
+
+The contextual dock should progressively expand into the Gesture Deck as
+the gesture travels upwards.
+
+Commit navigation actions according to a deterministic gesture state
+machine.
+
+Define clear precedence between distance-based actions, directional
+actions and hold-based actions.
+
+Do not trigger irreversible navigation solely because the finger briefly
+crosses a threshold during an unfinished gesture.
+
+Allow cancellation by reversing the gesture or returning below the
+activation threshold where appropriate.
+
+Gesture distances, velocities and hold durations must be established
+through physical-device usability testing.
+
+Prototype values must not be interpreted as final production thresholds.
+
+## 8. Input ownership and scrolling isolation
+
+This is a mandatory architectural requirement.
+
+Ordinary application scrolling must never trigger the Materiux navigation
+system.
+
+Global navigation gestures may only begin inside a designated physical
+screen-edge activation zone.
+
+Use a narrow bottom activation zone, initially approximately 8–16 logical
+pixels, subject to physical-device qualification and accessibility
+testing.
+
+The system must determine ownership of each touch sequence according to:
+
+- Initial touch position.
+- Intended gesture direction.
+- Movement threshold.
+- Finger count.
+- Gesture duration.
+- Current input ownership.
+- Application state.
+- Keyboard visibility.
+- Immersive-mode policy.
+
+A gesture beginning inside an application's normal interactive region
+must remain owned by that application for the entire sequence.
+
+Do not intercept an application gesture halfway through merely because
+the finger crosses into a system activation region.
+
+Protect normal interactions including:
+
+- Vertical and horizontal scrolling.
+- Pull-to-refresh.
+- Sliders.
+- Maps.
+- Text selection.
+- Drag-and-drop.
+- Drawing.
+- Keyboard swiping.
+- Gaming.
+- Application-specific gestures.
+
+Do not use an invisible fullscreen input-catching overlay.
+
+The compositor must perform the necessary input arbitration or provide a
+qualified mechanism for doing so.
+
+Do not assume that cancelled touch sequences can be replayed
+transparently to applications.
+
+Where an edge strip must reserve input, make the reservation narrow,
+predictable and configurable.
+
+Document unavoidable edge conflicts and provide alternative navigation
+mechanisms.
+
+## 9. Universal application launcher
+
+The application launcher should appear as an expandable contextual
+surface using the same visual language as the Gesture Deck.
+
+It should be accessible from:
+
+- Desktop dock.
+- Desktop search.
+- Expanded Gesture Deck.
+- Configurable keyboard shortcuts.
+
+Display native Linux and Android applications in one unified application
+collection.
+
+Provide:
+
+- Application search.
+- Pinned applications.
+- Running application indicators.
+- Optional application categories.
+- Optional subtle Android compatibility markers.
+- Application context menus.
+
+Android applications should not be relegated to an obligatory separate
+Android launcher.
+
+Opening an application from the launcher should:
+
+1. Dismiss temporary shell surfaces.
+2. Retract the desktop dock.
+3. Focus the selected application.
+4. Present it in its default screen-filling geometry.
+
+Avoid unnecessary intermediate navigation screens.
+
+Extend search to files, commands and system actions progressively as
+those providers become available.
+
+## 10. Workspace experience
+
+Real compositor-managed workspaces remain a defining Materiux feature.
+
+Workspaces represent independent collections of running applications, not
+simulated QML pages or Android-style home-screen pages.
+
+The initial example workspace configuration may include:
+
+- Personal.
+- Development.
+- Media.
+- Android.
+
+These categories are illustrative and must be user-configurable.
+
+Users should be able to rename, create, rearrange and remove workspaces
+where supported.
+
+Android applications must be permitted in ordinary workspaces.
+
+Do not enforce a separate Android workspace.
+
+### Workspace overview
+
+Present workspaces as expressive preview cards arranged in a compact
+two-column grid or another responsive layout.
+
+Each card should display:
+
+- Workspace name and number.
+- Selected-state indicator.
+- Representative application preview.
+- Running application icons.
+- Application count.
+
+The overview should provide access to applications within the currently
+selected workspace.
+
+Selecting another workspace should restore its last focused application by
+default.
+
+If the workspace has no running applications, display its desktop
+instead.
+
+Allow users to configure whether workspace switching restores the
+previous focused application, previous layout or desktop.
+
+Do not treat returning to the desktop as terminating or suspending
+applications.
+
+Where compositor capabilities permit, support moving individual windows
+between workspaces.
+
+Track actual window identities rather than assuming that each application
+has exactly one window.
+
+## 11. Optional window management
+
+Retain desktop-style window management as an advanced feature, not a
+mandatory part of the smartphone experience.
+
+Access window-management controls through:
+
+- Gesture Deck.
+- Application context menus.
+- Workspace overview.
+- Desktop configuration.
+
+### Focused layout
+
+The default layout.
+
+One application occupies the available display without persistent shell
+window decorations.
+
+### Split layout
+
+An optional layout allowing two applications to appear simultaneously.
+
+Prefer top/bottom positioning in portrait orientation and side-by-side
+positioning in landscape orientation.
+
+Provide an adjustable divider only where supported and qualified.
+
+### Floating layout
+
+An optional desktop-style layout allowing overlapping application
+windows.
+
+Window decorations, move handles and resize controls should appear only
+when floating mode is explicitly selected.
+
+### Companion layout
+
+A future optional mode allowing a secondary utility or application to
+remain above the primary application.
+
+Suitable for calculators, notes, media playback and compatible messaging
+applications.
+
+### Layout policy
+
+New applications should open in focused mode by default.
+
+Advanced layouts must result from explicit user intent unless the user
+configures a different policy.
+
+The prototype's split and floating views are conceptual previews rather
+than proof of compositor support.
+
+Unsupported layouts must be hidden or clearly unavailable in production.
+
+## 12. Android application compatibility
+
+Waydroid applications must be treated as first-class applications within
+Materiux.
+
+Modern Android applications are commonly designed around tall portrait
+display geometries and may respond poorly to arbitrary window resizing.
+
+Therefore, prioritise:
+
+- Maximum practical portrait display area.
+- Stable application geometry.
+- Minimal shell-imposed insets.
+- No persistent desktop taskbar.
+- No unnecessary title bars.
+- No automatic floating-window placement.
+
+Temporary shell surfaces must overlay the Android application rather than
+continuously changing its logical display dimensions.
+
+Where necessary, provide per-application compatibility policies:
+
+- Force focused mode.
+- Preserve portrait orientation.
+- Allow rotation.
+- Disable split-screen.
+- Disable floating windows.
+- Preserve supported aspect ratio.
+- Apply letterboxing when necessary.
+- Configure immersive gesture behaviour.
+- Assign a preferred workspace.
+
+Respect application-specific minimum window sizes and orientation
+constraints.
+
+Do not assume all Android applications support arbitrary desktop window
+geometries.
+
+Where multiple individual Android windows are exposed through Waydroid,
+integrate them into the same window-management model as native
+applications.
+
+Qualify actual Waydroid focus, keyboard, touch and resizing behaviour on
+the target hardware.
+
+## 13. Application back navigation
+
+Keep application-level back navigation separate from global Materiux
+navigation.
+
+Returning to the desktop must never accidentally invoke the application's
+Back action.
+
+Investigate optional side-edge Back gestures for Android applications
+where supported through Waydroid.
+
+Native Linux applications should retain their own navigation semantics.
+
+Do not implement a universal Back action by indiscriminately injecting
+keyboard shortcuts.
+
+Avoid interfering with applications that use horizontal edge gestures for
+their own interface.
+
+Provide configurable side-gesture behaviour and accessible alternatives.
+
+## 14. System controls
+
+Provide a separate modular system control centre.
+
+It should be accessible through:
+
+- Interactive status-area controls.
+- Gesture Deck.
+- An optional deliberate top-edge gesture.
+
+Use expressive tiles with different sizes, rounded tonal surfaces and
+state-dependent shape changes.
+
+The default panel should include:
+
+- Wi-Fi.
+- Bluetooth.
+- Cellular connectivity.
+- Quiet mode.
+- Appearance.
+- Brightness.
+- Volume.
+- Media playback.
+- Battery information.
+- Notifications.
+- Privacy indicators.
+
+Active controls should visibly morph into more expressive highlighted
+shapes rather than simply changing icon colour.
+
+Keep the arrangement distinct from stock Android quick settings.
+
+Allow users to enable, disable, reorder and resize control modules.
+
+## 15. Material 3 Expressive visual identity
+
+The interactive prototype establishes the initial Materiux visual
+direction.
+
+Preserve:
+
+- Deep purple-toned backgrounds.
+- Lavender primary accents.
+- Soft pink tertiary accents.
+- Tonal surface hierarchy.
+- Organic and floral clock shapes.
+- Rounded floating panels.
+- Expressive pill-shaped indicators.
+- Soft geometric application icon containers.
+- Asymmetric modular widgets.
+- Large, readable typography.
+- Compact but comfortable spacing.
+
+The reference dark palette includes:
+
+| Role | Colour |
+| --- | --- |
+| Background | `#18151E` |
+| Surface | `#25212E` |
+| Raised surface | `#342D40` |
+| Primary | `#D1BAFF` |
+| Primary container | `#493779` |
+| Tertiary | `#EFB6D2` |
+| Muted text | `#BCB0CB` |
+
+These are reference colours, not mandatory permanent theme values.
+
+Implement semantic design tokens rather than hardcoding colours
+throughout individual QML components.
+
+Support wallpaper-derived dynamic colours and configurable palettes.
+
+Provide light, dark, OLED and high-contrast variants.
+
+Use Material 3 Expressive as a visual and interaction language, not as an
+instruction to reproduce Google's mobile interface.
+
+## 16. Animation and visual continuity
+
+Animations should communicate changes in interface state.
+
+Prioritise:
+
+- Dock retraction and expansion.
+- Dock-to-deck shape morphing.
+- Shared application icon transitions.
+- Workspace indicator morphing.
+- Contextual panel expansion.
+- Spring-based movement.
+- Coordinated opacity transitions.
+- Smooth focus indicators.
+
+Prefer animating compositor-independent shell geometry where possible.
+
+Actual application surface scaling, app-to-icon transitions and
+synchronised compositor animations are optional enhancements requiring
+appropriate compositor support.
+
+Do not sacrifice input responsiveness, battery life or application
+stability for decorative effects.
+
+Provide reduced-motion and disabled-animation settings.
+
+Avoid continuous blur, capture or expensive effects when they are not
+necessary.
+
+## 17. Accessibility and immersive interaction
+
+Gesture navigation is the default, not the only permitted navigation
+method.
+
+Provide configurable alternatives including:
+
+- Optional navigation buttons.
+- Floating accessibility controls.
+- Adjustable edge activation zones.
+- Adjustable gesture thresholds.
+- Haptic feedback.
+- Reduced-motion transitions.
+- One-handed interaction.
+- Keyboard shortcuts.
+- High-contrast themes.
+- Configurable text and interface scaling.
+
+For immersive applications, provide an optional two-stage exit gesture.
+
+The first deliberate edge gesture reveals a system indicator, and the
+second opens navigation.
+
+Ensure the user always has a reliable way to leave an application.
+
+Keyboard interaction must not trigger accidental shell navigation.
+
+Avoid duplicate native and Android keyboards and qualify keyboard
+geometry behaviour.
+
+## 18. Desktop convergence
+
+Retain three available computing profiles.
+
+### Mobile
+
+The default profile.
+
+Focused applications, hidden application dock, gesture navigation and
+contextual desktop functionality.
+
+### Hybrid
+
+Optional advanced window management, including floating, split and
+companion layouts where supported.
+
+Applications should still open focused by default unless otherwise
+configured.
+
+### Desktop
+
+Optimised for larger displays, physical keyboards, mice and trackpads.
+
+May provide persistent docks, traditional window decorations, horizontal
+and vertical tiling, floating windows and desktop shortcuts.
+
+Use responsive layouts and shared shell components rather than creating
+three entirely unrelated interfaces.
+
+Orientation changes alone must not unexpectedly force incompatible
+Android applications into a desktop layout.
+
+Qualify automatic display-based convergence before enabling it by
+default.
+
+## 19. Technical architecture
+
+Implement the visual shell using Quickshell, Qt 6 and QML.
+
+Use Rust for new external integration services where appropriate.
+
+Prioritise Phoc as the initial compositor qualification candidate,
+retaining Catacomb as an alternative until practical evaluation is
+complete.
+
+The compositor is responsible for:
+
+- Actual window geometry.
+- Application focus.
+- Workspace management.
+- Input arbitration.
+- Secure session locking.
+- Global gesture recognition.
+- Supported application surface animations.
+
+Quickshell is responsible for:
+
+- Desktop presentation.
+- Modular widgets.
+- Dock rendering.
+- Gesture Deck rendering.
+- Application launcher.
+- System panels.
+- Workspace presentation.
+- Design tokens.
+- Shell-level animations.
+
+Use standard Wayland protocols wherever practical.
+
+Introduce narrowly scoped compositor adapters, native Qt extensions or
+compositor-side extensions where necessary.
+
+Use capability-aware feature exposure.
+
+Do not simulate real window management by hiding and showing decorative
+QML surfaces.
+
+Do not emulate compositor capabilities that have not been verified.
+
+## 20. Development priorities
+
+### Phase A — Core visual shell
+
+Implement:
+
+- Material 3 Expressive design system.
+- Responsive desktop dashboard.
+- Floating desktop dock.
+- Unified application launcher.
+- Focused application launching.
+- Minimal status area.
+
+### Phase B — Gesture navigation
+
+Implement and qualify:
+
+- Bottom-edge gesture recognition.
+- Touch ownership.
+- Scrolling isolation.
+- Application-to-desktop navigation.
+- Gesture cancellation.
+- Accessible navigation alternatives.
+
+### Phase C — Contextual navigation
+
+Implement:
+
+- Compact contextual dock.
+- Expanded Gesture Deck.
+- Direct application switching.
+- Universal application search.
+- Contextual system controls.
+- Overlay dismissal.
+
+### Phase D — Workspaces
+
+Implement and qualify:
+
+- Real workspace enumeration.
+- Numbered workspace indicators.
+- Workspace overview.
+- Last focused application restoration.
+- Per-window state.
+- Application previews.
+
+### Phase E — Advanced hybrid functionality
+
+Investigate and progressively implement:
+
+- Split-screen.
+- Floating windows.
+- Companion windows.
+- Advanced compositor animations.
+- Desktop convergence.
+
+### Phase F — Hardware and compatibility qualification
+
+Test:
+
+- Pixel 7 Pro touch behaviour.
+- Native Wayland applications.
+- Waydroid applications.
+- Application scrolling.
+- Keyboard interaction.
+- Immersive applications.
+- Rotation.
+- Suspend and resume.
+- Rendering performance.
+- Battery consumption.
+- Accessibility.
+
+Do not delay the essential mobile experience merely because optional
+advanced desktop features are not yet supported.
+
+## 21. Mandatory acceptance criteria
+
+The implementation must demonstrate that:
+
+- Opening an application hides the desktop dock.
+- Focused applications receive maximum practical usable screen area.
+- Applications do not display unnecessary shell decorations.
+- Ordinary scrolling never initiates global shell navigation.
+- Bottom-edge gestures open the correct contextual navigation state.
+- The compact dock expands naturally into the Gesture Deck.
+- Opening contextual overlays does not unnecessarily resize applications.
+- Dismissing an overlay restores application interaction.
+- Applications can be switched directly from the Gesture Deck.
+- Returning to the desktop preserves running application state.
+- Workspace switching restores the appropriate focused application or
+  desktop.
+- Native and Android applications appear in a unified launcher.
+- Advanced layouts remain optional.
+- Unsupported compositor features are not misrepresented.
+- Accessible navigation alternatives remain available.
+
+The interactive prototype shall be treated as the design target, not as
+evidence that the underlying compositor or hardware already supports every
+illustrated feature.
+
+Preserve the prototype's visual identity and interaction hierarchy
+throughout implementation.
+
+Materiux must remain a distinctive custom Linux desktop environment whose
+desktop functionality becomes available precisely when the user requests
+it, without compromising the fullscreen smartphone experience.

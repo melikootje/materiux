@@ -8,14 +8,15 @@ Status: proposed, 2026-12-16. Builds on the foundation decision in
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │ Shell (Quickshell, Qt 6, QML)        shell/                         │
-│   design system · home/launcher · notifications · quick settings    │
-│   lock UI · overview · settings app                                 │
+│   design system · desktop dashboard · dock · Gesture Deck ·         │
+│   launcher · workspace overview · system controls · lock UI ·       │
+│   settings app            (UX: SHELL_UX_SPEC.md)                    │
 ├──────────────────────── D-Bus (documented) ─────────────────────────┤
 │ Rust services (zbus, tokio)          services/                      │
 │   compositor-bridge · apps · android · notifications · theme ·      │
 │   wallpaper · orientation · settings · update · device-status       │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Compositor (Catacomb or Phoc; decided in Milestone 4)  compositor/  │
+│ Compositor (Phoc first, Catacomb the alternative; M4)  compositor/  │
 ├─────────────────────────────────────────────────────────────────────┤
 │ Standard services: systemd, logind, NetworkManager, PipeWire,       │
 │ WirePlumber, BlueZ, UPower, polkit, fprintd, GeoClue, feedbackd,    │
@@ -38,6 +39,11 @@ Rules:
   compositor-bridge service.
 - Secure locking is enforced by the compositor (`ext-session-lock-v1`),
   never an overlay.
+- Applications own the screen, the shell owns the edges
+  ([SHELL_UX_SPEC](SHELL_UX_SPEC.md)): touch ownership is decided by the
+  compositor, never by an invisible fullscreen input-catching overlay, and
+  real window management is the compositor's, never simulated by showing
+  and hiding QML surfaces.
 
 ## 2. Repository layout
 
@@ -64,6 +70,16 @@ compositor fork, if any, is the likely first split).
 - No remote bootstrap scripts; image builds take pinned inputs only.
 
 ## 4. Compositor abstraction
+
+Division of work ([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §19). The compositor
+owns window geometry, focus, workspaces, input arbitration (including the
+bottom-edge activation zone and per-sequence touch ownership, §8), secure
+session locking, global gesture recognition and any application-surface
+animation. The shell (Quickshell) owns presentation: the desktop and its
+widgets, the docks, the Gesture Deck, the launcher, system panels,
+workspace presentation, design tokens and shell-level animation. Features
+are exposed by capability: what the qualified compositor cannot do is
+hidden or shown as unavailable, never emulated.
 
 The shell talks to one D-Bus service, `org.materiux.Compositor1`
 (name provisional), which exposes: toplevel list, app id, activate, close,
@@ -100,6 +116,11 @@ Implications for Milestone 4, to be confirmed on hardware:
   must be measured before choosing.
 - Neither ships shared-element/app-launch animation hooks; coordinated
   transitions require compositor work either way.
+- Phoc is qualified first (SHELL_UX_SPEC §19), Catacomb kept as the
+  alternative until practical evaluation is complete. Added gate for both:
+  edge-gesture input arbitration (a gesture that starts inside an
+  application stays the application's; a bottom-edge gesture is the
+  shell's), measured on the phone.
 
 ## 5. Security notes
 
