@@ -195,3 +195,26 @@ fails if either dependency is dropped, and the image enables
 | Controller address | pass | after `omamobile-bt-addr`, `bluetoothctl show` reports the bootloader's `/chosen/config/bt_addr`, not the 43:89 placeholder |
 | Scan | pass | powered; a 10 s scan lists 15 nearby devices. Pairing not tested |
 | After a restart | pass | `omamobile-bt-addr@hci0` succeeds from udev, `bluetooth` active, address matches; slot B still successful, retry count 1; no failed units except `omamobile-sitd` (no SIM) |
+
+### Run 1, continued: remaining first-boot checks and hardware sweep
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| §3 #3 storage guard | pass | writable partitions: exactly `boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b userdata`; disks sdb, sdc, sdd read-only |
+| §3 #7 manifest, no Omarchy | pass | MANIFEST version ci-50007527047, commit 582b5aca7eee; `pacman -Qq` matches for omarchy/hypr/aquamarine: 0 |
+| §3 #8 kernel and modules | pass | `uname -r` = MANIFEST kernel = the one directory in /usr/lib/modules; 84 modules loaded |
+| §3 #6 owner password | not run | the owner sets it (`sudo passwd meliko`) |
+| §3 #10 back to Android | not run | not needed yet; slot A is stock and successful |
+| Sound card | pass (mics only) | no card at boot: by design the amplifier driver is blacklisted until a speaker service loads it. `omamobile-audio-mics` (both amplifiers muted) brings up `aoc-snd-card`; amplifier Digital PCM Volume 0 |
+| Microphones | pass | UCM HiFi, `arecord` 3 s from EP1 capture: 144000 frames per channel, real signal on both (about -57 dBFS in a quiet room); routing reset afterwards |
+| Speakers | not run | `omamobile-speaker-protection` stays off: Omamobile enables it only after the attended C8/C9 listening procedure on the phone. Its firmware digest from this factory image (CP4A.261205.008.B2) equals the verified one (`cheetah 5d457a3d…`, reference phone, CP2A) |
+| Haptics | pass (driver) | `cs40l26_vibra` advertises FF_RUMBLE; a 300 ms effect uploaded and played without error. Not confirmed by touch |
+| Sensors | pass | proxy finds accel, light, proximity, compass, gyro. Raw accelerometer (`omamobile-usf --type 1`) reads about (-0.36, 0.23, 9.80) m/s²: phone flat face-up, so orientation "undefined" is correct; gyroscope 120.5 Hz, interval sd 0.007 ms, 0 dropped. Light 0 lux and proximity far not exercised |
+| Battery, charging | pass (read) | `max170xx_battery` 100 % charging, `max77759-charger` online over USB |
+| Display | present | DRM `card2-DSI-1`, backlight `1c2c0000.dsi.0`; headless image, nothing drawn yet (M4) |
+| GNSS | not run | Location is off by default (the owner's switch, `omamobile-gnss on`); a fix needs open sky |
+| Thermal | pass (read) | CPU clusters, GPU, ISP, TPU 47-50 °C idle while charging |
+
+The image now enables `omamobile-audio-mics` too, so the microphones work
+at boot with the speakers muted; enabling speaker protection later takes
+over from it (its `ConditionPathExists`).

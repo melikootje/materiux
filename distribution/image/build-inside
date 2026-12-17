@@ -99,7 +99,7 @@ CONF
 install -Dm644 /etc/pacman.d/mirrorlist "$T/etc/pacman.d/mirrorlist"
 
 say "Services and defaults"
-systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service bluetooth.service materiux-firstboot.service >/dev/null 2>&1
+systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service bluetooth.service omamobile-audio-mics.service materiux-firstboot.service >/dev/null 2>&1
 # systemd-firstboot asks on the console, which a headless phone has none of
 # (status 208/STDIN on the first physical boot); materiux-firstboot sets
 # hostname, time zone and locale from the installer's answers instead.
