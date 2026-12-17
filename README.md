@@ -15,6 +15,7 @@ being set up; nothing has been run on a device. The name is provisional.
 | [FOUNDATION_EVALUATION](docs/FOUNDATION_EVALUATION.md) | DanctNIX vs Kupfer vs Catacomb builder vs ALARM; fork vs independent foundation |
 | [adr/0001-foundation](docs/adr/0001-foundation.md) | The proposed decision |
 | [HARDWARE_PROVENANCE](docs/HARDWARE_PROVENANCE.md) + [inventory.yaml](provenance/inventory.yaml) | What comes from where, under which licence |
+| [M3_DEVICE_TEST_PLAN](docs/M3_DEVICE_TEST_PLAN.md) | What must exist, recovery preparation and the checks for the first boot on the phone (not run) |
 | [KERNEL_AUDIT](docs/KERNEL_AUDIT.md) + [kernel-commits.tsv](provenance/kernel-commits.tsv) | The pinned kernel: history against mainline, licences, configuration baseline, findings |
 | [PACKAGE_COMPATIBILITY_MATRIX](docs/PACKAGE_COMPATIBILITY_MATRIX.md) | Omamobile packages vs current ALARM |
 | [HARDWARE_PORTING_PLAN](docs/HARDWARE_PORTING_PLAN.md) | How the hardware gets imported and decoupled |

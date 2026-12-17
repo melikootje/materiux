@@ -95,9 +95,9 @@ Import: done, with history (687 + 16 upstream commits), recorded in
 | C3 setup-system wording | done |
 | C4 no `[omamobile]` repo in the device package | done; tests assert it |
 | C5 IMS identity strings | done; **needs re-validation on a network** |
-| C6 first-boot service | not started (M3) |
+| C6 first-boot service | done: `materiux-firstboot` (keyring, host keys, owner account by SSH public key; passwords refused in the answers file). Not run on a device |
 | C7 splash artwork | done: `distribution/splash/make-splash` (original, drawn by code); Omarchy's logo path removed from `bin/omamobile initramfs`. Seen only as a rendered preview, not on the panel |
-| C8 rootfs package lists | not started (M3, image builder) |
+| C8 rootfs package lists | done: `distribution/image/packages.headless`, `tools/build-image`; the forbidden-package check runs on every CI image build |
 | C9 package identities | done by `tools/omamobile-rename`; on-disk paths, unit names and `linux-omamobile` deliberately unchanged |
 
 Built in CI run 49916133035 (GitHub `ubuntu-24.04-arm`, makepkg with each package's own

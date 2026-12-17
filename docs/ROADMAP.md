@@ -54,11 +54,20 @@ user's machine), NetworkManager, SSH over USB, diagnostics, installer and
 recovery tooling. No Omarchy, Hyprland or Aquamarine anywhere in the image
 manifest. Exit: headless acceptance table **on device**.
 
-Progress (built in CI, nothing on a device): release boot files for cheetah
-(initramfs with verified Alpine packages and our own splash, dtbo,
-overlays), packaged in `materiux-device-cheetah`. Open: C6 first-boot
-service, C8 image package lists and image builder, kernel fragment K2/K3,
-and everything that needs the phone.
+Progress (built in CI, nothing on a device):
+- release boot files for cheetah (initramfs with verified Alpine packages
+  and our own splash, dtbo, overlays), packaged in `materiux-device-cheetah`;
+- headless root image (`tools/build-image`, C8; CI run 49949212947): 355 packages, none from
+  Omarchy, Hyprland, Aquamarine or Omamobile's UI, checked on every build;
+  SSH by key only;
+- first-boot service (`materiux-firstboot`, C6);
+- kernel hardening K2/K3 staged, not built
+  (`distribution/kernel/release-hardening.config`);
+- [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md).
+
+Open before a first boot: slot-B boot images built in CI, and an installer
+that writes only slot B and userdata. Open after: a firewall policy, the
+signed `[materiux]` repository (key ceremony), and every on-device check.
 
 ## M4 — Compositor qualification
 
