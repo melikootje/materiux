@@ -62,14 +62,14 @@ say "Slot-B boot images (development: AVB footers with AOSP's public test key)"
 # Packed inside the image root by the image's own materiux-boot-update, from
 # the installed kernel package and the device package's boot files: the same
 # bytes the phone would pack itself. No owner SSH key in the ramdisk: the
-# installer adds it.
+# installer adds it. Output outside /tmp: arch-chroot mounts a fresh tmpfs there.
 desc=$T/usr/share/omamobile/device.conf
 code=$(sed -n 's/^CODENAME=\([a-z0-9]*\)$/\1/p' "$desc")
 [[ $code == "$DEVICE" ]] || die "the installed descriptor is for ${code:-nothing}, not $DEVICE"
 mapfile -t ovl < <(sed -n 's/^DTB_OVERLAYS="\(.*\)"$/\1/p' "$desc" | tr ' ' '\n' | grep -v '^$')
 args=(--descriptor /usr/share/omamobile/device.conf --kernel "/usr/lib/modules/$rel/vmlinuz"
       --dtbs "/usr/lib/modules/$rel/dtbs" --dtbo "/usr/lib/omamobile/$code/dtbo.img"
-      --initramfs "/usr/lib/omamobile/$code/initramfs.cpio.lz4" --out /tmp/boot-images
+      --initramfs "/usr/lib/omamobile/$code/initramfs.cpio.lz4" --out /var/lib/materiux-build/boot-images
       --avb-key /usr/share/omamobile-boot-update/avb/testkey_rsa4096.pem)
 ((${#ovl[@]} == 0)) || args+=(--overlays "/usr/lib/omamobile/$code/overlays")
 arch-chroot "$T" /usr/lib/omamobile-boot-update/omamobile-boot-images "${args[@]}" >/var/log/boot-images.log 2>&1 ||
@@ -78,10 +78,10 @@ mkdir -p /out/boot-images
 read -ra bimgs <<<"$(sed -n 's/^BOOT_IMAGES="\(.*\)"$/\1/p' "$desc")"
 ((${#bimgs[@]})) || die "the descriptor names no BOOT_IMAGES"
 for i in "${bimgs[@]}"; do
-  [[ -s $T/tmp/boot-images/$i.img ]] || die "no $i.img from omamobile-boot-images"
-  cp "$T/tmp/boot-images/$i.img" /out/boot-images/
+  [[ -s $T/var/lib/materiux-build/boot-images/$i.img ]] || die "no $i.img from omamobile-boot-images"
+  cp "$T/var/lib/materiux-build/boot-images/$i.img" /out/boot-images/
 done
-rm -rf "$T/tmp/boot-images"
+rm -rf "$T/var/lib/materiux-build"
 (cd /out/boot-images && sha256sum ./*.img > SHA256SUMS && sed 's/^/    /' SHA256SUMS)
 
 say "pacman.conf"
