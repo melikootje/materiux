@@ -9,7 +9,8 @@ arch=(aarch64)
 url="https://github.com/melikootje/materiux"
 license=(MIT Apache-2.0)
 depends=(bash systemd util-linux  i2c-tools
-         python)  # omamobile-charger-mode
+         python   # omamobile-charger-mode
+         bluez bluez-utils)  # bluetoothd; btmgmt for omamobile-bt-addr
 # Keep CPIF and its link driver behind the modem's guarded startup.
 provides=(materiux-modem-policy materiux-sitd-policy)
 # The suspend-verified declaration holds only with sitd's internet bearer

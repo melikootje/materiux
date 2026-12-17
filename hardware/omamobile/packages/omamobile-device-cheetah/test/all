@@ -84,6 +84,15 @@ cp "$tmp/devinfo" "$tmp/devinfo.orig"
 cmp -s "$tmp/devinfo" "$tmp/devinfo.orig" || fail "a refused write writes nothing"
 pass "bootctl writes 3.19 (one byte), refuses 3.20"
 
+# Every BlueZ tool a script here calls comes from a declared dependency
+# (the M3 image has no desktop list to pull BlueZ in by accident).
+deps=$(sed -n '/^depends=(/,/)/p' PKGBUILD)
+if grep -q btmgmt bin/omamobile-bt-addr; then
+  grep -qw bluez-utils <<<"$deps" || fail "btmgmt's package (bluez-utils) is a dependency"
+fi
+grep -qw bluez <<<"$deps" || fail "bluetoothd's package (bluez) is a dependency"
+pass "BlueZ tools the scripts call are dependencies"
+
 # Materiux (porting plan C4): the device package carries no repository
 # setup, and the image trusts only Arch Linux ARM and [materiux].
 [[ ! -e omamobile-device-cheetah.install && ! -e etc/omamobile-mirrorlist ]] || fail "no repository setup in the device package"

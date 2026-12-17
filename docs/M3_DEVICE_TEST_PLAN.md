@@ -179,3 +179,19 @@ The new bootctl runs on the phone as a static musl build in
 `/usr/local/bin` until the image carries `omamobile-device-cheetah`
 pkgrel 2; remove it then. Full-partition copies before and after the write
 are kept with the radio backup, off the repository.
+
+**Bluetooth: fixed.** `omamobile-bt-addr` failed with "hci0 never finished
+its setup" because BlueZ was not in the image at all: Omamobile got
+`bluez`/`bluez-utils` through Omarchy's desktop package list, which the
+headless M3 image does not install, and the script's `btmgmt` errors went
+to /dev/null. `materiux-device-cheetah` now depends on `bluez` and
+`bluez-utils`, the script says when `btmgmt` is missing, the package test
+fails if either dependency is dropped, and the image enables
+`bluetooth.service` (BLUETOOTH-PLAN: on by default).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| BlueZ on the phone | done by hand | `bluez`/`bluez-utils` 5.88-1 from Arch Linux ARM, installed by pacman from its cache (repository signatures checked); the next image carries them through the dependency |
+| Controller address | pass | after `omamobile-bt-addr`, `bluetoothctl show` reports the bootloader's `/chosen/config/bt_addr`, not the 43:89 placeholder |
+| Scan | pass | powered; a 10 s scan lists 15 nearby devices. Pairing not tested |
+| After a restart | pass | `omamobile-bt-addr@hci0` succeeds from udev, `bluetooth` active, address matches; slot B still successful, retry count 1; no failed units except `omamobile-sitd` (no SIM) |
