@@ -31,6 +31,7 @@ after the merge). Summary, by porting plan item
 | C5 | Modem: IMS identity strings name Materiux (**not yet re-validated on a network**) |
 | C9 | Package identities `omamobile-*` → `materiux-*` (by `tools/omamobile-rename`) |
 | – | libfprint: neutral driver name; `pkgrel` 2.1 so ALARM's build cannot replace it |
+| M3 | `tools/alpine-fetch.py` written by Materiux (Omamobile's was not imported): the initramfs's Alpine packages come only from `tools/alpine.lock`, made with `--lock`, which verifies the APKINDEX signatures with the pinned minirootfs's keys and each package's control hash; builds check every file's SHA-256 |
 
 Not changed yet (tracked): on-disk paths and unit names (`/usr/lib/omamobile`,
 `/etc/omamobile`, `omamobile-*.service`); the kernel package name
