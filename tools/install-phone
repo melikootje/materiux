@@ -404,9 +404,11 @@ if grep -qE '^(\./)?root/\.ssh/authorized_keys$' <<<"$listing"; then
 fi
 mkdir -p "$rdir"
 extra=$rdir/extra
-install -d -m 755 "$extra/root" && install -d -m 700 "$extra/root/.ssh" &&
-  install -m 600 "$keys_file" "$extra/root/.ssh/authorized_keys" &&
-  find "$extra" -exec touch -h -d @0 {} + || die "can't stage the key for the initramfs"
+if ! { install -d -m 755 "$extra/root" && install -d -m 700 "$extra/root/.ssh" &&
+       install -m 600 "$keys_file" "$extra/root/.ssh/authorized_keys" &&
+       find "$extra" -exec touch -h -d @0 {} +; }; then
+  die "can't stage the key for the initramfs"
+fi
 (cd "$extra" && find . -mindepth 1 | sort | cpio -o -H newc --owner=0:0 --quiet --reproducible) > "$rdir/extra.cpio" ||
   die "cpio couldn't pack the key"
 cat "$vdir/shipped.cpio" "$rdir/extra.cpio" | lz4 -l -9 -q > "$rdir/initramfs.cpio.lz4" || die "lz4 failed"
@@ -456,7 +458,7 @@ echo
 answer=$(ask "Type the phone's codename ($CODENAME) to go ahead")
 [[ $answer == "$CODENAME" ]] || die "not confirmed; nothing was written"
 
-((dry)) && say "Dry run: printing the commands instead of running them" || say "Flashing"
+if ((dry)); then say "Dry run: printing the commands instead of running them"; else say "Flashing"; fi
 for p in $BOOT_IMAGES; do flash "${p}_b" "${image_file[$p]}"; done
 flash userdata "$sparse"
 run --set-active=b

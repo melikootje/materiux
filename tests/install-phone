@@ -155,9 +155,9 @@ pass "boot, init_boot, vendor_boot and dtbo are written as built"
 simg2img "$t/flashed/userdata" "$t/ud.img"
 debugfs -R "cat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null > "$t/fb.conf"
 "$root/packages/materiux-firstboot/materiux-firstboot" --check "$t/fb.conf" >/dev/null || fail "firstboot.conf in userdata is not valid"
-grep -qx "USER=owner" "$t/fb.conf" && grep -qx "SSH_AUTHORIZED_KEY=$(cat "$t/key.pub")" "$t/fb.conf" &&
-  grep -qx "HOSTNAME=materiux" "$t/fb.conf" && grep -qx "TIMEZONE=Europe/Amsterdam" "$t/fb.conf" &&
-  grep -qx "LOCALE=C.UTF-8" "$t/fb.conf" || fail "firstboot.conf: $(cat "$t/fb.conf")"
+for l in USER=owner "SSH_AUTHORIZED_KEY=$(cat "$t/key.pub")" HOSTNAME=materiux TIMEZONE=Europe/Amsterdam LOCALE=C.UTF-8; do
+  grep -qxF "$l" "$t/fb.conf" || fail "firstboot.conf lacks $l: $(cat "$t/fb.conf")"
+done
 ! grep -qiE 'pass|secret|token|pin' "$t/fb.conf" || fail "firstboot.conf holds a secret-looking key"
 debugfs -R "stat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null | grep -qE 'Mode: +0600' || fail "firstboot.conf is not mode 0600"
 debugfs -R "cat /root/.ssh/authorized_keys" "$t/ud.img" 2>/dev/null | cmp -s - "$t/key.pub" || fail "root's authorized_keys"
@@ -173,7 +173,9 @@ open(sys.argv[2], "wb").write(img[o:o + rd])
 PY
 lz4 -dc "$t/rd.out" > "$t/rd.cpio"
 mkdir -p "$t/rdx" && (cd "$t/rdx" && cpio -id --quiet < "$t/rd.cpio")
-cmp -s "$t/rdx/root/.ssh/authorized_keys" "$t/key.pub" && [[ -f $t/rdx/init ]] || fail "the ramdisk: $(cd "$t/rdx" && find .)"
+if ! cmp -s "$t/rdx/root/.ssh/authorized_keys" "$t/key.pub" || [[ ! -f $t/rdx/init ]]; then
+  fail "the ramdisk: $(cd "$t/rdx" && find .)"
+fi
 pass "vendor_kernel_boot's ramdisk keeps /init and gains root's authorized_keys"
 [[ -z $(find "$work" -mindepth 1 ! -name .lock) ]] || fail "left behind in the work directory: $(ls -A "$work")"
 pass "the work directory is emptied (the copies held the answers)"
