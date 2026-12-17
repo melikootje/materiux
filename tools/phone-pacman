@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Install Arch Linux ARM packages on the phone while it has no internet of
+# its own (no Wi-Fi yet): this machine downloads the current repository
+# databases and the packages, the phone's pacman checks every package's
+# signature against its keyring and installs.
+#
+#   tools/phone-pacman PKG...     upgrade the system and install PKG...
+#   tools/phone-pacman            upgrade the system only
+#
+# A full upgrade goes with every install, as Arch requires (no partial
+# upgrades). Packages not in the repositories (linux-omamobile, materiux-*)
+# are left alone. Downloads are kept in out/pkgcache/phone/.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+
+addr=$(cat out/ssh/phone-addr)
+ssh_opts=(-o UserKnownHostsFile=out/ssh/known_hosts -o BatchMode=yes)
+# shellcheck disable=SC2029 # the commands are built here on purpose, names validated below
+phone() { ssh "${ssh_opts[@]}" "root@$addr" "$@"; }
+for p in "$@"; do
+    [[ $p =~ ^[A-Za-z0-9@._+-]+$ ]] || { echo "phone-pacman: not a package name: $p" >&2; exit 2; }
+done
+pkgs=$*
+cache=out/pkgcache/phone
+mkdir -p "$cache"
+
+mirror=$(phone "sed -n 's/^Server *= *//p' /etc/pacman.d/mirrorlist | head -1")
+# shellcheck disable=SC2016 # $arch and $repo are pacman's placeholders, literally
+[[ $mirror == http*'$arch/$repo' ]] || { echo "phone-pacman: unexpected mirror: $mirror" >&2; exit 1; }
+# shellcheck disable=SC2016
+base=${mirror%'$arch/$repo'}aarch64
+
+echo "== databases from $base"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for repo in core extra alarm; do
+    curl -fsSL --retry 3 -o "$tmp/$repo.db" "$base/$repo/$repo.db"
+done
+scp -q "${ssh_opts[@]}" "$tmp"/{core,extra,alarm}.db "root@[$addr]:/var/lib/pacman/sync/"
+
+echo "== resolving on the phone"
+mapfile -t urls < <(phone "pacman -Sup --needed --noconfirm $pkgs" | grep -E '^https?://')
+echo "${#urls[@]} package(s)"
+
+for url in "${urls[@]}"; do
+    f=${url##*/}
+    [[ -s $cache/$f && -s $cache/$f.sig ]] && continue
+    curl -fsSL --retry 3 -o "$cache/$f.part" "$url" && mv "$cache/$f.part" "$cache/$f"
+    curl -fsSL --retry 3 -o "$cache/$f.sig" "$url.sig"
+done
+
+if ((${#urls[@]})); then
+    files=()
+    for url in "${urls[@]}"; do f=${url##*/}; files+=("$cache/$f" "$cache/$f.sig"); done
+    scp -q "${ssh_opts[@]}" "${files[@]}" "root@[$addr]:/var/cache/pacman/pkg/"
+fi
+
+echo "== installing on the phone"
+phone "pacman -Su --needed --noconfirm $pkgs"
