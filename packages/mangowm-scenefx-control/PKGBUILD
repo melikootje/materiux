@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: Materiux contributors
+#
+# M4 qualification build only (docs/M4_COMPOSITOR_QUALIFICATION.md), never in
+# an image. tag 0.19.17 with SceneFX, the control for wl-only: same version, same wlroots
+# Installed under /opt/mangowm-scenefx-control so it sits beside ALARM's signed mangowm without
+# replacing it; run as /opt/mangowm-scenefx-control/bin/mango -c <config>.
+pkgname=mangowm-scenefx-control
+pkgver=0.19.17
+_commit=4db4d714e1cdf0f6e1dbe5852b7ce045c9fceb9d
+pkgrel=1
+pkgdesc='MangoWM Wayland compositor, M4 qualification build (tag 0.19.17 with SceneFX, the control for wl-only: same version, same wlroots)'
+arch=(aarch64)
+url='https://github.com/mangowm/mango'
+license=(GPL-3.0-only)
+depends=(wlroots0.20 wayland libinput libxkbcommon libdrm pixman pcre2 cjson pango cairo libglvnd libxcb xcb-util-wm xorg-xwayland glib2 glibc scenefx)
+makedepends=(meson ninja wayland-protocols pkgconf git)
+source=("mango-$_commit.tar.gz::https://github.com/mangowm/mango/archive/$_commit.tar.gz")
+sha256sums=('86108cdf5db7ba811cee380eeec62421169fd0548be4155396fd06526a6d8e82')
+
+build() {
+  # sysconfdir outside the prefix: mango's meson.build calls .length() on a
+  # string when it is inside, which meson rejects
+  arch-meson "mango-$_commit" build --prefix=/opt/$pkgname --sysconfdir=/etc/$pkgname -D xwayland=enabled
+  meson compile -C build
+}
+
+check() {
+  ./build/mango -v 2>&1 | tee /dev/stderr | grep -q "0.19.17"
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir" --no-rebuild
+  install -Dm644 "mango-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  rm -rf "$pkgdir/usr/lib/systemd" "$pkgdir/usr/share/wayland-sessions" "$pkgdir/usr/share/xdg-desktop-portal" 2>/dev/null || true
+}

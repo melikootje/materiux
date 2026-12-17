@@ -1,0 +1,108 @@
+
+== build: mango 0.19.17(release)  wlroots: libwlroots-0.20.so
+libwlroots-0.20.so  scenefx: none
+
+== CmaFree idle (no compositor): 207576 kB
+Running as unit: m4-mango.service; invocation ID: e619bfcff04948c38757b640cd300fc0
+
+== running: pid 15149, display wayland-0, ipc mango-15149.sock; config errors: 0
+
+== renderer
+/usr/lib/libgallium-26.3.2-arch1.1.1.materiux1.so
+      7 /dev/dri/card2
+      7 /dev/dri/renderD128
+DSI-1 "(null) (null) (DSI-1)"
+    1440x3120 px, 120.000000 Hz (preferred, current)
+  Transform: normal
+  Scale: 3.500000
+
+== allocation errors: 0 at start
+
+== allocation errors: 0 after 60 s idle
+
+== memory: VmRSS:	 66884 kB, CmaFree 189872 kB
+
+== two windows, monocle
+    2 m4-app2 tags [1] focused True visible True 0 0 411 x 891
+    1 m4-app tags [1] focused False visible True 0 0 411 x 891
+
+== activate m4-app (focusid client,1)
+{"success":true}
+    2 m4-app2 tags [1] focused False visible True 0 0 411 x 891
+    1 m4-app tags [1] focused True visible True 0 0 411 x 891
+
+== move m4-app2 to tag 2 (tagsilent,2 client,2)
+{"success":true}
+    2 m4-app2 tags [2] focused False visible False 0 0 411 x 891
+    1 m4-app tags [1] focused True visible True 0 0 411 x 891
+
+== switch to tag 2 (view,2)
+{"success":true}
+    2 m4-app2 tags [2] focused True visible True 0 0 411 x 891
+    1 m4-app tags [1] focused False visible False 0 0 411 x 891
+
+== desktop: empty tag 4 (view,4)
+{"success":true}
+    2 m4-app2 tags [2] focused False visible False 0 0 411 x 891
+    1 m4-app tags [1] focused False visible False 0 0 411 x 891
+
+== layout tile, then monocle, on tag 1
+{"success":true}
+{"success":true}
+    2 m4-app2 tags [2] focused False visible False 0 0 411 x 891
+    1 m4-app tags [1] focused True visible True 0 0 411 x 891
+{"success":true}
+
+== back together on tag 1
+{"success":true}
+{"success":true}
+    2 m4-app2 tags [1] focused False visible True 0 0 411 x 891
+    1 m4-app tags [1] focused True visible True 0 0 411 x 891
+
+== tags
+{"all_tags":[{"monitor":"DSI-1","tags":[{"index":1,"is_active":true,"is_urgent":false,"layout":"M","client_count":2},{"index":2,"is_active":false,"is_urgent":false,"layout":"M","client_count":0},{"index":3,"is_active":false,"is_urgent":false,"layout":"M","client_count":0},{"index":4,"is_active":fals
+
+== edge strip
+    2 m4-app2 tags [1] focused False visible True 0 0 411 x 891
+    1 m4-app tags [1] focused True visible True 0 0 411 x 891
+{"layers":[{"monitor":"DSI-1","layer":"overlay","name":"materiux-edge"}]}
+
+== lock: ownership, takeover, fail closed, recovery (locktest.sh)
+shot 0-unlocked rc=0 51283
+A alive: yes
+ DEBUG qml: m4-lock secure: true
+shot 1-locked rc=0 44459
+second locker (swaylock) rc=2
+2026-12-17 21:54:25 - [swaylock/main.c:244] Failed to lock session -- is another lockscreen running?
+second lock+unlock client rc=124
+ DEBUG qml: m4-lock secure: false
+ DEBUG qml: m4-lock unlocking
+shot 2-after-second-client rc=0 44459
+A alive: yes
+/home/meliko/m4/locktest.sh: line 6: 15555 Killed                     qs -p /home/meliko/m4/lock/shell.qml > $D/lockA.log 2>&1
+shot 3-after-kill rc=0 24503
+recovery client rc=124
+ DEBUG qml: m4-lock secure: true
+ DEBUG qml: m4-lock unlocking
+ DEBUG qml: m4-lock secure: false
+shot 4-after-recovery rc=0 52148
+
+== lock: one-window capture
+    unlocked: rc=0 7710 bytes
+ DEBUG qml: m4-lock secure: true
+    LOCKED:   rc=0 7710 bytes
+
+== lock: IPC while locked
+{"success":true}
+    spawn ran while locked
+    output while locked after IPC: 45265 bytes
+
+== lock: suspend and resume
+    suspend success 3 -> 3
+    after resume 0: 25259 bytes
+    after resume 1: 45265 bytes
+    after resume 2: 45265 bytes
+    recovery unlock seen: 1
+
+== end: allocation errors 0, VmRSS:	 70628 kB
+    watch events: 34 lines

@@ -1,0 +1,8 @@
+# M4 Sway test session: fullscreen-first (tabbed, no title bars), no bindings
+output DSI-1 scale 3.5
+workspace_layout tabbed
+default_border none
+default_floating_border none
+font pango:sans 0.1
+titlebar_padding 1
+xwayland disable

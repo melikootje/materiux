@@ -303,7 +303,7 @@ borders, gaps, radius, blur, shadows, animations or bindings, and
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Rendering | pass, with errors | 1440x3120@120 on our `libgallium`. scenefx logs `DRM_IOCTL_MODE_CREATE_DUMB failed: Cannot allocate memory` / "Failed to create effect framebuffers" continuously, even idle (401 → 558 lines in about 90 s, effects off). Nothing visible yet; cause not known; open before selection |
+| Rendering | pass, with errors | 1440x3120@120 on our `libgallium`. scenefx logs `DRM_IOCTL_MODE_CREATE_DUMB failed: Cannot allocate memory` / "Failed to create effect framebuffers" on frames it draws, effects off. Correction: an earlier version said "even idle"; the controlled rerun below shows no new errors while nothing is drawn (6 → 6 over 60 s) and growth only with drawing. Cause found below |
 | Lock: exclusive ownership | pass | `swaylock` refused; a second Quickshell lock never became secure, and its unlock changed nothing |
 | Lock: fail closed | pass | lock client killed: the screen goes dark grey (`locked_bg`), with no content |
 | Lock: recovery | finding | as on Sway: a new ordinary client takes the dead lock and unlocks |
@@ -369,3 +369,213 @@ mobile-shaped defaults (monocle, per-tag layouts, the touch-sequence
 ownership the strip needs) and has the richer event IPC. Before choosing:
 explain the scenefx allocation errors, and run the attended touch,
 Waydroid and resource tests on both.
+
+## MangoWM wl-only: SceneFX removed (2026-12-17)
+
+**Source.** Branch `wl-only` at **`a9ee2fb8e04d861f1b1fbf54850cad6084796c36`**
+(2026-12-17, "bump version to 0.19.17"), archive SHA-256
+`48b3356d…ee14acc`. It is a long-lived branch kept alongside `main`:
+against the `0.19.17` tag (`4db4d714`) it differs in 45 files (+237,
+−1349), which is the SceneFX removal (blur, shadows, rounded corners and
+their options). Everything this qualification uses is present, unchanged:
+session lock (`src/manage/misc.c`, identical lock code), layer shell, both
+foreign-toplevel protocols, image capture, input-method, virtual keyboard,
+output management, `ext-workspace`, `mmsg` (`focusid`, `watch`), monocle
+and `monocle_tab_mode`. The config keys it no longer knows are
+`border_radius`, `monocle_no_radius`, `blur`, `blur_layer` and `shadows`.
+An unknown key makes MangoWM show a `mangonag` error bar, which reserves
+116 px and shrank windows to 775 px. So the test config is split:
+`tests/m4/mango/config.conf` (common) and `config-scenefx.conf` (common
+plus the SceneFX keys, all off).
+
+**Packages** (PC arm64 builder, `tools/build-packages`, 298 s for both,
+`tools/check-built-packages` ok). Each installs under `/opt/<name>`, beside
+ALARM's signed `mangowm`, and is installed only with the one-transaction
+override:
+- `packages/mangowm-wlonly`, 0.19.17-1: the wl-only commit above. Package
+  SHA-256 `cead63b5…a5bec`.
+- `packages/mangowm-scenefx-control`, 0.19.17-1: the `0.19.17` tag with
+  SceneFX, the **control**. Archive SHA-256 `86108cdf…26a6d8e82`, package
+  SHA-256 `a5b9f2b5…a62a5bec`.
+
+Upstream's `meson.build` fails when `sysconfdir` is inside the prefix (it
+calls `.length()` on a string), so the packages use `/etc/<name>`.
+
+**Isolating the cause.** All three builds link the same
+`/usr/lib/libwlroots-0.20.so` (ALARM `wlroots0.20 0.20.2-1`) and run with
+the same Mesa, config and suite (`tests/m4/mango-suite.sh`). That gives
+two comparisons:
+- wl-only against the control: same version and wlroots, SceneFX alone
+  differs.
+- The control against ALARM's 0.19.15: SceneFX in both, MangoWM
+  0.19.15 → 0.19.17 differs.
+
+| Build | SceneFX | Errors, start → 60 s idle → end of suite | RSS start / end | Config errors |
+| --- | --- | --- | --- | --- |
+| ALARM 0.19.15 | 0.5 | 6 → 6 → 228 | 75 / 81 MB | 0 |
+| control 0.19.17 | 0.5 | 6 → 6 → 237 | 75 / 80 MB | 0 |
+| wl-only 0.19.17 | none | **0 → 0 → 0** | 67 / 71 MB | 0 |
+
+The errors follow SceneFX, not the MangoWM version or wlroots.
+
+**Cause, established.**
+1. On every render pass, SceneFX 0.5 (`render/fx_renderer/fx_pass.c`
+   `fx_render_pass_init_offscreen_buffers`) allocates five full-output
+   buffers (blur, two effect buffers, two optimised-blur buffers). It
+   takes them from `output->allocator`, the output's scanout allocator,
+   although they are only ever drawn into.
+2. Here that allocator is GBM on `card2` (`gs-decon`). Mesa's kmsro turns
+   those allocations into dumb buffers, which `gs-decon` takes with
+   `drm_gem_dma` from `display_pool`: reusable CMA, `size 0x05c00000` =
+   92 MiB.
+3. Measured with no compositor running (`DRM_IOCTL_MODE_CREATE_DUMB`,
+   1440x3120x32, 17,973,248 bytes each): **4 buffers fit; the 5th fails
+   with `ENOMEM`**.
+4. With the compositor's own scanout buffers in the pool, SceneFX's set
+   of five can never be complete. One allocation fails, SceneFX frees the
+   others (`fx_offscreen_buffers_destroy`) and starts again on the next
+   frame. Hence one burst of errors per drawn frame, and none while idle.
+
+Not a Mesa or GPU fault, and not to be silenced. Fixes, in order of
+preference:
+- use wl-only;
+- have SceneFX allocate from the renderer's allocator (an upstream
+  change);
+- enlarge `display_pool` (a kernel DTS decision with its own memory
+  cost).
+
+The pool's size also bounds every compositor: four full-screen scanout
+buffers in all. A second output or rotation reallocation will have to fit
+in that.
+
+**Suite results.** Same tests as 0.19.15, as the user `meliko`:
+
+| Check | wl-only | control | ALARM 0.19.15 |
+| --- | --- | --- | --- |
+| Rendering on our Mesa | pass, no errors | errors | errors |
+| Monocle, two windows | 411x891 at (0,0), stable | same | same |
+| mmsg: enumerate, `focusid`, `tagsilent`, `view`, membership, empty-tag desktop, `setlayout`, `watch` | pass (34 events) | pass | pass |
+| Edge strip | windows unchanged | same | same |
+| Exclusive lock (`swaylock` refused, second client not secure) | pass | pass | pass |
+| Fail closed after `SIGKILL` | pass (dark background) | pass | pass |
+| Takeover of a dead lock | **finding**: any client | same | same |
+| One-window capture while locked | **FAIL** | FAIL | FAIL |
+| `mmsg dispatch spawn` while locked | runs | runs | runs |
+| Synthetic keys (`wtype 4711`) while locked | **reach the lock surface** | not run | not run |
+| Suspend while locked | pass in the first run (dark, then lock surface) | **not valid**, see below | **not valid** |
+
+**Wi-Fi breaks after repeated s2idle (hardware finding).**
+- The third `rtcwake -m freeze` of the day (21:52) left brcmfmac failing
+  every command with `-5` and then `-12`. Wi-Fi dropped ("ssid not
+  found"), and every later suspend aborted
+  (`brcmfmac 0000:01:00.0: pci_pm_suspend returns -12`).
+- The suspend lines in the second wl-only run, the control and the ALARM
+  runs are therefore **not** results, since no suspend happened.
+- `modprobe -r brcmfmac; modprobe brcmfmac` restored Wi-Fi.
+- This belongs to the suspend work (SUSPEND-PLAN), not to the compositor.
+
+## Session-lock compliance
+
+| Requirement | Sway 1.12 | MangoWM (all builds) | Catacomb 1.5.0 |
+| --- | --- | --- | --- |
+| `locked` only after a locked frame was presented on all outputs (protocol: "must not be sent until a new 'locked' frame has been presented on all outputs") | **no**: `sway/lock.c:301` sends it in the new-lock handler | **no**: `misc.c` sends it in the new-lock handler, beside enabling `locked_bg` | yes (source: after a rendered frame) |
+| No transparent lock | no such option | `allow_lock_transparent` must stay 0 (Materiux config sets it) | no such option |
+| Exclusive lock | pass | pass | **fail** |
+| Fail closed | pass | pass | pass |
+| Authorised recovery after a crash | no: any client takes over ("Replacing abandoned lock") | no | no |
+| New capture refused while locked | no (one-window capture served) | no | not tested |
+| Existing capture sessions cancelled at lock | not handled in source; not tested (no persistent capture tool on the phone) | not handled (`handle_new_foreign_toplevel_capture_request` has no lock check) | not tested |
+| Synthetic input refused while locked | no (`wtype` reaches the lock) | no | not tested |
+| IPC state changes refused while locked | not tested | no (`spawn`, `view` run) | n/a (no window IPC) |
+
+No compositor tested meets the lock gate unchanged. Each "no" above is a
+patch Materiux needs whichever compositor is chosen. The production lock
+screen stays unexposed until they are made and tested.
+
+## Threat model
+
+Three attackers, kept apart because the defences differ.
+
+1. **Physical access to a locked phone, no code running.** The person
+   holds the phone, can press buttons, touch, plug USB, and suspend or
+   resume it. Defended by the lock itself:
+   - the session is exclusive and fails closed;
+   - `locked` is sent only after presentation;
+   - nothing is shown at resume;
+   - touch and keys reach only the lock surface;
+   - no gesture, hot-corner or button binding changes state;
+   - USB exposes nothing (no SSH or ADB-like service on the lock path);
+   - unlocking requires the owner's credential with rate limiting.
+2. **An untrusted graphical application.** Code the owner installed (a
+   Flatpak, a Waydroid app, a downloaded binary run in a sandbox). It may
+   speak Wayland and nothing else Materiux grants. Defended by:
+   - connecting it only through a **restricted Wayland connection**
+     (`wp_security_context_v1` or a compositor-created socket) that
+     offers ordinary globals only;
+   - keeping it from reaching the unrestricted socket or the compositor
+     IPC socket. Its sandbox has no access to `$XDG_RUNTIME_DIR` beyond
+     the restricted socket.
+3. **An unrestricted process with the owner's UID.** For example a
+   terminal command, or a compromised unsandboxed program. It can:
+   - connect to the main Wayland socket and the IPC socket;
+   - signal, and, under the current Yama setting `ptrace_scope=1`,
+     not ptrace any process it didn't start, though it can kill any of
+     them;
+   - read the owner's files.
+
+   **It cannot be fully defended against inside the session.** Every
+   Wayland and IPC control is reachable to it. So the lock must not
+   depend on processes it can reach. The trusted services run under their
+   own UIDs; the compositor gives privileged globals only to connections
+   it created for those services; and a dead lock is recovered only by
+   the service that owns it.
+
+`wp_security_context_v1` does **not** by itself protect anything:
+- It marks connections that arrive through a security-context listener
+  socket, which a sandbox engine sets up. Every client of the main
+  `wayland-N` socket is still unrestricted.
+- The compositor's IPC socket (`sway-ipc.*.sock`, `mango-*.sock`) is
+  outside Wayland and unaffected.
+- So it only protects against attacker 2, and only if the sandbox hides
+  the main sockets.
+
+## Privileges by function (design, not implemented)
+
+Each trusted part gets its own Wayland connection, created by the
+compositor (or a launcher it trusts) and handed over as a file
+descriptor (`WAYLAND_SOCKET`). It runs under its own UID, so the owner's
+processes can't signal, trace or impersonate it. It receives only:
+
+| Service | UID | Wayland globals beyond the ordinary ones | Other |
+| --- | --- | --- | --- |
+| Lock service | `materiux-lock` | `ext_session_lock_manager_v1` (no one else gets it) | Checks the owner's credential through a small root helper (PAM), with rate limiting; restarted into the locked state by systemd; the compositor accepts a replacement lock only from this connection |
+| Shell control broker | `materiux-shell` | foreign-toplevel management, `ext-workspace`, layer shell for the shell surfaces | Sole user of the compositor IPC (socket owned by its UID, or IPC disabled and replaced by protocols); exposes a narrow API (list, activate, move, layout, desktop) to the Quickshell UI |
+| Input-method service | `materiux-ime` | `zwp_input_method_manager_v2`, `zwp_virtual_keyboard_manager_v1` | The on-screen keyboard; key events from it are dropped while locked except on the lock surface it was asked to serve |
+| Capture portal | `materiux-portal` | `ext-image-copy-capture` (output and toplevel) | Only via xdg-desktop-portal with consent; refuses and cancels all capture while locked |
+| Applications | the owner's UID, sandboxed | none (restricted connection) | No access to the IPC socket or the unrestricted Wayland socket |
+
+The compositor must:
+- filter globals per connection;
+- answer IPC only from the broker's UID (SO_PEERCRED);
+- refuse capture, synthetic input and state changes while locked;
+- send `locked` only after presentation.
+
+Sway has the security-context mechanism and a global filter to build on.
+MangoWM has neither. The patch sizes are the main remaining comparison.
+
+## Still to qualify, needing a person or a controlled setup
+
+Attended (someone at the phone), on Sway, MangoWM and wl-only:
+- touch input and scrolling isolation against the edge strip;
+- the physical keyboard and the on-screen keyboard while locked;
+- rotation;
+- panel flash at resume;
+- Waydroid (stable activity geometry, Back, keyboard, switching).
+
+Controlled, with USB unplugged and the same load:
+- idle power and GPU activity;
+- frame pacing (`wp_presentation` feedback);
+- app-switching latency.
+
+Memory so far: wl-only 67-71 MB, SceneFX builds 75-81 MB, Catacomb
+110 MB.

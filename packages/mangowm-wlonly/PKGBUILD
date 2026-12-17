@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: Materiux contributors
+#
+# M4 qualification build only (docs/M4_COMPOSITOR_QUALIFICATION.md), never in
+# an image. upstream wl-only branch, SceneFX removed, pinned at a9ee2fb8 (2026-12-17)
+# Installed under /opt/mangowm-wlonly so it sits beside ALARM's signed mangowm without
+# replacing it; run as /opt/mangowm-wlonly/bin/mango -c <config>.
+pkgname=mangowm-wlonly
+pkgver=0.19.17
+_commit=a9ee2fb8e04d861f1b1fbf54850cad6084796c36
+pkgrel=1
+pkgdesc='MangoWM Wayland compositor, M4 qualification build (upstream wl-only branch, SceneFX removed, pinned at a9ee2fb8 (2026-12-17))'
+arch=(aarch64)
+url='https://github.com/mangowm/mango'
+license=(GPL-3.0-only)
+depends=(wlroots0.20 wayland libinput libxkbcommon libdrm pixman pcre2 cjson pango cairo libglvnd libxcb xcb-util-wm xorg-xwayland glib2 glibc)
+makedepends=(meson ninja wayland-protocols pkgconf git)
+source=("mango-$_commit.tar.gz::https://github.com/mangowm/mango/archive/$_commit.tar.gz")
+sha256sums=('48b3356db33ff41fec70090bc909db64a8badc4e155462ad6cc9169d3ee14acc')
+
+build() {
+  # sysconfdir outside the prefix: mango's meson.build calls .length() on a
+  # string when it is inside, which meson rejects
+  arch-meson "mango-$_commit" build --prefix=/opt/$pkgname --sysconfdir=/etc/$pkgname -D xwayland=enabled
+  meson compile -C build
+}
+
+check() {
+  ./build/mango -v 2>&1 | tee /dev/stderr | grep -q "0.19.17"
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir" --no-rebuild
+  install -Dm644 "mango-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  rm -rf "$pkgdir/usr/lib/systemd" "$pkgdir/usr/share/wayland-sessions" "$pkgdir/usr/share/xdg-desktop-portal" 2>/dev/null || true
+}
