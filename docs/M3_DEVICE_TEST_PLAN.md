@@ -244,6 +244,12 @@ owner's machine first, checksums equal to the partitions.
 
 Preparation for later groups (read-only, same boot): no process had
 `/dev/mem` open and no image package refers to it (k3a). The only kernel
-debugfs reader in the image is `omamobile-sensors`' `usf_backend.py`, which
-takes the panel's refresh rate from `/sys/kernel/debug/dri/*/state` and falls
-back to 60 Hz without it: k3d needs that read replaced first.
+debugfs reader in the image is `omamobile-sensors`' `usf_backend.py`, and only
+with `OMAMOBILE_PANEL_HZ=drm`, which only the Pixel 8 Pro's package sets: on
+the 7 Pro it is unset in the running proxy (its environment read on the
+phone), which tells the AoC 60 Hz without debugfs. So nothing in the cheetah
+image reads kernel debugfs (k3d).
+
+Suspend baseline before k3c (same k2 kernel): `rtcwake -m freeze -s 15`
+returned 0, `suspend_stats` success 1 fail 0, SSH back by itself.
+`/sys/power/state` offers `freeze mem disk`.
