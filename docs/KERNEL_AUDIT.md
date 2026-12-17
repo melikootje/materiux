@@ -129,8 +129,9 @@ hardened kernel, and nothing in this project may describe it as one.
 | K4 | Missing hardening (`HARDENED_USERCOPY`, `FORTIFY_SOURCE`, `INIT_ON_ALLOC`, freelist hardening, shadow call stack, CFI, BTI) | Enable step by step, each change measured on the phone (boot, suspend, performance); no claims before measurement | M11 |
 | K5 | No dm-verity | Part of the image and update design (`docs/DEVICE_BOOT_ARCHITECTURE.md`) | M11 |
 | K6 | 143 commits without sign-off | Only blocks sending those commits upstream as they are; nothing to do for packaging | when upstreaming |
+| K7 | The release configuration is arm64 `defconfig` plus Omamobile's fragment: drivers for nearly every arm64 board are built. On the phone (2026-12-17): 1828 modules built, 87 loaded; 1664 options `=m`, 3410 `=y`; 142 MiB of modules. Most of a 25-30 minute CI build compiles drivers the 7 Pro never loads, and every built driver is attack surface reachable by module autoloading | A device configuration that builds what cheetah needs: start from the loaded set plus every package's modules (camera, modem, suspend, USB accessories), boot and run the full device test plan, then keep it as the release config. A deliberate departure from Omamobile's release config, recorded here | after the K3 groups; M3/M4 |
 
-K2 to K5 change the kernel configuration, so they need device testing.
+K2 to K5 and K7 change the kernel configuration, so they need device testing.
 None of them is applied by this audit.
 
 ## 7. Not covered yet
