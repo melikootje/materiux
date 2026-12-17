@@ -98,6 +98,19 @@ cat >> "$T/etc/pacman.conf" <<'CONF'
 CONF
 install -Dm644 /etc/pacman.d/mirrorlist "$T/etc/pacman.d/mirrorlist"
 
+# Materiux boot splash: select the theme on the target, not on the host.
+# No -R: this device builds its own initramfs, not a mkinitcpio image.
+if tq -Q materiux-plymouth-theme >/dev/null 2>&1; then
+  say "Materiux boot splash"
+  arch-chroot "$T" /usr/bin/plymouth-set-default-theme materiux
+  [[ -f $T/usr/share/plymouth/themes/materiux/materiux.script ]] || die "missing Materiux Plymouth script"
+  [[ -f $T/usr/lib/plymouth/script.so ]] || die "missing Plymouth script plugin"
+  # The custom initramfs draws its own static frame; start the vendor daemon
+  # on the real root even when it was not started in the initramfs.
+  systemctl --root="$T" add-wants sysinit.target plymouth-start.service
+  systemctl --root="$T" add-wants multi-user.target plymouth-quit.service
+fi
+
 say "Services and defaults"
 systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service bluetooth.service omamobile-audio-mics.service materiux-firstboot.service >/dev/null 2>&1
 # systemd-firstboot asks on the console, which a headless phone has none of

@@ -6,6 +6,7 @@
 # rootfs/packages.base and packages.omamobile (porting plan C8).
 materiux-base
 materiux-firstboot
+materiux-plymouth-theme
 # device
 materiux-device-cheetah
 materiux-boot-update

@@ -1,52 +1,46 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Draw Materiux's early boot splash: one raw BGRA frame, gzipped, as the
-initramfs's init writes it straight to /dev/fb0 (bin/omamobile's
-SPLASH_BGRA_GZ). Original artwork, made by this code alone: a Material 3
-dark surface with a centred rounded-square mark in the primary tone and a
-smaller inner disc. Deterministic: the same size gives the same bytes.
+"""Drop-in early splash generator. No third-party Python modules needed."""
+import gzip
+from pathlib import Path
+import re
+import shutil
+import sys
 
-    make-splash WIDTHxHEIGHT OUT.bgra.gz
-"""
-import gzip, sys
-
-SURFACE = (0x1C, 0x1B, 0x1F)   # M3 dark surface, RGB
-PRIMARY = (0xD0, 0xBC, 0xFF)   # M3 dark primary
-ON_PRIMARY = (0x38, 0x1E, 0x72)
+SOURCE = Path(__file__).resolve().with_name('cheetah.bgra.gz')
+WIDTH, HEIGHT = 1440, 3120
 
 
 def main(size, out):
-    w, h = (int(v) for v in size.lower().split("x"))
-    side = w * 2 // 5                    # the mark: 40% of the width
-    r = side // 4                        # corner radius
-    cx, cy = w // 2, h // 2
-    x0, y0, x1, y1 = cx - side // 2, cy - side // 2, cx + side // 2, cy + side // 2
-    disc = side // 5
-
-    def bgra(c):
-        return bytes((c[2], c[1], c[0], 0xFF))
-
-    bg, fg, inner = bgra(SURFACE), bgra(PRIMARY), bgra(ON_PRIMARY)
-    blank = bg * w
-    # No file name or time in the gzip header, so the bytes depend only on the size
-    with open(out, "wb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", compresslevel=9, mtime=0) as f:
+    m = re.fullmatch(r'(\d+)x(\d+)', size.lower())
+    if not m:
+        sys.exit('expected WIDTHxHEIGHT')
+    w, h = map(int, m.groups())
+    if not (0 < w <= 8192 and 0 < h <= 8192 and w*h <= 32_000_000):
+        sys.exit('invalid panel dimensions')
+    if (w, h) == (WIDTH, HEIGHT):
+        shutil.copyfile(SOURCE, out)
+        return
+    # Non-reference displays: fit the portrait composition, preserving logo
+    # proportions. Nearest-neighbour fallback; no Pillow dependency in CI.
+    raw = gzip.decompress(SOURCE.read_bytes())
+    if len(raw) != WIDTH*HEIGHT*4:
+        sys.exit('invalid bundled BGRA frame')
+    s = min(w/WIDTH, h/HEIGHT)
+    dw, dh = max(1, round(WIDTH*s)), max(1, round(HEIGHT*s))
+    left, top = (w-dw)//2, (h-dh)//2
+    fill = bytes((250, 224, 240, 255))
+    xs = [min(WIDTH-1, x*WIDTH//dw)*4 for x in range(dw)]
+    with open(out, 'wb') as f, gzip.GzipFile(filename='', fileobj=f, mode='wb', mtime=0, compresslevel=9) as g:
         for y in range(h):
-            if y < y0 or y >= y1:
-                f.write(blank)
-                continue
-            row = bytearray(blank)
-            for x in range(x0, x1):
-                # inside the rounded square?
-                dx = max(x0 + r - x, 0, x - (x1 - 1 - r))
-                dy = max(y0 + r - y, 0, y - (y1 - 1 - r))
-                if dx * dx + dy * dy > r * r:
-                    continue
-                c = inner if (x - cx) ** 2 + (y - cy) ** 2 <= disc * disc else fg
-                row[4 * x:4 * x + 4] = c
-            f.write(row)
+            if not top <= y < top+dh:
+                g.write(fill*w)
+            else:
+                start = min(HEIGHT-1,(y-top)*HEIGHT//dh)*WIDTH*4
+                row = b''.join(raw[start+x:start+x+4] for x in xs)
+                g.write(fill*left + row + fill*(w-left-dw))
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     if len(sys.argv) != 3:
-        sys.exit("usage: make-splash WIDTHxHEIGHT OUT.bgra.gz")
+        sys.exit('usage: make-splash WIDTHxHEIGHT OUT.bgra.gz')
     main(sys.argv[1], sys.argv[2])

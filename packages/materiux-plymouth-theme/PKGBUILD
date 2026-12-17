@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+pkgname=materiux-plymouth-theme
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Materiux Material 3 Expressive Plymouth boot splash'
+arch=(any)
+url='https://github.com/melikootje/materiux'
+license=(GPL-3.0-or-later LicenseRef-Materiux-artwork)
+depends=(plymouth)
+source=(theme.tar.gz ARTWORK-NOTICE)
+sha256sums=('67db5d865dfcfdca90ff677f18483ba3ebfac682a62cc96142c2aeb340500ebc' 'fbe9eac3d96a5b5cb0dd5325c568f588c8865c593ca2432da97661be4a872bef')
+
+check() {
+    test -s "$srcdir/theme/background.png"
+    test -s "$srcdir/theme/materiux.script"
+    for i in {0..47}; do test -s "$srcdir/theme/pill-$i.png"; done
+}
+package() {
+    install -d "$pkgdir/usr/share/plymouth/themes/materiux"
+    install -m644 "$srcdir/theme/"* "$pkgdir/usr/share/plymouth/themes/materiux/"
+    install -Dm644 "$srcdir/ARTWORK-NOTICE" "$pkgdir/usr/share/licenses/$pkgname/ARTWORK-NOTICE"
+}

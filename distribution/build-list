@@ -4,6 +4,7 @@
 # environment may follow the directory (VAR=value).
 packages/materiux-base
 packages/materiux-firstboot
+packages/materiux-plymouth-theme
 
 # Imported from Omamobile (hardware/omamobile), renamed materiux-*
 # Device package with its boot files: CI's kernel job builds them

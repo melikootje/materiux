@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Static native-size artwork + small transparent loading frames. No video decoder.
+Window.SetBackgroundTopColor(0.91, 0.83, 0.98);
+Window.SetBackgroundBottomColor(0.96, 0.85, 0.96);
+scale = Math.Min(Window.GetWidth() / 1440.0, Window.GetHeight() / 3120.0);
+ox = Window.GetX() + (Window.GetWidth() - 1440 * scale) / 2;
+oy = Window.GetY() + (Window.GetHeight() - 3120 * scale) / 2;
+bg = Image("background.png");
+if (scale != 1) bg = bg.Scale(Math.Max(1, Math.Int(1440 * scale)), Math.Max(1, Math.Int(3120 * scale)));
+background = Sprite(bg);
+background.SetPosition(ox, oy, -10);
+for (i = 0; i < 48; i++) {
+    frames[i] = Image("pill-" + i + ".png");
+    if (scale != 1) frames[i] = frames[i].Scale(Math.Max(1, Math.Int(340 * scale)), Math.Max(1, Math.Int(60 * scale)));
+}
+loader = Sprite(frames[0]);
+loader.SetPosition(ox + 550 * scale, oy + 1979 * scale, 10);
+ticks = 0;
+paused = 0;
+prompt = Sprite();
+entry = Sprite();
+message = Sprite();
+prompt.SetOpacity(0);
+entry.SetOpacity(0);
+message.SetOpacity(0);
+
+fun refresh() {
+    if (!paused) {
+        ticks = (ticks + 1) % 96;
+        if (ticks % 2 == 0) loader.SetImage(frames[Math.Int(ticks / 2)]);
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+# Preserve visibility of system messages and password/question requests.
+fun text_line(sprite, text, y) {
+    local.img = Image.Text(text, 0.18, 0.09, 0.24, 1, "Sans Bold 16", "center");
+    local.maxw = Window.GetWidth() * 0.90;
+    if (img.GetWidth() > maxw) img = img.Scale(Math.Int(maxw), Math.Max(1, Math.Int(img.GetHeight() * maxw / img.GetWidth())));
+    sprite.SetImage(img);
+    sprite.SetPosition(Window.GetX() + (Window.GetWidth() - img.GetWidth()) / 2, y, 20);
+    sprite.SetOpacity(1);
+}
+fun question_cb(question, answer) {
+    paused = 1;
+    loader.SetOpacity(0);
+    text_line(prompt, question, oy + 1950 * scale);
+    text_line(entry, answer + "_", oy + 2050 * scale);
+}
+fun password_cb(question, count) {
+    local.mask = "";
+    local.j = 0;
+    for (j = 0; j < count; j++) mask = mask + "*";
+    question_cb(question, mask);
+}
+fun normal_cb() {
+    prompt.SetOpacity(0);
+    entry.SetOpacity(0);
+    paused = 0;
+    loader.SetOpacity(1);
+}
+fun message_cb(text) {
+    text_line(message, text, oy + 2210 * scale);
+}
+Plymouth.SetDisplayPasswordFunction(password_cb);
+Plymouth.SetDisplayQuestionFunction(question_cb);
+Plymouth.SetDisplayNormalFunction(normal_cb);
+Plymouth.SetMessageFunction(message_cb);

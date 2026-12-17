@@ -3,7 +3,7 @@
 # Contributor: Derek Ross <derekross@gmail.com>
 pkgname=materiux-device-cheetah
 pkgver=$(cat "${startdir:-.}/version")
-pkgrel=2
+pkgrel=3
 pkgdesc="Materiux support for the Google Pixel 7 Pro (cheetah): boot-slot success, storage guard, USB networking"
 arch=(aarch64)
 url="https://github.com/melikootje/materiux"
