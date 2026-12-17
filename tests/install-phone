@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tools/install-phone against a stub fastboot and a small fixture image:
+# what it writes, in what order, what goes into the copies, and every
+# refusal before a write. No phone is involved: this is a test of the
+# script's logic, not evidence that a phone accepts the images.
+# Needs (Linux): e2fsprogs, img2simg/simg2img (android-sdk-libsparse-utils),
+# lz4, cpio, zstd, python3.
+set -euo pipefail
+export LC_ALL=C
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+installer=$root/tools/install-phone
+desc_src=$root/hardware/omamobile/device/cheetah/device.conf
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+passes=0
+pass() { passes=$((passes + 1)); echo "ok   $*"; }
+fail() { echo "FAIL $*" >&2; exit 1; }
+
+# --- A stub fastboot: logs every call, answers getvar from $STUB_VARS,
+# copies flashed files to $STUB_OUT
+mkdir -p "$t/bin"
+cat > "$t/bin/fastboot" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG"
+if [[ $1 == devices ]]; then cat "$STUB_DEVICES"; exit 0; fi
+[[ $1 == -s ]] || { echo "stub: no serial" >&2; exit 2; }
+shift 2
+case $1 in
+  getvar) [[ $2 == all ]] || exit 2; sed 's/^/(bootloader) /' "$STUB_VARS" >&2 ;;
+  flash) mkdir -p "$STUB_OUT"; cp "$3" "$STUB_OUT/$2" ;;
+  --set-active=b|reboot) ;;
+  *) echo "stub: unexpected $*" >&2; exit 2 ;;
+esac
+EOF
+chmod +x "$t/bin/fastboot"
+export FASTBOOT=$t/bin/fastboot STUB_LOG=$t/log STUB_DEVICES=$t/devices STUB_VARS=$t/vars STUB_OUT=$t/flashed
+export TZDIR=$t/zoneinfo
+mkdir -p "$TZDIR/Europe" && : > "$TZDIR/Europe/Amsterdam"
+
+# vbimg OUT RAMDISK_DIR: a v4 vendor boot image (one ramdisk, page 2048)
+vbimg() {
+  (cd "$2" && find . -mindepth 1 | sort | cpio -o -H newc --owner=0:0 --quiet) | lz4 -l -9 -q > "$t/rd.lz4"
+  python3 -I - "$1" "$t/rd.lz4" <<'PY'
+import struct, sys
+page = 2048
+pad = lambda n: -(-n // page) * page
+rd = open(sys.argv[2], "rb").read()
+dtb = b"\xd0\x0d\xfe\xed" + bytes(60)
+hdr = bytearray(2128)
+hdr[:8] = b"VNDRBOOT"
+struct.pack_into("<5I", hdr, 8, 4, page, 0, 0, len(rd))
+struct.pack_into("<2I", hdr, 2096, 2128, len(dtb))
+struct.pack_into("<4I", hdr, 2112, 108, 1, 108, 0)
+table = bytearray(108)
+struct.pack_into("<2I", table, 0, len(rd), 0)
+f = lambda b: bytes(b) + bytes(pad(len(b)) - len(b))
+open(sys.argv[1], "wb").write(f(hdr) + f(rd) + f(dtb) + f(table))
+PY
+}
+# avbimg OUT SIZE: SIZE bytes ending in an AVB footer
+avbimg() { truncate -s "$2" "$1"; printf 'AVBf' | dd of="$1" bs=1 seek=$(($2 - 64)) conv=notrunc status=none; }
+
+# fixture DIR [DESCRIPTOR]: a root image and its companions, as build-image leaves them
+fixture() {
+  local d=$1 desc=${2:-$desc_src} s=$1/stage name=materiux-cheetah-test-aarch64
+  mkdir -p "$s/rootfs/usr/share/omamobile" "$s/rootfs/etc/omamobile" "$s/rootfs/root" "$s/boot-images" "$s/rd/root"
+  cp "$desc" "$s/rootfs/usr/share/omamobile/device.conf"
+  printf '#!/bin/sh\n' > "$s/rd/init"
+  mkfs.ext4 -q -L materiux-root -d "$s/rootfs" "$s/root.img" 64M
+  zstd -q "$s/root.img" -o "$d/$name.img.zst"
+  avbimg "$s/boot-images/boot.img" $((0x4000000))
+  avbimg "$s/boot-images/init_boot.img" $((0x800000))
+  vbimg "$s/boot-images/vendor_boot.img" "$s/rd"
+  vbimg "$s/boot-images/vendor_kernel_boot.img" "$s/rd"
+  printf '\xd7\xb7\xab\x1e' > "$s/boot-images/dtbo.img"; truncate -s 4096 "$s/boot-images/dtbo.img"
+  (cd "$s/boot-images" && sha256sum ./*.img > SHA256SUMS)
+  tar -C "$s" --sort=name -cf "$d/$name-boot-images.tar" boot-images
+  { echo "version: test"; echo "device: cheetah"; echo "boot images (slot b, development AVB test key):"
+    sed 's/^/  /' "$s/boot-images/SHA256SUMS"; echo "accounts: none"; } > "$d/$name.MANIFEST"
+  (cd "$d" && sha256sum "$name.img.zst" > "$name.img.zst.sha256" && sha256sum "$name-boot-images.tar" > "$name-boot-images.tar.sha256")
+  echo "$d/$name.img.zst"
+}
+
+good_vars() {
+  cat > "$t/vars" <<'EOF'
+product:cheetah
+unlocked:yes
+current-slot:a
+version-bootloader:cloudripper-1.2-test
+version-bootloader-a:cloudripper-1.2-test
+version-bootloader-b:cloudripper-1.2-test
+partition-size:boot_b:0x4000000
+partition-size:init_boot_b:0x800000
+partition-size:vendor_boot_b:0x4000000
+partition-size:vendor_kernel_boot_b:0x4000000
+partition-size:dtbo_b:0x1000000
+partition-size:userdata:0x10000000
+EOF
+  echo "TESTSERIAL fastboot" > "$t/devices"
+}
+setvar() { sed -i "s/^$1:.*/$1:$2/" "$t/vars"; }
+delvar() { sed -i "/^$1:/d" "$t/vars"; }
+
+ssh-keygen -q -t ed25519 -N '' -C owner@test -f "$t/key" >/dev/null
+answers() { printf '%s\n' owner "$t/key.pub" "" Europe/Amsterdam "" "${1:-cheetah}"; }
+img=$(mkdir -p "$t/a" && fixture "$t/a")
+work=$t/work
+
+reset() { rm -rf "$t/flashed" "$t/out"; : > "$t/log"; good_vars; }
+run() { answers "${ANSWER:-cheetah}" | "$installer" --image "$img" --work "$work" "$@" > "$t/out" 2>&1; }
+no_writes() { ! grep -qE ' (flash|--set-active|reboot|erase|format|oem|flashing)' "$t/log" || fail "$1: a write reached the stub: $(cat "$t/log")"; }
+refused() {  # NAME EXPECTED-TEXT ARGS...
+  local what=$1 want=$2; shift 2
+  if run "$@"; then fail "$what: accepted"; fi
+  grep -qF -- "$want" "$t/out" || fail "$what: expected '$want', got: $(tail -3 "$t/out")"
+  no_writes "$what"
+  pass "refused: $what"
+}
+
+# --- Files only
+reset
+"$installer" --image "$img" --work "$work" --verify-only > "$t/out" 2>&1 || fail "verify-only: $(tail -3 "$t/out")"
+[[ ! -s $t/log ]] || fail "verify-only contacted the phone"
+pass "--verify-only checks the files and never runs fastboot"
+
+# --- Dry run
+reset
+run --dry-run || fail "dry run: $(tail -5 "$t/out")"
+no_writes "dry run"
+[[ $(grep -c 'would run: ' "$t/out") == 8 ]] || fail "dry run: expected 8 commands"
+pass "--dry-run reads the phone and prints the 8 commands, writing nothing"
+
+# --- A whole run against the stub
+reset
+run || fail "install: $(tail -5 "$t/out")"
+expected="devices
+-s TESTSERIAL getvar all
+-s TESTSERIAL flash boot_b $t/a/stage/boot-images/x
+-s TESTSERIAL flash init_boot_b x
+-s TESTSERIAL flash vendor_boot_b x
+-s TESTSERIAL flash vendor_kernel_boot_b x
+-s TESTSERIAL flash dtbo_b x
+-s TESTSERIAL flash userdata x
+-s TESTSERIAL --set-active=b
+-s TESTSERIAL reboot"
+got=$(awk '$3 == "flash" { $5 = "x" } { print }' "$t/log")
+[[ $got == "$(awk '$3 == "flash" { $5 = "x" } { print }' <<<"$expected")" ]] || fail "install: the calls were:
+$(cat "$t/log")"
+pass "writes exactly slot B's five images, userdata, --set-active=b, reboot, in that order"
+for p in boot init_boot vendor_boot dtbo; do
+  cmp -s "$t/flashed/${p}_b" "$t/a/stage/boot-images/$p.img" || fail "$p.img was changed"
+done
+pass "boot, init_boot, vendor_boot and dtbo are written as built"
+simg2img "$t/flashed/userdata" "$t/ud.img"
+debugfs -R "cat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null > "$t/fb.conf"
+"$root/packages/materiux-firstboot/materiux-firstboot" --check "$t/fb.conf" >/dev/null || fail "firstboot.conf in userdata is not valid"
+grep -qx "USER=owner" "$t/fb.conf" && grep -qx "SSH_AUTHORIZED_KEY=$(cat "$t/key.pub")" "$t/fb.conf" &&
+  grep -qx "HOSTNAME=materiux" "$t/fb.conf" && grep -qx "TIMEZONE=Europe/Amsterdam" "$t/fb.conf" &&
+  grep -qx "LOCALE=C.UTF-8" "$t/fb.conf" || fail "firstboot.conf: $(cat "$t/fb.conf")"
+! grep -qiE 'pass|secret|token|pin' "$t/fb.conf" || fail "firstboot.conf holds a secret-looking key"
+debugfs -R "stat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null | grep -qE 'Mode: +0600' || fail "firstboot.conf is not mode 0600"
+debugfs -R "cat /root/.ssh/authorized_keys" "$t/ud.img" 2>/dev/null | cmp -s - "$t/key.pub" || fail "root's authorized_keys"
+debugfs -R "cat /etc/omamobile/boot-update.conf" "$t/ud.img" 2>/dev/null | grep -qx AUTO_WRITE=no || fail "boot-update.conf"
+e2fsck -fn "$t/ud.img" >/dev/null 2>&1 || fail "the written root file system is not clean"
+pass "userdata holds a valid firstboot.conf (0600, no password), the rescue key and AUTO_WRITE=no"
+python3 -I - "$t/flashed/vendor_kernel_boot_b" "$t/rd.out" <<'PY'
+import struct, sys
+img = open(sys.argv[1], "rb").read()
+page, = struct.unpack_from("<I", img, 12); rd, = struct.unpack_from("<I", img, 24)
+o = -(-2128 // page) * page
+open(sys.argv[2], "wb").write(img[o:o + rd])
+PY
+lz4 -dc "$t/rd.out" > "$t/rd.cpio"
+mkdir -p "$t/rdx" && (cd "$t/rdx" && cpio -id --quiet < "$t/rd.cpio")
+cmp -s "$t/rdx/root/.ssh/authorized_keys" "$t/key.pub" && [[ -f $t/rdx/init ]] || fail "the ramdisk: $(cd "$t/rdx" && find .)"
+pass "vendor_kernel_boot's ramdisk keeps /init and gains root's authorized_keys"
+[[ -z $(find "$work" -mindepth 1 ! -name .lock) ]] || fail "left behind in the work directory: $(ls -A "$work")"
+pass "the work directory is emptied (the copies held the answers)"
+
+# --- Refusals, each before any write
+reset; ANSWER=pixel refused "a wrong codename typed" "not confirmed; nothing was written"
+reset; setvar unlocked no; refused "a locked bootloader" "the bootloader is locked"
+reset; setvar product panther; refused "another phone model" "not cheetah"
+reset; setvar current-slot b; refused "a phone running from slot b" "runs from slot b"
+reset; setvar version-bootloader-b other; refused "bootloader slots that differ" "the bootloader slots differ"
+reset; delvar version-bootloader-a; delvar version-bootloader-b; refused "an unmeasured other slot" "--bootloader-slots-match cloudripper-1.2-test"
+reset; delvar version-bootloader-a; delvar version-bootloader-b; refused "a wrong --bootloader-slots-match" "but slot a has" --bootloader-slots-match nope
+reset; echo "SECOND fastboot" >> "$t/devices"; refused "two phones" "expected one phone"
+reset; refused "another serial" "is not WANTED" --serial WANTED
+reset; setvar partition-size:dtbo_b 0x100; refused "an image larger than its partition" "larger than dtbo_b"
+reset; setvar partition-size:boot_b 0x8000000; refused "an AVB partition of another size" "the footer would not be at the end"
+reset; setvar partition-size:userdata 0x1000; refused "a root file system larger than userdata" "larger than userdata"
+reset; delvar partition-size:vendor_boot_b; refused "a partition size the phone doesn't report" "no partition-size for vendor_boot_b"
+reset; cp "$t/key" "$t/notpub"; printf '%s\n' owner "$t/notpub" | "$installer" --image "$img" --work "$work" > "$t/out" 2>&1 && fail "private key accepted"
+grep -q "never the private key" "$t/out" || fail "private key: $(tail -2 "$t/out")"; no_writes "private key"; pass "refused: a private key file"
+
+# Slot b with --reinstall is accepted (dry run)
+reset; setvar current-slot b
+run --dry-run --reinstall || fail "reinstall dry run: $(tail -3 "$t/out")"; no_writes "reinstall dry run"
+pass "a reinstall from slot b goes ahead with --reinstall"
+
+# --- Refusals about the files
+cp -r "$t/a" "$t/b"; img_b=$img img=$t/b/${img##*/}
+reset; printf 'x' >> "$img"; refused "a root image that doesn't match its .sha256" "doesn't match its .sha256"
+rm -rf "$t/b"; cp -r "$t/a" "$t/b"
+# Boot images rebuilt with a changed byte: consistent tar and .sha256, but not the MANIFEST's
+s=$t/b/stage; printf 'X' | dd of="$s/boot-images/dtbo.img" bs=1 seek=100 conv=notrunc status=none
+(cd "$s/boot-images" && sha256sum ./*.img > SHA256SUMS)
+n=${img##*/}; n=${n%.img.zst}
+tar -C "$s" --sort=name -cf "$t/b/$n-boot-images.tar" boot-images
+(cd "$t/b" && sha256sum "$n-boot-images.tar" > "$n-boot-images.tar.sha256")
+reset; refused "boot images other than the MANIFEST's" "not the ones"
+img=$img_b
+# A descriptor in the image that names vbmeta
+sed 's/^BOOT_IMAGES=.*/BOOT_IMAGES="boot init_boot vendor_boot vendor_kernel_boot dtbo vbmeta"/' "$desc_src" > "$t/vbmeta.conf"
+mkdir -p "$t/c"; img_c=$(fixture "$t/c" "$t/vbmeta.conf"); img_save=$img img=$img_c
+reset; refused "a descriptor naming vbmeta" "BOOT_IMAGES may hold only"
+sed 's/^UFS_RW=.*/UFS_RW="boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b userdata boot_a"/' "$desc_src" > "$t/slota.conf"
+mkdir -p "$t/d"; img=$(fixture "$t/d" "$t/slota.conf")
+reset; refused "an allowlist naming slot A" "UFS_RW may hold only"
+img=$img_save
+reset; refused "another device" "is not for pixel6" --device pixel6
+
+echo "all $passes checks passed (stub fastboot; no phone)"

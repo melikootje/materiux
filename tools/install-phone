@@ -1,0 +1,470 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Adapted for Materiux from Omamobile's tools/install-phone (MIT, Copyright
+# (c) 2026 Derek Ross and Omamobile contributors; hardware/omamobile/LICENSE).
+# The phone checks, the vendor ramdisk rewrite, the debugfs writes and the
+# flash guard follow that file. Changed: one input (a tools/build-image
+# output), the descriptor read from the image itself, no password question,
+# Materiux's answers file, slot B only (no slot probe, no active-slot
+# format, no release bundles or guided mode).
+#
+# install-phone: install a Materiux root image on a Pixel in fastboot mode.
+# Run on a Linux computer (GNU coreutils), never on the phone.
+#
+# What it writes, and nothing else:
+#   - slot B's boot images: "fastboot flash <image>_b" for each BOOT_IMAGES
+#     entry of the image's own device descriptor, each one on its storage-
+#     guard allowlist (UFS_RW);
+#   - "fastboot flash userdata" with a local copy of the root image (this
+#     ERASES userdata: stock Android on slot A needs a factory reset if it is
+#     ever started again);
+#   - "fastboot --set-active=b", then "fastboot reboot".
+# It has no code path for any other partition, and never uses -w, --slot,
+# erase, format, oem, "flashing" or an unsuffixed name but userdata. Slot A,
+# the bootloader, radio, persist, efs, modem, devinfo and vbmeta are never
+# touched.
+#
+# Before anything is written it checks: the files (checksums; the boot
+# images are the ones the image's MANIFEST names), the phone (one phone in
+# fastboot mode, its product is the descriptor's CODENAME, the bootloader is
+# unlocked, the phone runs from slot A unless --reinstall, both bootloader
+# slots carry the same version, each image fits its slot B partition and an
+# AVB_FOOTERS image fills it exactly, the root file system fits userdata).
+#
+# It asks for a user name, the path of an SSH *public* key, a host name, a
+# time zone and a locale. It never asks for a password: there is none to
+# give (the account starts locked; the owner sets one after logging in with
+# the key: sudo passwd USER). The answers go into /etc/materiux/firstboot.conf
+# in a LOCAL COPY of the root image (debugfs, no root needed), checked by
+# materiux-firstboot --check, which the phone's first boot reads and shreds.
+# The key also goes to /root/.ssh/authorized_keys in that copy and into a
+# copy of slot B's ramdisk, as omamobile-boot-update appends it, so the
+# initramfs's rescue SSH (dropbear, USB) takes it; the root system's sshd
+# refuses root logins (PermitRootLogin no). /etc/omamobile/boot-update.conf
+# gets AUTO_WRITE=no: nothing rewrites slot B by itself.
+#
+#   tools/install-phone --image out/image/NAME.img.zst [options]
+#     --image FILE      the root image; NAME.img.zst.sha256, NAME.MANIFEST,
+#                       NAME-boot-images.tar and its .sha256 sit beside it
+#     --device CODENAME the phone (default cheetah); must match the image
+#     --dry-run         read the phone's variables (read-only), prepare the
+#                       copies, print every flash command instead of running it
+#     --verify-only     check the files and stop before the phone is contacted
+#     --serial SERIAL   the phone, as "fastboot devices" names it
+#     --bootloader-slots-match VERSION
+#                       when the phone reports only the current slot's
+#                       bootloader: you checked the other slot has VERSION too
+#     --reinstall       slot B is current and holds Materiux (a reinstall);
+#                       without it a phone running from slot B is refused,
+#                       because that is where stock Android runs after an update
+#     --work DIR        where the copies go (default ~/.cache/materiux-install)
+#
+# Answers are read from standard input (one per line), so tests can pipe
+# them; the last is the codename, typed to go ahead.
+set -euo pipefail
+shopt -s nullglob
+export LC_ALL=C
+
+FASTBOOT=${FASTBOOT:-fastboot}
+repo=$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+FIRSTBOOT=$repo/packages/materiux-firstboot/materiux-firstboot
+
+say() { printf '\e[1m==> %s\e[0m\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+die() { printf '\e[31merror:\e[0m %s\n' "$*" >&2; exit 1; }
+
+dry=0 verify_only=0 device=cheetah image="" work="" want_serial="" slots_match="" reinstall=0
+while (($#)); do
+  case $1 in
+    --image) image=${2:?}; shift ;;
+    --device) device=${2:?}; shift ;;
+    --dry-run) dry=1 ;;
+    --verify-only) verify_only=1 ;;
+    --serial) want_serial=${2:?}; [[ $want_serial =~ ^[!-~]+$ ]] || die "--serial takes a serial as 'fastboot devices' prints it"; shift ;;
+    --bootloader-slots-match) slots_match=${2:?}; shift ;;
+    --reinstall) reinstall=1 ;;
+    --work) work=${2:?}; shift ;;
+    -h|--help) awk 'NR > 2 && !/^#/ { exit } NR > 2 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) die "unknown argument $1 (see --help)" ;;
+  esac
+  shift
+done
+[[ $device =~ ^[a-z0-9]+$ ]] || die "--device must be a codename"
+[[ -n $image ]] || die "--image FILE is required (a tools/build-image output, NAME.img.zst)"
+[[ $image == *.img.zst && -f $image ]] || die "$image is not an .img.zst file"
+image=$(readlink -f "$image")
+base=${image%.img.zst} dir=$(dirname "$image") name=$(basename "$base")
+manifest=$base.MANIFEST tarball=$base-boot-images.tar
+for f in "$image.sha256" "$manifest" "$tarball" "$tarball.sha256"; do
+  [[ -f $f ]] || die "missing $f (tools/build-image writes it beside the image)"
+done
+tools=(debugfs dumpe2fs e2fsck img2simg zstd sha256sum lz4 cpio python3 tar stat flock)
+((verify_only)) || tools+=("$FASTBOOT")
+for t in "${tools[@]}"; do
+  command -v "$t" >/dev/null || die "$t not found (fastboot, img2simg: android-tools, or fastboot and android-sdk-libsparse-utils on Debian and Ubuntu; debugfs: e2fsprogs)"
+done
+[[ -x $FIRSTBOOT ]] || die "no $FIRSTBOOT (run this from a Materiux checkout)"
+
+work=${work:-${XDG_CACHE_HOME:-$HOME/.cache}/materiux-install}
+mkdir -p "$work"
+chmod 700 "$work"
+work=$(readlink -f "$work")
+exec 9>"$work/.lock"
+flock -n 9 || die "another install is using $work: let it finish, or give this one its own --work DIR"
+copy=$work/root.img sparse=$work/root.simg vdir=$work/verify rdir=$work/ramdisk
+conf_file=$work/firstboot.conf keys_file=$work/authorized_keys boot_conf=$work/boot-update.conf
+# The copies hold the owner's answers: never left behind
+cleanup() { rm -f "$copy" "$sparse" "$conf_file" "$keys_file" "$boot_conf" "$work/device.conf"; rm -rf "$vdir" "$rdir"; }
+trap cleanup EXIT
+cleanup
+
+# --- The files ---------------------------------------------------------------
+say "Checking the files"
+(cd "$dir" && sha256sum -c --quiet "$name.img.zst.sha256" "$name-boot-images.tar.sha256") ||
+  die "a file doesn't match its .sha256"
+grep -qx "device: $device" "$manifest" || die "$manifest is not for $device"
+# The tar holds boot-images/ and plain files in it, nothing else
+while IFS= read -r l; do
+  [[ $l =~ ^[-d] ]] || die "$tarball holds something that is not a plain file or folder: $l"
+done < <(tar -tvf "$tarball")
+while IFS= read -r p; do
+  [[ $p =~ ^boot-images/([a-z_]+\.img|SHA256SUMS)?$ ]] || die "$tarball holds an unexpected entry $p"
+done < <(tar -tf "$tarball")
+mkdir -p "$vdir"
+tar -C "$vdir" --no-same-owner -xf "$tarball"
+bi=$vdir/boot-images
+[[ -f $bi/SHA256SUMS ]] || die "$tarball has no boot-images/SHA256SUMS"
+# The boot images must be the ones packed with this root image
+cmp -s <(sed -n '/^boot images/,/^accounts:/{/^  /s/^  //p}' "$manifest") "$bi/SHA256SUMS" ||
+  die "the boot images are not the ones $manifest names"
+(cd "$bi" && sha256sum -c --quiet SHA256SUMS) || die "a boot image doesn't match SHA256SUMS"
+note "checksums match; boot images match the MANIFEST"
+
+say "Reading the image's device descriptor"
+zstd -q -d --sparse -f "$image" -o "$copy"
+[[ $(dumpe2fs -h "$copy" 2>/dev/null | sed -n 's/^Filesystem volume name: *//p') == materiux-root ]] ||
+  die "$image is not a Materiux root image (label materiux-root)"
+debugfs -R "cat /usr/share/omamobile/device.conf" "$copy" 2>/dev/null > "$work/device.conf"
+[[ -s $work/device.conf ]] || die "the image has no /usr/share/omamobile/device.conf"
+# The descriptor is data: parsed line by line, never sourced
+declare -A D=()
+n=0
+while IFS= read -r line || [[ -n $line ]]; do
+  n=$((n + 1))
+  [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+  if [[ $line =~ ^([A-Z][A-Z0-9_]*)=\"([^\"\$\`\\]*)\"$ || $line =~ ^([A-Z][A-Z0-9_]*)=([^\"\$\`\\\'[:space:]]*)$ ]]; then
+    D[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
+  else
+    die "device.conf:$n: not a KEY=value line"
+  fi
+done < "$work/device.conf"
+CODENAME=${D[CODENAME]:-}
+[[ $CODENAME == "$device" ]] || die "the image's descriptor is for '${CODENAME:-nothing}', not $device"
+[[ ${D[BOOT_METHOD]-android-v4} == android-v4 ]] || die "unsupported BOOT_METHOD=${D[BOOT_METHOD]}"
+[[ ${D[INSTALL_SLOT]-b} == b ]] || die "INSTALL_SLOT=${D[INSTALL_SLOT]}: this installer writes slot B only"
+BOOT_IMAGES=${D[BOOT_IMAGES]:-} UFS_RW=${D[UFS_RW]:-}
+[[ -n $BOOT_IMAGES && -n $UFS_RW ]] || die "the descriptor has no BOOT_IMAGES or UFS_RW"
+# The only images an install writes, and the only names the allowlist may
+# hold: a descriptor naming anything else (vbmeta, abl, modem) is refused
+IMAGES_ALLOWED="boot init_boot vendor_boot vendor_kernel_boot dtbo"
+UFS_RW_ALLOWED="boot_b init_boot_b vendor_boot_b vendor_kernel_boot_b dtbo_b userdata"
+for p in $UFS_RW; do
+  [[ " $UFS_RW_ALLOWED " == *" $p "* ]] || die "UFS_RW may hold only $UFS_RW_ALLOWED, not $p"
+done
+[[ " $UFS_RW " == *" userdata "* ]] || die "userdata is not on the allowlist (UFS_RW)"
+for p in $BOOT_IMAGES; do
+  [[ " $IMAGES_ALLOWED " == *" $p "* ]] || die "BOOT_IMAGES may hold only $IMAGES_ALLOWED, not $p"
+  [[ " $UFS_RW " == *" ${p}_b "* ]] || die "${p}_b is not on the allowlist (UFS_RW)"
+  [[ -f $bi/$p.img ]] || die "$tarball has no $p.img"
+done
+# An AVB_FOOTERS image is padded to its partition's size and ends in a footer
+declare -A avb_size=()
+for e in ${D[AVB_FOOTERS]:-}; do
+  [[ $e =~ ^([a-z_]+):(0x[0-9a-f]{1,10}|[1-9][0-9]{0,11})$ ]] || die "AVB_FOOTERS entries are image:size, not $e"
+  p=${BASH_REMATCH[1]}
+  [[ " $BOOT_IMAGES " == *" $p "* ]] || die "AVB_FOOTERS names $p, which is not in BOOT_IMAGES"
+  avb_size[$p]=$((BASH_REMATCH[2]))
+  (($(stat -c %s "$bi/$p.img") == avb_size[$p])) || die "$p.img is not ${avb_size[$p]} bytes (AVB_FOOTERS)"
+  [[ $(tail -c 64 "$bi/$p.img" | head -c 4) == AVBf ]] || die "$p.img has no AVB footer"
+done
+note "$CODENAME (${D[NAME]:-}): writes ${BOOT_IMAGES// /, } on slot B, and userdata"
+
+# Slot B's ramdisk: the owner's key is appended to it below.
+# vendor_ramdisk get IMG OUT, or vendor_ramdisk set IMG RAMDISK OUT
+vendor_ramdisk() {
+  python3 -I - "$@" <<'PY'
+import struct, sys
+
+def bad(why):
+    print("%s: %s" % (sys.argv[2], why), file=sys.stderr)
+    sys.exit(1)
+
+img = open(sys.argv[2], "rb").read()
+# vendor_boot_img_hdr_v4: magic, header_version, page_size, kernel_addr,
+# ramdisk_addr, vendor_ramdisk_size (offset 24), cmdline[2048], tags_addr,
+# name[16], header_size (2096), dtb_size, dtb_addr (u64),
+# vendor_ramdisk_table_size (2112), _entry_num, _entry_size, bootconfig_size
+if len(img) < 2128 or img[:8] != b"VNDRBOOT":
+    bad("not an Android vendor boot image")
+version, page, _, _, rd_size = struct.unpack_from("<5I", img, 8)
+hdr_size, dtb_size = struct.unpack_from("<2I", img, 2096)
+table_size, entries, entry_size, bootconfig_size = struct.unpack_from("<4I", img, 2112)
+if version != 4 or hdr_size != 2128:
+    bad("not a v4 vendor boot image")
+if page < 2048 or page & (page - 1):
+    bad("odd page size %d" % page)
+if (entries, entry_size, table_size) != (1, 108, 108):
+    bad("expected one vendor ramdisk")
+pad = lambda n: -(-n // page) * page
+o_rd = pad(2128)
+o_dtb = o_rd + pad(rd_size)
+o_table = o_dtb + pad(dtb_size)
+if len(img) != o_table + pad(table_size) + pad(bootconfig_size):
+    bad("its sections don't add up to its size (a footer?)")
+if struct.unpack_from("<2I", img, o_table) != (rd_size, 0):
+    bad("its ramdisk table doesn't match its header")
+if sys.argv[1] == "get":
+    open(sys.argv[3], "wb").write(img[o_rd:o_rd + rd_size])
+    sys.exit(0)
+ramdisk = open(sys.argv[3], "rb").read()
+head, tail = bytearray(img[:o_rd]), bytearray(img[o_dtb:])
+struct.pack_into("<I", head, 24, len(ramdisk))
+struct.pack_into("<I", tail, o_table - o_dtb, len(ramdisk))
+with open(sys.argv[4], "wb") as f:
+    f.write(head + ramdisk + bytes(pad(len(ramdisk)) - len(ramdisk)) + tail)
+PY
+}
+ramdisk_image=""
+if [[ " $BOOT_IMAGES " == *" vendor_kernel_boot "* ]]; then ramdisk_image=vendor_kernel_boot
+elif [[ " $BOOT_IMAGES " == *" vendor_boot "* ]]; then ramdisk_image=vendor_boot; fi
+[[ -n $ramdisk_image ]] || die "BOOT_IMAGES has no vendor_boot or vendor_kernel_boot: nowhere for the rescue SSH key"
+[[ -z ${avb_size[$ramdisk_image]:-} ]] || die "$ramdisk_image carries an AVB footer: its ramdisk can't take the owner's key"
+vendor_ramdisk get "$bi/$ramdisk_image.img" "$vdir/shipped.lz4" || die "can't read $ramdisk_image.img's ramdisk"
+lz4 -dc "$vdir/shipped.lz4" > "$vdir/shipped.cpio" 2>/dev/null || die "$ramdisk_image.img's ramdisk is not lz4"
+listing=$(cpio -it --quiet < "$vdir/shipped.cpio") || die "$ramdisk_image.img's ramdisk is not a cpio archive"
+grep -qE '^(\./)?init$' <<<"$listing" || die "$ramdisk_image.img's ramdisk has no /init"
+note "$ramdisk_image.img's initramfs read ($(grep -c . <<<"$listing") entries)"
+
+if ((verify_only)); then
+  say "Files verified; the phone was not contacted"
+  exit 0
+fi
+
+# --- The phone ---------------------------------------------------------------
+say "Checking the phone"
+mapfile -t serials < <("$FASTBOOT" devices 2>/dev/null | awk '$2 == "fastboot" {print $1}')
+((${#serials[@]} == 1)) || die "expected one phone in fastboot mode, found ${#serials[@]} ('fastboot devices')"
+serial=${serials[0]}
+[[ -z $want_serial || $serial == "$want_serial" ]] || die "the phone in fastboot mode is not $want_serial (--serial)"
+fb() { "$FASTBOOT" -s "$serial" "$@"; }
+vars=$(fb getvar all 2>&1 | sed -E 's/^\(bootloader\) //')
+var() { awk -F: -v k="$1" '$1 == k { sub(/^[^:]*:[ ]*/, ""); print; exit }' <<<"$vars"; }
+product=$(var product)
+[[ $product == "$CODENAME" ]] || die "the phone is '${product:-unknown}', not $CODENAME: wrong image or wrong phone"
+[[ $(var unlocked) == yes ]] || die "the bootloader is locked: unlocking it erases the phone and is the owner's step (docs/M3_DEVICE_TEST_PLAN.md)"
+current_slot=$(var current-slot)
+[[ $current_slot == a || $current_slot == b ]] ||
+  die "the phone doesn't report its current slot as a or b (current-slot: '$current_slot')"
+current_bl=$(var version-bootloader)
+[[ -n $current_bl ]] || die "the phone reports no version-bootloader"
+SLOTS_DIFFER="Never flash a bootloader partition by hand: from stock Android, sideload the full OTA for your build twice, so each slot gets the same bootloader, then rerun"
+bl_a=$(sed -nE 's/^version-bootloader[-_:]a:[ ]*//p' <<<"$vars" | sed -n 1p)
+bl_b=$(sed -nE 's/^version-bootloader[-_:]b:[ ]*//p' <<<"$vars" | sed -n 1p)
+if [[ -n $bl_a && -n $bl_b ]]; then
+  [[ $bl_a == "$bl_b" ]] || die "the bootloader slots differ (a: $bl_a, b: $bl_b). $SLOTS_DIFFER"
+  note "bootloader $bl_a on both slots"
+elif [[ -n $slots_match ]]; then
+  [[ $slots_match == "$current_bl" ]] || die "--bootloader-slots-match $slots_match, but slot $current_slot has $current_bl"
+  note "bootloader $current_bl on slot $current_slot; the other slot confirmed by you (--bootloader-slots-match)"
+elif [[ $current_slot == b && $reinstall == 1 ]]; then
+  note "bootloader $current_bl: slot B's own, which the phone already runs; no slot is switched (--reinstall)"
+else
+  die "the phone only reports slot ${current_slot}'s bootloader ($current_bl). Setting slot B active runs slot B's bootloader, so both must match. Check the other slot, then rerun with --bootloader-slots-match $current_bl. This installer never switches slots to look"
+fi
+if [[ $current_slot == b && $reinstall != 1 ]]; then
+  die "the phone runs from slot b. If stock Android is there (after an Android system update), installing would overwrite it: make slot a current with Google's factory image first. If slot b holds Materiux, rerun with --reinstall"
+fi
+note "$CODENAME, unlocked, current slot $current_slot"
+psize_of() { sed -nE "s/^partition-size:$1:[ ]*(0x[0-9a-fA-F]{1,12})\$/\1/p" <<<"$vars" | sed -n 1p; }
+declare -A part_size=()
+for p in $BOOT_IMAGES; do
+  psize=$(psize_of "${p}_b")
+  [[ -n $psize ]] || die "the phone reports no partition-size for ${p}_b"
+  psize=$((psize)) isize=$(stat -c %s "$bi/$p.img")
+  part_size[$p]=$psize
+  ((isize <= psize)) || die "$p.img is $isize bytes, larger than ${p}_b ($psize bytes)"
+  [[ -z ${avb_size[$p]:-} ]] || ((avb_size[$p] == psize)) ||
+    die "AVB_FOOTERS pads $p to ${avb_size[$p]} bytes, but ${p}_b is $psize: the footer would not be at the end"
+done
+udsize=$(psize_of userdata)
+[[ -n $udsize ]] || die "the phone reports no partition-size for userdata"
+fs_bytes=$(dumpe2fs -h "$copy" 2>/dev/null | awk -F: '/^Block count/ { c = $2 } /^Block size/ { s = $2 } END { printf "%.0f\n", c * s }')
+((fs_bytes <= udsize)) || die "the root file system ($fs_bytes bytes) is larger than userdata ($((udsize)) bytes)"
+
+# --- The owner's answers -----------------------------------------------------
+RESERVED='^(root|alarm|materiux|omamobile|omarchy|bin|daemon|mail|ftp|http|nobody|dbus|systemd-.*|tss|uuidd|alpm|git|avahi|polkitd|rtkit|builder|admin)$'
+ask() { local prompt=$1 default=${2:-} answer; printf '%s%s: ' "$prompt" "${default:+ [$default]}" >&2; IFS= read -r answer || die "no answer"; printf '%s' "${answer:-$default}"; }
+SSHKEY_RE='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+={0,3}( [ -~]*)?$'
+zoneinfo_has() { local d; for d in ${TZDIR:-} /usr/share/zoneinfo /etc/zoneinfo; do [[ -f $d/$1 ]] && return 0; done; return 1; }
+
+say "About the phone's owner (no password is asked: you set one after logging in)"
+while true; do
+  username=$(ask "User name")
+  if [[ ! $username =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then echo "  lower-case letters, digits, - and _, starting with a letter or _" >&2
+  elif [[ $username =~ $RESERVED ]]; then echo "  '$username' is reserved; pick your own name" >&2
+  else break; fi
+done
+while true; do
+  key_file=$(ask "SSH public key file" "$HOME/.ssh/id_ed25519.pub")
+  key_file=${key_file/#\~/$HOME}
+  if [[ -f $key_file ]] && ! grep -q 'PRIVATE KEY' "$key_file" &&
+     [[ $(grep -c . "$key_file") == 1 && $(head -1 "$key_file") =~ $SSHKEY_RE ]]; then break; fi
+  echo "  not a single OpenSSH public key file (a .pub, never the private key)" >&2
+done
+ssh_key=$(head -1 "$key_file")
+while true; do
+  hostname=$(ask "Host name" materiux)
+  [[ $hostname =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] && break
+  echo "  1-63 lower-case letters, digits or dashes, not starting or ending with a dash" >&2
+done
+tz_default=$(timedatectl show -p Timezone --value 2>/dev/null || true)
+while true; do
+  timezone=$(ask "Time zone" "${tz_default:-UTC}")
+  [[ $timezone =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$ ]] && zoneinfo_has "$timezone" && break
+  echo "  not a time zone (like Europe/Amsterdam)" >&2
+done
+while true; do
+  locale=$(ask "Locale" C.UTF-8)
+  [[ $locale =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ || $locale == C.UTF-8 ]] && break
+  echo "  like en_US.UTF-8 or nl_NL.UTF-8" >&2
+done
+
+(
+  umask 077
+  printf '%s\n' "# Written by tools/install-phone; materiux-firstboot reads and shreds it." \
+    "USER=$username" "SSH_AUTHORIZED_KEY=$ssh_key" "HOSTNAME=$hostname" \
+    "TIMEZONE=$timezone" "LOCALE=$locale" > "$conf_file"
+  printf '%s\n' "$ssh_key" > "$keys_file"
+  printf '%s\n' "# Written by tools/install-phone. AUTO_WRITE=no: kernel updates do not" \
+    "# rewrite slot B by themselves (omamobile-boot-update)." "AUTO_WRITE=no" > "$boot_conf"
+)
+"$FIRSTBOOT" --check "$conf_file" >/dev/null || die "materiux-firstboot refuses these answers"
+
+# --- The local copy of the root image ----------------------------------------
+say "Writing the answers into the local copy ($work)"
+# debugfs's mkdir on an existing directory leaves an unconnected inode:
+# make only the missing ones
+mkdirs=""
+for d in /etc/materiux /etc/omamobile /root/.ssh; do
+  debugfs -R "stat $d" "$copy" 2>/dev/null | grep -q '^Inode:' || mkdirs+="mkdir $d"$'\n'
+done
+# debugfs splits commands at blanks: a host path in double quotes, doubled
+dq() { printf '"%s"' "${1//\"/\"\"}"; }
+debugfs -w -f - "$copy" >/dev/null 2>&1 <<EOF || true
+${mkdirs}sif /etc/materiux mode 040755
+rm /etc/materiux/firstboot.conf
+write $(dq "$conf_file") /etc/materiux/firstboot.conf
+sif /etc/materiux/firstboot.conf mode 0100600
+sif /etc/materiux/firstboot.conf uid 0
+sif /etc/materiux/firstboot.conf gid 0
+rm /etc/omamobile/boot-update.conf
+write $(dq "$boot_conf") /etc/omamobile/boot-update.conf
+sif /etc/omamobile/boot-update.conf mode 0100644
+sif /etc/omamobile/boot-update.conf uid 0
+sif /etc/omamobile/boot-update.conf gid 0
+sif /root/.ssh mode 040700
+sif /root/.ssh uid 0
+sif /root/.ssh gid 0
+rm /root/.ssh/authorized_keys
+write $(dq "$keys_file") /root/.ssh/authorized_keys
+sif /root/.ssh/authorized_keys mode 0100600
+sif /root/.ssh/authorized_keys uid 0
+sif /root/.ssh/authorized_keys gid 0
+EOF
+cmp -s <(debugfs -R "cat /etc/materiux/firstboot.conf" "$copy" 2>/dev/null) "$conf_file" || die "writing firstboot.conf into the copy failed"
+cmp -s <(debugfs -R "cat /root/.ssh/authorized_keys" "$copy" 2>/dev/null) "$keys_file" || die "writing authorized_keys into the copy failed"
+cmp -s <(debugfs -R "cat /etc/omamobile/boot-update.conf" "$copy" 2>/dev/null) "$boot_conf" || die "writing boot-update.conf into the copy failed"
+e2fsck -fn "$copy" >/dev/null 2>&1 || die "the copy doesn't check clean after the writes"
+note "firstboot.conf, root's authorized_keys (rescue SSH) and boot-update.conf written; file system checks clean"
+used=$(du -k "$copy" | awk '{ printf "%.0f\n", $1 * 1024 }')
+free=$(df -Pk "$work" | awk 'NR == 2 { printf "%.0f\n", $4 * 1024 }')
+((free >= used + 1073741824)) || die "$work has $free bytes free; the sparse copy needs $((used + 1073741824))"
+img2simg "$copy" "$sparse" || die "img2simg failed"
+rm -f "$copy"
+note "converted to an Android sparse image ($(du -h "$sparse" | cut -f1))"
+
+# --- The owner's key in slot B's initramfs -----------------------------------
+# What omamobile-boot-images appends: a cpio holding root's authorized_keys
+# after the shipped archive, in one lz4 stream; vendor_ramdisk sets the new
+# size in the copy's header and ramdisk table.
+declare -A image_file=()
+for p in $BOOT_IMAGES; do image_file[$p]=$bi/$p.img; done
+if grep -qE '^(\./)?root/\.ssh/authorized_keys$' <<<"$listing"; then
+  die "$ramdisk_image.img's initramfs already holds SSH keys; a Materiux build never ships one"
+fi
+mkdir -p "$rdir"
+extra=$rdir/extra
+install -d -m 755 "$extra/root" && install -d -m 700 "$extra/root/.ssh" &&
+  install -m 600 "$keys_file" "$extra/root/.ssh/authorized_keys" &&
+  find "$extra" -exec touch -h -d @0 {} + || die "can't stage the key for the initramfs"
+(cd "$extra" && find . -mindepth 1 | sort | cpio -o -H newc --owner=0:0 --quiet --reproducible) > "$rdir/extra.cpio" ||
+  die "cpio couldn't pack the key"
+cat "$vdir/shipped.cpio" "$rdir/extra.cpio" | lz4 -l -9 -q > "$rdir/initramfs.cpio.lz4" || die "lz4 failed"
+vendor_ramdisk set "$bi/$ramdisk_image.img" "$rdir/initramfs.cpio.lz4" "$rdir/$ramdisk_image.img" ||
+  die "rewriting $ramdisk_image.img failed"
+isize=$(stat -c %s "$rdir/$ramdisk_image.img")
+((isize <= part_size[$ramdisk_image])) ||
+  die "$ramdisk_image.img with the key is $isize bytes, larger than ${ramdisk_image}_b (${part_size[$ramdisk_image]})"
+image_file[$ramdisk_image]=$rdir/$ramdisk_image.img
+note "the key appended to $ramdisk_image.img's initramfs"
+
+# --- What will be written ----------------------------------------------------
+# The only way this script writes to the phone: one of the descriptor's boot
+# images on slot B that is on the allowlist, or userdata on the allowlist.
+flash() {
+  local part=$1 file=$2 ok=0 p
+  for p in $BOOT_IMAGES; do [[ $part == "${p}_b" && " $UFS_RW " == *" ${p}_b "* ]] && ok=1; done
+  [[ $part == userdata && " $UFS_RW " == *" userdata "* ]] && ok=1
+  ((ok)) || die "refusing to write $part: not a slot B boot image or userdata on the allowlist"
+  run flash "$part" "$file"
+}
+run() {
+  if ((dry)); then
+    printf '    would run: %s -s %s %s\n' "$FASTBOOT" "$serial" "$*"
+  else
+    printf '    %s %s\n' "$FASTBOOT" "$*"
+    fb "$@" || die "fastboot $* failed; the phone is still in fastboot. Slot A is untouched; fix the cause and rerun"
+  fi
+}
+
+say "The plan"
+note "phone:      ${D[NAME]:-$CODENAME} ($CODENAME), serial $serial"
+note "owner:      $username (no password until you set one), host $hostname, $timezone, $locale"
+note "SSH key:    ${ssh_key:0:40}..."
+note "root image: $(basename "$image")"
+echo
+echo "These commands, and only these, will run:"
+for p in $BOOT_IMAGES; do echo "    fastboot flash ${p}_b ${image_file[$p]}"; done
+echo "    fastboot flash userdata $sparse"
+echo "    fastboot --set-active=b"
+echo "    fastboot reboot"
+echo
+echo "userdata will be ERASED: stock Android's data is lost, and stock Android on"
+echo "slot A will need a factory reset if you ever start it again. Slot A itself,"
+echo "the bootloader, radio, persist, efs, modem, devinfo and vbmeta are not touched."
+echo
+answer=$(ask "Type the phone's codename ($CODENAME) to go ahead")
+[[ $answer == "$CODENAME" ]] || die "not confirmed; nothing was written"
+
+((dry)) && say "Dry run: printing the commands instead of running them" || say "Flashing"
+for p in $BOOT_IMAGES; do flash "${p}_b" "${image_file[$p]}"; done
+flash userdata "$sparse"
+run --set-active=b
+run reboot
+if ((dry)); then
+  say "Dry run done: nothing was written to the phone"
+else
+  say "Done. The phone starts slot B; the first boot sets up $username."
+  echo "    Then:  ssh $username@172.16.42.1   (USB), and: sudo passwd $username"
+  echo "    Rescue (initramfs, if the system doesn't start): ssh root@172.16.42.1"
+fi

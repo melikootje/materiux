@@ -24,6 +24,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck python3-yaml >/dev/null
           tests/static-checks
+      - name: Installer logic (stub fastboot, fixture image; no phone)
+        run: |
+          sudo apt-get install -y -qq e2fsprogs android-sdk-libsparse-utils lz4 cpio zstd >/dev/null
+          tests/install-phone
 
   kernel:
     needs: lint
@@ -164,6 +168,13 @@ jobs:
       # kept briefly (it is large and rebuilt every run); its MANIFEST longer.
       - name: Build the root image (cheetah, headless)
         run: tools/build-image cheetah ci-${{ github.run_id }}
+      # The installer's file checks on the real outputs: checksums, the boot
+      # images against the MANIFEST, the image's own descriptor and allowlist,
+      # AVB sizes and footers, the vendor ramdisk. It stops before a phone.
+      - name: Installer --verify-only on the built image
+        run: |
+          sudo apt-get install -y -qq e2fsprogs lz4 cpio zstd >/dev/null
+          tools/install-phone --verify-only --image out/image/materiux-cheetah-ci-${{ github.run_id }}-aarch64.img.zst --work "$RUNNER_TEMP/install"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-manifest-cheetah
