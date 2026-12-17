@@ -74,10 +74,11 @@ with evidence in [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md), Run 1).
 Also on the phone (2026-12-17): the root file system grows to fill
 userdata at boot, the Mali firmware is in the image (Panthor probes at
 boot), and a default-drop firewall (`materiux-firewall`: SSH over USB
-only) is in `materiux-base`.
+only) is in `materiux-base`. The owner set a password and joined Wi-Fi
+(after a first-boot sudoers fix).
 
 Open: speaker protection (attended listening
-procedure); owner password and Wi-Fi network (owner); GNSS (owner's
+procedure); GNSS (owner's
 Location switch); the signed `[materiux]` repository (key ceremony); a
 fresh install to confirm the root grows from the image's size.
 

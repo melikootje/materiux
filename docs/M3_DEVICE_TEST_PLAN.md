@@ -430,3 +430,12 @@ and rebooted: `omamobile-modem` active at boot, no failed units,
 `materiux-firewall` and `systemd-growfs-root` active. The right order is
 `--retry` only to clear, inside the unit: `rm` the markers as the
 refusal message says, then `systemctl start omamobile-modem`.
+
+### Owner password and Wi-Fi (2026-12-17)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| §3 #6 owner password | **fail, fixed**, then pass | `sudo passwd meliko` asked for a password: sudo takes the last matching line and first boot wrote `%wheel ALL` after the password-free `passwd` line. Reordered on the phone; `materiux-firstboot` 0.1.0-3 writes it in the right order and its test checks the order. The owner then set the password (`passwd -S`: P) |
+| sudo lockout | as configured | the earlier failed prompts counted towards `pam_faillock` (3 tries, 10 minutes), so the correct password was refused until `faillock --reset` |
+| Wi-Fi (owner, `nmcli --ask`) | pass | 5660 MHz, −68 dBm, 275 Mbit/s; DHCP address and default route (metric 600, ahead of USB's 2000) through the firewall; HTTPS to archlinuxarm.org 200; `pacman -Sy` direct, nothing to upgrade; clock synchronised |
+| SSH over Wi-Fi refused | not shown | the host on the same subnet could not reach the phone at all, not even ICMP echo, which the firewall accepts: the network isolates its clients. Needs a network without client isolation |
