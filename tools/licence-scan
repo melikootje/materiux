@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Licence scan of the imported tree (hardware/omamobile): counts the SPDX
+# identifiers in tracked files and fails when a file that needs one has
+# none and is not listed in provenance/licence-exceptions.txt.
+#
+# Needs no SPDX tag (covered by the repository or package LICENSE, or by the
+# patched project's licence): patches (the licence of the project they patch,
+# see each PKGBUILD's license=), LICENSE* files, version files, .gitignore,
+# .SRCINFO, PGP keys (keys/pgp/*.asc), plain text and Markdown documents,
+# and one-line data files. Everything else needs a tag or an exception.
+#
+#   tools/licence-scan [--report]
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+exc=provenance/licence-exceptions.txt
+declare -A excepted=()
+while read -r path _; do excepted[$path]=1; done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$exc")
+
+declare -A count=()
+missing=()
+while IFS= read -r -d '' f; do
+  [[ -L $f || ! -f $f ]] && continue
+  id=$(grep -m1 -o 'SPDX-License-Identifier: *[A-Za-z0-9.+() -]*' "$f" 2>/dev/null |
+    sed -e 's/SPDX-License-Identifier: *//' -e 's/ *--.*//' -e 's/[[:space:]]*$//' || true)
+  if [[ -n $id ]]; then count[$id]=$(( ${count[$id]:-0} + 1 )); continue; fi
+  [[ -n ${excepted[$f]:-} ]] && { count["(exception)"]=$(( ${count["(exception)"]:-0} + 1 )); continue; }
+  case $f in
+    *.patch|*/LICENSE*|*/version|*-version|*/.gitignore|*/.SRCINFO|*/keys/pgp/*.asc|*.md|*/SOURCE|*/etc/hostname|*/IMPORT-PATHS)
+      count["(no tag needed)"]=$(( ${count["(no tag needed)"]:-0} + 1 )); continue ;;
+  esac
+  # one-line data (a value, a path) carries no creative content to license
+  if [[ $(wc -l < "$f") -le 1 ]] && ! grep -qE '^#!' "$f"; then
+    count["(no tag needed)"]=$(( ${count["(no tag needed)"]:-0} + 1 )); continue
+  fi
+  missing+=("$f")
+done < <(git ls-files -z -- hardware/omamobile)
+
+for k in "${!count[@]}"; do printf '%6d  %s\n' "${count[$k]}" "$k"; done | sort -rn
+for p in "${!excepted[@]}"; do [[ -e $p ]] || echo "licence-scan: stale exception (no such file): $p" >&2; done
+if (( ${#missing[@]} )); then
+  printf 'licence-scan: no SPDX-License-Identifier and no exception: %s\n' "${missing[@]}" >&2
+  exit 1
+fi

@@ -43,8 +43,8 @@ bionic helpers built from source with the pinned Android NDK in the CI
 built in CI from the pinned tag (run 49905024362) and packaged; Mesa
 rebased onto ALARM's 26.3.2 (3 of 10 patches left) and built (run
 49924945885). Boot files (pinned initramfs packages, our own splash) moved
-to M3. Open: running the fingerprint owner build, licence scan, kernel
-audit. Nothing is tested on a device.
+to M3. Licence scan done (`tools/licence-scan`, in CI; THIRD_PARTY_NOTICES).
+Open: running the fingerprint owner build, kernel audit. Nothing is tested on a device.
 
 ## M3 — Independent device bring-up
 

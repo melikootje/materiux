@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: CC0-1.0
+# Tracked files under hardware/omamobile that carry no SPDX-License-Identifier
+# but are code or data tools/licence-scan would otherwise flag. One per line:
+# PATH  LICENCE  REASON. Reviewed 2026-12-16.
+hardware/omamobile/packages/libfprint/omamobile-udfps.c  LGPL-2.1-or-later  licence stated in the file's header in full (libfprint's)
+hardware/omamobile/packages/omamobile-boot-update/avb/testkey_rsa4096.pem  MIT-or-Apache-2.0  AOSP external/avb test key; avb/SOURCE and avb/LICENSE; public, protects nothing, never a release key
+hardware/omamobile/packages/omamobile-modem-sit/share/gsma-ci.pem  public-certificate  GSMA RSP2 root CI certificate, a public trust anchor; source in the file's own preamble
+hardware/omamobile/device/cheetah/factory-builds.json  MIT  data written for Omamobile (repository LICENSE); names Google factory builds, contains none
+hardware/omamobile/packages/omamobile-device-cheetah/etc/upower-critical.conf  MIT  config file from Omamobile, untagged upstream (repository LICENSE)
+hardware/omamobile/packages/omamobile-fingerprint/vendor/pam.d/materiux-lock-fingerprint  MIT  PAM config from Omamobile, untagged upstream (repository LICENSE); header rewritten by Materiux (C2)

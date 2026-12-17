@@ -33,6 +33,9 @@ print(f"inventory: {len(inv['components'])} components")
 sys.exit(bad)
 PY
 
+echo "== licences (hardware/omamobile)"
+tools/licence-scan || fail=1
+
 # Forbidden dependencies are checked on the built packages' .PKGINFO by
 # tools/check-built-packages (CI), not by grepping PKGBUILD text.
 
