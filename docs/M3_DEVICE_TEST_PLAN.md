@@ -155,3 +155,27 @@ control HAL for gs201 (in the factory image's vendor partition) writes
 devinfo 3.19. Until then slot B is not marked successful: each boot uses a
 try, and after the last the bootloader starts stock Android on slot A;
 `fastboot --set-active=b` gives slot B its tries back.
+
+**devinfo 3.19: resolved.** The boot control HAL shipped in the same
+factory image (`vendor/bin/hw/android.hardware.boot-service.default-pixel`,
+built from AOSP `device/google/gs-common/bootctrl/aidl`) was disassembled:
+it accepts any devinfo version >= 3.3 (`cmp` against 0x30003), reads 128
+bytes, sets the slot flag and writes the same 128 bytes back
+(`open(O_WRONLY|O_DSYNC)`, `WriteFully(…, 0x80)`). No checksum is computed
+for devinfo; the binary's `crc32` calls are 92-byte GPT headers. So
+0x6f/0x70 are bootloader fields that Android carries through unchanged, and
+`omamobile-bootctl` does the same (it refuses to change any byte outside
+0x30-0x37). 3.19 was added to its verified versions, with a test that a
+3.19 write changes only 0x35 and that 3.20 is still refused.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Dry run on the phone | pass | plans one byte, `0x35: 04 -> 06` |
+| `omamobile-boot-success` with the new bootctl | pass | "slot b marked successful"; `cmp` of full-partition copies before and after: one byte at 0x35; partition and disk back to read-only |
+| Bootloader accepts it | pass | after a restart: booted `_b`, slot B retry count still 1 (the boot before had taken it from 2 to 1), successful yes |
+| Modem RIL (`omamobile-sitd`) | not tested | fails with "no SIM card detected"; no SIM in the phone |
+
+The new bootctl runs on the phone as a static musl build in
+`/usr/local/bin` until the image carries `omamobile-device-cheetah`
+pkgrel 2; remove it then. Full-partition copies before and after the write
+are kept with the radio backup, off the repository.

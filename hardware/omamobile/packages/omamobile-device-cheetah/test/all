@@ -53,6 +53,37 @@ grep -q '0x35: 04 -> 06' <<<"$plan" || fail "mark-successful plans one byte (0x3
 cmp -s "$tmp/devinfo" "$tmp/devinfo.orig" || fail "a dry run writes nothing"
 pass "bootctl dry run plans one byte and writes nothing"
 
+# devinfo 3.19 (cloudripper-17.0-16466937) is accepted for writes; an
+# unchecked version is still refused. Bootloader bytes outside the slot
+# array (0x6f, 0x70 on the phone) are carried through unchanged.
+python3 - "$tmp/devinfo" <<'PY2'
+import struct, sys
+buf = bytearray(open(sys.argv[1], "rb").read())
+struct.pack_into("<HH", buf, 4, 3, 19)
+buf[0x6f] = 0x01; buf[0x70] = 0x10
+open(sys.argv[1], "wb").write(buf)
+PY2
+cp "$tmp/devinfo" "$tmp/devinfo.orig"
+"$tmp/build/omamobile-bootctl" dump "$tmp/devinfo" | grep -q 'version: 3.19 (verified layout)' || fail "bootctl treats 3.19 as verified"
+"$tmp/build/omamobile-bootctl" mark-successful "$tmp/devinfo" b --i-understand >/dev/null || fail "mark-successful writes 3.19"
+python3 - "$tmp/devinfo" "$tmp/devinfo.orig" <<'PY2' || fail "3.19 write changes only 0x35 (04 -> 06)"
+import sys
+a = open(sys.argv[1], "rb").read(); b = open(sys.argv[2], "rb").read()
+diff = [i for i in range(len(a)) if a[i] != b[i]]
+sys.exit(0 if diff == [0x35] and a[0x35] == 0x06 and a[0x6f] == 0x01 and a[0x70] == 0x10 else 1)
+PY2
+python3 - "$tmp/devinfo" <<'PY2'
+import struct, sys
+buf = bytearray(open(sys.argv[1], "rb").read())
+struct.pack_into("<HH", buf, 4, 3, 20)
+buf[0x35] = 0x04
+open(sys.argv[1], "wb").write(buf)
+PY2
+cp "$tmp/devinfo" "$tmp/devinfo.orig"
+"$tmp/build/omamobile-bootctl" mark-successful "$tmp/devinfo" b --i-understand >/dev/null 2>&1 && fail "bootctl refuses to write 3.20"
+cmp -s "$tmp/devinfo" "$tmp/devinfo.orig" || fail "a refused write writes nothing"
+pass "bootctl writes 3.19 (one byte), refuses 3.20"
+
 # Materiux (porting plan C4): the device package carries no repository
 # setup, and the image trusts only Arch Linux ARM and [materiux].
 [[ ! -e omamobile-device-cheetah.install && ! -e etc/omamobile-mirrorlist ]] || fail "no repository setup in the device package"
