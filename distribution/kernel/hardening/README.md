@@ -18,4 +18,5 @@ listed are staged, not built.
 | `k3a-devmem` | `STRICT_DEVMEM`, `IO_STRICT_DEVMEM` | k2 |
 | `k3b-modsig` | modules signed with Materiux's key, unsigned refused | the key ceremony (docs/SIGNING.md) |
 | `k3c-lockdown` | no kexec; lockdown in integrity mode | k2 |
-| `k3d-debug` | no debugfs, no TIOCSTI | a list of vendor drivers that use debugfs |
+| `k3d-tiocsti` | no TIOCSTI without `CAP_SYS_ADMIN` | - |
+| `k3e-debugfs` | no debugfs | device bring-up finished: the bring-up plans read debugfs by hand |

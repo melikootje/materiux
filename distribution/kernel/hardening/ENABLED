@@ -5,3 +5,5 @@
 k2-lsm
 k3a-devmem
 k3c-lockdown
+# k3c-lockdown: checked 2026-12-17; the display needs kernel patch 0001.
+k3d-tiocsti
