@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Materiux first boot (keyring, SSH host keys, owner account)
+ConditionPathExists=!/var/lib/materiux/firstboot.done
+Before=sshd.service systemd-user-sessions.service
+After=local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/materiux-firstboot
+RemainAfterExit=yes
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

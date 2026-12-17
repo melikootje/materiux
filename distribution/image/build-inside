@@ -11,6 +11,8 @@ set -euo pipefail
 T=/target
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'build-image: %s\n' "$*" >&2; exit 1; }
+# Queries of the target always name its database: --root alone is not enough
+tq() { pacman --root "$T" --dbpath "$T/var/lib/pacman" "$@"; }
 list() { sed -e 's/#.*//' -e 's/[[:space:]]//g' "$1" | grep -v '^$'; }
 out_owner=$(stat -c %u:%g /out)
 trap 'chown -R "$out_owner" /out 2>/dev/null || true' EXIT
@@ -40,7 +42,7 @@ pacstrap -C /tmp/pacman-build.conf -c -M "$T" "${pkgs[@]}" >/var/log/pacstrap.lo
 
 say "Kernel"
 # The release is the modules directory that holds linux-omamobile's vmlinuz
-mapfile -t kz < <(pacman -r "$T" -Qlq linux-omamobile | grep -E '^/usr/lib/modules/[^/]+/vmlinuz$')
+mapfile -t kz < <(tq -Qlq linux-omamobile | grep -E '^/usr/lib/modules/[^/]+/vmlinuz$')
 ((${#kz[@]} == 1)) || die "linux-omamobile should install exactly one /usr/lib/modules/<release>/vmlinuz, found ${#kz[@]}"
 rel=${kz[0]#/usr/lib/modules/}; rel=${rel%/vmlinuz}
 depmod -b "$T" -a "$rel"
@@ -61,7 +63,7 @@ CONF
 install -Dm644 /etc/pacman.d/mirrorlist "$T/etc/pacman.d/mirrorlist"
 
 say "Services and defaults"
-systemctl --root="$T" enable NetworkManager.service systemd-resolved.service sshd.service >/dev/null 2>&1
+systemctl --root="$T" enable NetworkManager.service systemd-networkd.service systemd-resolved.service sshd.service materiux-firstboot.service >/dev/null 2>&1
 systemctl --root="$T" mask NetworkManager-wait-online.service systemd-networkd-wait-online.service >/dev/null 2>&1
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$T/etc/resolv.conf"
 echo materiux > "$T/etc/hostname"
@@ -82,14 +84,15 @@ rm -rf "$T"/var/cache/pacman/pkg/* "$T"/var/log/journal/* "$T"/tmp/* "$T"/var/tm
 find "$T/var/log" -type f -exec truncate -s 0 {} +
 
 say "Forbidden packages"
+tq -Q materiux-base materiux-firstboot >/dev/null || die "cannot read the target's package database"
 mapfile -t bad < <(list /src/distribution/image/forbidden)
 rx="^($(IFS='|'; echo "${bad[*]}"))$"
-hits=$(pacman -r "$T" -Qq | grep -E "$rx" || true)
+hits=$(tq -Qq | grep -E "$rx" || true)
 [[ -z $hits ]] || die "forbidden packages in the image: ${hits//$'\n'/ }"
 for d in usr/share/omarchy usr/share/hypr usr/share/wayland-sessions/hyprland.desktop usr/share/sddm; do
   [[ ! -e $T/$d ]] || die "/$d is in the image"
 done
-echo "    none (checked $(pacman -r "$T" -Qq | wc -l) packages)"
+echo "    none (checked $(tq -Qq | wc -l) packages)"
 
 say "MANIFEST"
 {
@@ -99,11 +102,11 @@ say "MANIFEST"
   echo "repository commit: $GIT_COMMIT"
   echo "arch linux arm tarball sha256: $ALARM_SHA256"
   echo "kernel: $rel"
-  echo "accounts: none; root locked (first-boot service C6 not written yet)"
+  echo "accounts: none; root locked; materiux-firstboot creates the owner from /etc/materiux/firstboot.conf"
   echo
   echo "# packages (name version repository)"
   pacman --config /tmp/pacman-build.conf -Sl > /tmp/sync-list
-  pacman -r "$T" -Q | awk 'NR == FNR { if (!($2 in repo)) repo[$2] = $1; next }
+  tq -Q | awk 'NR == FNR { if (!($2 in repo)) repo[$2] = $1; next }
                            { print $1, $2, (($1 in repo) ? repo[$1] : "local") }' /tmp/sync-list -
 } > /out/MANIFEST
 install -Dm644 /out/MANIFEST "$T/usr/share/materiux/image/MANIFEST"

@@ -3,6 +3,7 @@
 # the repository root. One per line; # comments. Settings for makepkg's
 # environment may follow the directory (VAR=value).
 packages/materiux-base
+packages/materiux-firstboot
 
 # Imported from Omamobile (hardware/omamobile), renamed materiux-*
 # Device package with its boot files: CI's kernel job builds them

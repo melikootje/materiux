@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests for the answers-file validation (materiux-firstboot --check).
+# The account creation itself runs only on a phone (or a booted image).
+set -uo pipefail
+fb=${1:-$(dirname "$0")/../materiux-firstboot}
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fails=0
+key='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl owner@laptop'
+ok()  { printf '%s\n' "$2" > "$tmp/c"; "$fb" --check "$tmp/c" >/dev/null 2>&1 || { echo "FAIL (should pass): $1"; fails=$((fails+1)); }; }
+bad() { printf '%s\n' "$2" > "$tmp/c"; if "$fb" --check "$tmp/c" >/dev/null 2>&1; then echo "FAIL (should refuse): $1"; fails=$((fails+1)); fi; }
+ok  "minimal" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"
+ok  "all keys and comments" "# answers"$'\n'"USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"HOSTNAME=pixel"$'\n'"TIMEZONE=Europe/Amsterdam"$'\n'"LOCALE=nl_NL.UTF-8"
+bad "no key" "USER=owner"
+bad "no user" "SSH_AUTHORIZED_KEY=$key"
+bad "root" "USER=root"$'\n'"SSH_AUTHORIZED_KEY=$key"
+bad "password" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"PASSWORD=hunter2"
+bad "password hash" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"PASSWORD_HASH=\$6\$x\$y"
+bad "private key" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=-----BEGIN OPENSSH PRIVATE KEY-----"
+bad "two keys on a line" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"x"
+bad "unknown key" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"SHELL=/bin/sh"
+bad "uppercase user" "USER=Owner"$'\n'"SSH_AUTHORIZED_KEY=$key"
+bad "user injection" "USER=owner;rm"$'\n'"SSH_AUTHORIZED_KEY=$key"
+bad "timezone traversal" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"TIMEZONE=../../etc/shadow"
+bad "hostname" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"HOSTNAME=-bad"
+bad "locale" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"LOCALE=en_US"
+bad "options before key" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=command=\"/bin/sh\" $key"
+((fails == 0)) && echo "materiux-firstboot: all checks passed" || { echo "$fails failed"; exit 1; }

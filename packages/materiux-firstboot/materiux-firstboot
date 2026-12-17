@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Materiux first boot (porting plan C6; written for Materiux, replacing
+# Omamobile's omamobile-firstboot, which was not imported).
+#
+#   materiux-firstboot            run once by materiux-firstboot.service
+#   materiux-firstboot --check F  validate an answers file, change nothing
+#
+# On the phone's first boot it makes what an image must not carry:
+#   - pacman's keyring (pacman-key --init, Arch Linux ARM's keys);
+#   - SSH host keys;
+#   - the owner's account, from /etc/materiux/firstboot.conf if the
+#     installer wrote one.
+#
+# The answers file holds no secrets, and secrets in it are refused:
+#   USER=<name>                    the owner's login (required)
+#   SSH_AUTHORIZED_KEY=<key line>  an OpenSSH *public* key (required for a
+#                                  headless phone: it is how the owner logs in)
+#   HOSTNAME=<name>  TIMEZONE=<Area/City>  LOCALE=<xx_YY.UTF-8>   (optional)
+# There is no PASSWORD key: a password never goes into a configuration
+# file. The account starts with a locked password; the owner, logged in with
+# the key, sets one with `sudo passwd <user>`, which a sudoers rule allows
+# without a password for that one command only. Every other sudo needs the
+# password once it exists.
+#
+# Without an answers file nothing is created and the service runs again at
+# the next boot. The file is deleted once applied (it names the owner).
+set -euo pipefail
+conf=/etc/materiux/firstboot.conf
+done_marker=/var/lib/materiux/firstboot.done
+log() { echo "materiux-firstboot: $*"; }
+die() { echo "materiux-firstboot: $*" >&2; exit 1; }
+
+# parse FILE: sets A_USER, A_KEY, A_HOSTNAME, A_TIMEZONE, A_LOCALE or fails
+parse() {
+  local f=$1 line k v n=0
+  A_USER="" A_KEY="" A_HOSTNAME="" A_TIMEZONE="" A_LOCALE=""
+  [[ -f $f ]] || die "no $f"
+  while IFS= read -r line || [[ -n $line ]]; do
+    n=$((n + 1))
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || die "$f:$n: not KEY=value"
+    k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
+    case $k in
+      USER)
+        [[ $v =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "$f:$n: USER must be a lowercase login name"
+        [[ $v != root ]] || die "$f:$n: USER may not be root"
+        A_USER=$v ;;
+      SSH_AUTHORIZED_KEY)
+        [[ $v =~ ^(ssh-ed25519|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com|ssh-rsa)\ [A-Za-z0-9+/]+=*(\ [[:print:]]*)?$ ]] ||
+          die "$f:$n: SSH_AUTHORIZED_KEY must be one OpenSSH public key line"
+        A_KEY=$v ;;
+      HOSTNAME)
+        [[ $v =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || die "$f:$n: HOSTNAME must be a lowercase host name"
+        A_HOSTNAME=$v ;;
+      TIMEZONE)
+        [[ $v =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$ && $v != *..* ]] || die "$f:$n: TIMEZONE must look like Area/City"
+        A_TIMEZONE=$v ;;
+      LOCALE)
+        [[ $v =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ || $v == C.UTF-8 ]] || die "$f:$n: LOCALE must look like en_US.UTF-8"
+        A_LOCALE=$v ;;
+      PASSWORD|PASSWORD_HASH|PASS*|SECRET*|TOKEN*|PIN)
+        die "$f:$n: $k refused: no password or secret goes into this file (set it after logging in: sudo passwd <user>)" ;;
+      *) die "$f:$n: unknown key $k" ;;
+    esac
+  done < "$f"
+  [[ -n $A_USER ]] || die "$f: no USER"
+  [[ -n $A_KEY ]] || die "$f: no SSH_AUTHORIZED_KEY (the only way into a headless phone)"
+}
+
+if [[ ${1:-} == --check ]]; then
+  parse "${2:?--check needs a file}"
+  echo "$2: valid (user $A_USER)"
+  exit 0
+fi
+(($# == 0)) || die "usage: materiux-firstboot [--check FILE]"
+[[ $EUID == 0 ]] || die "run as root (materiux-firstboot.service)"
+
+log "pacman keyring"
+if [[ ! -f /etc/pacman.d/gnupg/trustdb.gpg ]]; then
+  pacman-key --init
+  pacman-key --populate archlinuxarm
+fi
+
+log "SSH host keys"
+ssh-keygen -A
+
+if [[ ! -f $conf ]]; then
+  log "no $conf: no owner account yet; this runs again at the next boot"
+  log "(write the answers from the installer or recovery, see materiux-firstboot(1) header)"
+  exit 0
+fi
+parse "$conf"
+
+if [[ -n $A_HOSTNAME ]]; then echo "$A_HOSTNAME" > /etc/hostname; fi
+if [[ -n $A_TIMEZONE ]]; then
+  [[ -f /usr/share/zoneinfo/$A_TIMEZONE ]] || die "no time zone $A_TIMEZONE"
+  ln -sfn "/usr/share/zoneinfo/$A_TIMEZONE" /etc/localtime
+fi
+if [[ -n $A_LOCALE ]]; then
+  if [[ $A_LOCALE != C.UTF-8 ]]; then
+    grep -qx "${A_LOCALE} UTF-8" /etc/locale.gen 2>/dev/null || echo "${A_LOCALE} UTF-8" >> /etc/locale.gen
+    locale-gen
+  fi
+  printf 'LANG=%s\n' "$A_LOCALE" > /etc/locale.conf
+fi
+
+log "owner account $A_USER"
+if ! id -u "$A_USER" >/dev/null 2>&1; then
+  useradd -m -U -G wheel,audio,video,input -s /bin/bash "$A_USER"
+fi
+passwd -l "$A_USER" >/dev/null   # locked until the owner sets one
+home=$(getent passwd "$A_USER" | cut -d: -f6)
+install -d -m 700 -o "$A_USER" -g "$A_USER" "$home/.ssh"
+printf '%s\n' "$A_KEY" > "$home/.ssh/authorized_keys"
+chown "$A_USER:$A_USER" "$home/.ssh/authorized_keys"
+chmod 600 "$home/.ssh/authorized_keys"
+# One command without a password: setting the owner's own password
+printf '%s ALL=(root) NOPASSWD: /usr/bin/passwd %s\n%%wheel ALL=(ALL:ALL) ALL\n' "$A_USER" "$A_USER" \
+  > /etc/sudoers.d/10-materiux-owner.new
+chmod 440 /etc/sudoers.d/10-materiux-owner.new
+visudo -cqf /etc/sudoers.d/10-materiux-owner.new || die "generated sudoers rule does not parse"
+mv /etc/sudoers.d/10-materiux-owner.new /etc/sudoers.d/10-materiux-owner
+
+shred -u "$conf" 2>/dev/null || rm -f "$conf"
+install -d -m 755 "${done_marker%/*}"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$done_marker"
+log "done: log in with ssh $A_USER@172.16.42.1 (USB) and set a password: sudo passwd $A_USER"

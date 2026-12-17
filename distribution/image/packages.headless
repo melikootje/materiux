@@ -5,6 +5,7 @@
 # or display manager: those arrive with M4/M5. Replaces Omamobile's
 # rootfs/packages.base and packages.omamobile (porting plan C8).
 materiux-base
+materiux-firstboot
 # device
 materiux-device-cheetah
 materiux-boot-update
