@@ -295,3 +295,18 @@ system (card1, panel on), so only the initramfs splash is affected; not
 yet looked at on the screen. To decide: drop the bring-up probe from the
 release descriptor, and either load `gs_decon` in the initramfs or accept
 no early splash under lockdown.
+
+**k3c and the display: blocked on the kernel.** Under integrity lockdown a
+KMS commit does not reach the panel: a minimal legacy-KMS client
+(dumb buffer, SETCRTC on `card1`, connector 39, 1440x3120@120) got
+"SETCRTC ok", then `gs-decon` logged "flip not taken in 100 ms (no TE?)" and
+"no frame done in 50 ms", with 0 frame-start and 0 frame-done interrupts in
+4 s. Cause: on gs201 `gs-decon` never unmasks DECON's hardware trigger
+itself; it relies on the initramfs's `/dev/mem` write of `TRIG_CON 0x3061`,
+which lockdown now refuses. The driver already has the code
+(`gs_decon_start_boot_trigger()`, `.start_hw_trigger`, enabled for zuma and
+zumapro); `gs201_decon_data` (linux-omamobile `kernel-2026.11.24`,
+`drivers/gpu/drm/google/gs-decon.c`) lacks `.start_hw_trigger = true`. With
+it, probe would turn ABL's `0x3070` into `0x3061`, the value the initramfs
+writes. So k3c's lockdown must not reach a graphical image (M4) until the
+kernel carries that line; headless M3 is unaffected.
