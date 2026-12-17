@@ -123,7 +123,8 @@ Implications for Milestone 4, to be confirmed on hardware:
   alternative until practical evaluation is complete. Added gate for both:
   edge-gesture input arbitration (a gesture that starts inside an
   application stays the application's; a bottom-edge gesture is the
-  shell's), measured on the phone.
+  shell's; side edges are never the shell's, SHELL_UX_SPEC §7a), measured
+  on the phone, with Waydroid apps as well as native ones.
 
 ## 5. Security notes
 

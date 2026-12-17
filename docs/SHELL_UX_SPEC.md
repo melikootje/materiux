@@ -1,7 +1,8 @@
 # Materiux — Gesture-first Hybrid Desktop UX Specification
 
-Revision 3 — Interactive Prototype Reference. Added 2026-12-17 (the
-owner's specification). Status: design target for the shell (`shell/`),
+Revision 3 — Interactive Prototype Reference, amended by Revision 3.1
+(Android gesture compatibility, §7a). Added 2026-12-17 (the owner's
+specification). Status: design target for the shell (`shell/`),
 milestones M5–M7 and M10 ([ROADMAP](ROADMAP.md)); the compositor
 responsibilities in §19 feed the M4 qualification
 ([ARCHITECTURE](ARCHITECTURE.md) §3, ADR-0002).
@@ -319,12 +320,14 @@ outcomes.
 | Medium upward edge swipe | Expand into the Gesture Deck |
 | Long upward edge swipe | Return to the desktop while preserving the foreground application's state |
 | Upward edge swipe followed by a hold | Open the workspace overview |
-| Horizontal bottom-edge swipe | Switch between running applications within the current workspace |
+| Horizontal bottom-edge swipe | ~~Switch between running applications within the current workspace~~ **Off by default (Revision 3.1, §7a)**: horizontal app navigation happens inside the summoned contextual dock or Gesture Deck |
 | Downward gesture on the deck handle | Collapse or dismiss the contextual interface |
 | Tap outside the deck | Dismiss the contextual interface and resume application interaction |
 
 For horizontal switching, prefer directional recent-application switching
-rather than cycling applications in only one direction.
+rather than cycling applications in only one direction. (Revision 3.1:
+inside the contextual dock or Gesture Deck; direct bottom-edge switching
+stays off until proven compatible, §7a.)
 
 The dismissal tap must not simultaneously activate underlying application
 content.
@@ -353,6 +356,63 @@ Gesture distances, velocities and hold durations must be established
 through physical-device usability testing.
 
 Prototype values must not be interpreted as final production thresholds.
+
+## 7a. Android gesture compatibility (Revision 3.1)
+
+Amends §7, §8 and §13 to prevent conflicts between Materiux's global
+navigation and Android's internal navigation through Waydroid.
+
+### Edge allocation
+
+| Edge | Owner by default |
+| --- | --- |
+| Left and right | Application-native interactions and Android Back navigation |
+| Bottom | Materiux global navigation, subject to compositor and Waydroid input-arbitration qualification |
+| Top | Unchanged (§14: optional deliberate gesture for system controls) |
+
+Materiux must not intercept side-edge gestures for workspace switching,
+application switching or opening global system panels.
+
+### Android's own navigation
+
+Investigate suppressing Android's internal Home and Recents gestures
+during seamless application operation while preserving:
+
+- Native Android Back.
+- Predictive Back where supported.
+- Application gesture exclusions.
+- Appropriate WindowInsets behaviour.
+
+Do not assume that Waydroid already exposes all necessary navigation
+configuration options.
+
+Where conflicts cannot be resolved through existing interfaces,
+investigate narrowly scoped Waydroid or Android SystemUI modifications.
+
+### Horizontal application switching
+
+Disable direct horizontal bottom-edge application switching by default
+until proven compatible. Instead, support horizontal application
+navigation within the already summoned contextual dock or Gesture Deck.
+
+### Ownership
+
+Maintain strict touch-sequence ownership. Never allow the same gesture to
+trigger both Android and Materiux navigation.
+
+### Testing
+
+Test independently:
+
+- Native Android Back navigation.
+- Horizontal application scrolling.
+- Keyboard swiping.
+- Immersive games.
+- Edge-to-edge applications.
+- Materiux global gestures.
+
+Retain the fullscreen-first visual design and the existing Gesture Deck
+concept.
 
 ## 8. Input ownership and scrolling isolation
 
@@ -618,8 +678,9 @@ navigation.
 Returning to the desktop must never accidentally invoke the application's
 Back action.
 
-Investigate optional side-edge Back gestures for Android applications
-where supported through Waydroid.
+Side edges belong to the application and to Android Back by default
+(Revision 3.1, §7a); Materiux adds no global side-edge gesture. Qualify
+Android's own Back (and predictive Back) through Waydroid.
 
 Native Linux applications should retain their own navigation semantics.
 
@@ -930,6 +991,9 @@ The implementation must demonstrate that:
 - Applications do not display unnecessary shell decorations.
 - Ordinary scrolling never initiates global shell navigation.
 - Bottom-edge gestures open the correct contextual navigation state.
+- Side-edge gestures reach the application or Android Back, never
+  Materiux; no gesture triggers both Android and Materiux navigation
+  (Revision 3.1).
 - The compact dock expands naturally into the Gesture Deck.
 - Opening contextual overlays does not unnecessarily resize applications.
 - Dismissing an overlay restores application interaction.

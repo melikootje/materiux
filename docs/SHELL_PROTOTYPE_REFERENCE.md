@@ -294,7 +294,10 @@ touch began; the compact dock or the Gesture Deck is previewed live; on
 release the last class is executed:
 
 1. Horizontal: |dx| > 1.5 |dy| and |dx| > 45 → next (right) or previous
-   (left) app.
+   (left) app. **Revision 3.1: off by default** in the shell (until proven
+   compatible with Waydroid); horizontal app navigation happens inside
+   the summoned contextual dock or Gesture Deck instead. The prototype
+   predates the amendment.
 2. Nothing: dy < 24, or dy < 0.8 |dx|.
 3. Desktop: dy > 65 % of the screen height.
 4. Workspace overview: more than 650 ms since touch-down and dy > 75.
@@ -309,7 +312,7 @@ second gesture can't start while one runs.
 Because classification repeats on every move, reversing the finger
 cancels (back under 24 px is "nothing"), as the spec wants (§7).
 
-What production changes (spec §7): thresholds from measurement on the
+What production changes (spec §7, §7a): thresholds from measurement on the
 phone, not these; "hold" as a dwell (the finger nearly still for a set
 time), not total time since touch-down, which the prototype uses; an
 explicit state machine with stated precedence (the prototype's order is
@@ -343,6 +346,17 @@ started on for its whole life. The candidate design to qualify in M4:
   compositor; the layer-shell strip is the fallback if the compositor
   offers nothing better).
 
+### Android edges (Revision 3.1, spec §7a)
+
+The prototype has only a bottom strip, which matches the amendment: no
+side-edge zones. The shell keeps it so — left and right edges are the
+application's and Android Back's. For Waydroid, M8 investigates turning
+off Android's own Home and Recents gestures (keeping Back, predictive
+Back, gesture exclusions and WindowInsets) so the bottom edge has one
+owner; Waydroid may not expose that, in which case a narrow Waydroid or
+SystemUI change is the fallback. Never both Android and Materiux on one
+touch sequence.
+
 ## 5. What is simulation, not to carry over
 
 - All data: the time "14:28", "8° Partly cloudy", "3.2 GB", the song, the
@@ -361,7 +375,7 @@ To design in the prototype's style when they are built: notifications,
 calendar and tasks widgets; cellular, battery, notification and privacy
 tiles; pinned apps and context menus in the launcher; creating, renaming,
 reordering and removing workspaces; moving windows between workspaces;
-the companion layout; side-edge Back for Android apps (§13); the optional
+the companion layout; Android Back through Waydroid on the side edges (§7a, §13); the optional
 top-edge gesture for system controls (§14); the two-stage exit from
 immersive apps (§17); OLED and high-contrast themes; reduced-motion
 settings beyond the sheet animation; the Mobile, Hybrid and Desktop

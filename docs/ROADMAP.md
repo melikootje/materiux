@@ -81,7 +81,8 @@ Location switch); a firewall policy; the signed `[materiux]` repository
 Phoc first, then Catacomb ([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §19), test
 sessions on the M3 image. Gates (pass/fail, before scoring): rendering,
 touch, `ext-session-lock-v1` lock, Waydroid basic apps, edge-gesture input
-arbitration (no application scroll ever reaches shell navigation, §8). Then the weighted score (hardware 25, Quickshell/Wayland 20,
+arbitration (no application scroll ever reaches shell navigation, §8; no
+side-edge touch reaches the shell, §7a). Then the weighted score (hardware 25, Quickshell/Wayland 20,
 Waydroid 20, stability 15, animation 10, power 10). Known gaps going in:
 Phoc lacks session-lock; Catacomb lacks toplevel management. ADR-0002.
 
@@ -113,7 +114,13 @@ phone.
 ## M8 — Waydroid integration
 
 Unified app discovery, per-app windows, notifications, clipboard,
-permissions, management UI.
+permissions, management UI. Gesture compatibility
+([SHELL_UX_SPEC](SHELL_UX_SPEC.md) §7a, Revision 3.1): side edges stay the
+app's and Android Back's; Android's Home and Recents gestures suppressed
+where possible (Back, predictive Back, gesture exclusions and WindowInsets
+kept), by Waydroid configuration or else a narrow Waydroid/SystemUI
+change; tested independently: Android Back, horizontal app scrolling,
+keyboard swiping, immersive games, edge-to-edge apps, Materiux gestures.
 
 ## M9 — Native applications and system services
 
