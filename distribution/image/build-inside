@@ -48,7 +48,7 @@ shopt -u nullglob
 if ((${#kz[@]} != 1)); then
   echo "diagnostics: linux-omamobile $(tq -Q linux-omamobile 2>&1)" >&2
   tq -Ql linux-omamobile 2>&1 | grep -v '\.ko' | head -20 >&2
-  ls -la "$T/usr/lib/modules" "$T"/usr/lib/modules/* 2>&1 | head -20 >&2
+  find "$T/usr/lib/modules" -maxdepth 2 2>&1 | head -20 >&2
   grep -n 'NoExtract\|NoUpgrade' /tmp/pacman-build.conf >&2 || true
   die "expected exactly one /usr/lib/modules/<release>/vmlinuz in the image, found ${#kz[@]}"
 fi
