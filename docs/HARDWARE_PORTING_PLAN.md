@@ -167,7 +167,7 @@ Not built, and why:
   **Not booted**: whether this build matches the kernel Omamobile ships
   byte for byte has not been compared.
 - **Boot files** for `materiux-device-cheetah` (M3, CI run 49942784512):
-  `tools/build-boot-files` builds the release initramfs, dtbo and 16
+  `tools/build-boot-files` builds the release initramfs, dtbo and 15
   overlays in the kernel job; the packages job re-checks them
   (`stage-boot-files --check`) and the device package is now built with
   them, no longer as a development build. The initramfs's Alpine packages
