@@ -48,8 +48,14 @@ mapfile -t others < <(printf "%s\n" "${files[@]}" | grep -vxF -f <(printf "%s\n"
 # lint those with only the import category off. Users of the singletons
 # are still checked against their real members.
 "$bin/qmllint" -I shell/qml --max-warnings 0 --import disable "${singletons[@]}"
-"$bin/qmllint" -I shell/qml --max-warnings 0 "${others[@]}"
-echo "qmllint: ${#files[@]} files (${#singletons[@]} singletons)"
+# The type information of Quickshell 0.3.2 marks PanelWindow "not creatable"
+# although it is the documented way to make a layer surface (and runs on
+# the phone); files that create one are linted with only that category off.
+mapfile -t panels < <(grep -l "^\s*PanelWindow {" "${others[@]}" || true)
+mapfile -t rest < <(printf "%s\n" "${others[@]}" | grep -vxF -f <(printf "%s\n" "${panels[@]}" "") || true)
+"$bin/qmllint" -I shell/qml --max-warnings 0 "${rest[@]}"
+[ ${#panels[@]} -eq 0 ] || "$bin/qmllint" -I shell/qml --max-warnings 0 --uncreatable-type disable "${panels[@]}"
+echo "qmllint: ${#files[@]} files (${#singletons[@]} singletons, ${#panels[@]} with PanelWindow)"
 echo "== qmltestrunner"
 "$bin/qmltestrunner" -import shell/qml -input shell/tests
 if [[ $RENDER == 1 ]]; then

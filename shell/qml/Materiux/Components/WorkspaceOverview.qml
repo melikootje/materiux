@@ -97,13 +97,14 @@ Sheet {
                             radius: 8
                             color: Theme.surface
                             Column {
+                                id: lines
                                 x: 8; y: 8; width: parent.width - 16; spacing: 6
                                 Icon { name: card.modelData.lastIcon || "grid"; size: 17; color: Theme.primary }
                                 Repeater {
                                     model: [1, 0.7, 1]
                                     delegate: Rectangle {
                                         required property real modelData
-                                        width: parent.width * modelData; height: 4; radius: 2
+                                        width: lines.width * modelData; height: 4; radius: 2
                                         color: Theme.surfaceContentMuted; opacity: 0.45
                                     }
                                 }
