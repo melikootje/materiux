@@ -77,8 +77,10 @@ boot), and a default-drop firewall (`materiux-firewall`: SSH over USB
 only) is in `materiux-base`. The owner set a password and joined Wi-Fi
 (after a first-boot sudoers fix).
 
-Open: speaker protection (attended listening
-procedure); GNSS (owner's
+Speaker protection passed the attended check on the phone (2026-12-17)
+and runs at boot there.
+
+Open: GNSS (owner's
 Location switch); the signed `[materiux]` repository (key ceremony); a
 fresh install to confirm the root grows from the image's size.
 

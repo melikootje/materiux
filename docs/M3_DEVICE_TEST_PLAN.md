@@ -439,3 +439,27 @@ refusal message says, then `systemctl start omamobile-modem`.
 | sudo lockout | as configured | the earlier failed prompts counted towards `pam_faillock` (3 tries, 10 minutes), so the correct password was refused until `faillock --reset` |
 | Wi-Fi (owner, `nmcli --ask`) | pass | 5660 MHz, −68 dBm, 275 Mbit/s; DHCP address and default route (metric 600, ahead of USB's 2000) through the firewall; HTTPS to archlinuxarm.org 200; `pacman -Sy` direct, nothing to upgrade; clock synchronised |
 | SSH over Wi-Fi refused | not shown | the host on the same subnet could not reach the phone at all, not even ICMP echo, which the firewall accepts: the network isolates its clients. Needs a network without client isolation |
+
+### Speakers, attended (2026-12-17)
+
+The owner listened at the phone; the procedure is AOC-PLAN's C8a-C8c and
+"C9 for every phone with verified firmware" (a fresh install: the stage
+line and the first-stream check are the whole check). Firmware from this
+phone's factory image (CP4A.261205.008.B2), digest `cheetah 5d457a3d…`, in
+the package's verified list. No music was downloaded: a generated 10 s
+chord sequence stood in for it.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| C8a read-only | pass | the three protection firmware files; `speaker.cal` 48 bytes in persist; driver already loaded by `omamobile-audio-mics` (both muted) |
+| C8b protection by hand, stage c8 (set in `speaker.conf` for this step) | pass | "factory calibration read from persist (read-only): both records valid", "calibration written to both DSPs and read back", Top and Bottom 657/6 through the DSP, each its own tuning (`-top.bin`, `-bottom.bin`), calibration in the DSP matches persist; no amplifier errors |
+| C8c 1 kHz, −20 dBFS, 2 s, each speaker alone | pass | owner: "top, then bottom, clean". During each tone both amplifiers: state running, errorno 0, cal 2, coil 25.00 °C on both; peak excursion 0.094 mm top / 0.027 mm bottom on the left tone, bottom up to 0.126 mm on the right tone |
+| Stage auto | pass | "stage c9 chosen by the verified firmware list"; Top 817/11, Bottom 817/14 (the list's music-verified cap), boost converter on |
+| First-stream check, 10 s chords, −12 dBFS peaks, both speakers | pass | owner: "clean, both speakers". Watchdog: "first-stream check passed … CSPL_ENABLE 1, the model on the calibration from persist, heartbeat moving, coils Top 33.6 C, Bottom 31.0 C"; during playback coils up to 35.7 / 33.1 °C, excursion 0.26 / 0.42 mm, over-temperature, over-excursion and abnormal-mute counts 0; no mute; battery 29 °C |
+| Observed, not judged | — | `vmon low` 1 on both amplifiers at c8 (boost off) and at c9 (boost on) |
+| At boot | pass | `omamobile-speaker-protection` enabled **on this phone**; after a reboot active at c9 from the list, `omamobile-audio-mics` skipped by its condition, capture devices present, no failed units |
+
+The image still enables only `omamobile-audio-mics`: speaker protection
+needs the owner's extracted vendor firmware, and with it enabled but the
+firmware missing, the microphones service would be skipped too. Enabling it
+is a per-phone step after this check.
