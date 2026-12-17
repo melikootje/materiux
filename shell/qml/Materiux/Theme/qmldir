@@ -1,0 +1,6 @@
+module Materiux.Theme
+singleton Theme 1.0 Theme.qml
+singleton Type 1.0 Type.qml
+singleton Radius 1.0 Radius.qml
+singleton Space 1.0 Space.qml
+singleton Motion 1.0 Motion.qml
