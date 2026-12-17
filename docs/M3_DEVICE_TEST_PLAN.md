@@ -335,3 +335,28 @@ lockdown), slot B written, restarted.
 So the k3c display block is lifted: integrity lockdown and a working
 display together. Left for the screen: whether the splash shows from
 about 4 s (and, earlier, ABL's logo until then).
+
+### Boot animation: Plymouth on gs-decon, kernel patch 0002 (2026-12-17)
+
+The still splash showed, but the pills did not move. That phone was
+installed before the animated theme existed; Plymouth 26.134.222-3 (ALARM,
+signature-checked; the phone has no network yet, so fetched on the Mac
+into its pacman cache) and `materiux-plymouth-theme 0.1.0-1` (CI
+50080383166) were installed and `Theme=materiux` selected (no `-R`).
+
+Still no animation. Plymouth's debug log: it opens `card2` (gs-decon),
+"Using controller 0 for connector 39", "Could not initialize heads", then
+"no displays available". Cause: Plymouth drops DRM master right after
+opening the device, and the kernel probes connectors only for the master;
+with gs-decon's fbdev off nothing else probed, so connector 39 stayed
+"unknown" with no modes (sysfs `status: unknown`). Opened as master, the
+same GETCONNECTOR returned connected with both modes. Kernel patch 0002
+probes the connector once before `drm_dev_register()`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Kernel | pass | CI 50092172083, `linux-omamobile 7.3.0rc6.r908.g13dd9fca2999-6` (sha256 `5082d280…`), the commit the same `git am` gave locally twice; SOURCE lists patches 0001 and 0002 |
+| Connector at boot | pass | sysfs `status: connected` with no client having probed |
+| Animation | pass (seen) | the owner watched the restart: the pills animate. Plymouth 3.57–7.35 s; gs-decon up at 4.34 s, so about 3 s of animation |
+| After Plymouth quits | screen off | `plymouth quit --retain-splash` cannot keep the frame: Plymouth's framebuffer goes when it exits, the CRTC is disabled, gs-decon parks DECON and switches the panel off (`screen_off=2`): 0 frames in 3 s, connector `disabled`, `bl_power` 4. Before Plymouth the still splash stayed on until something drew |
+| Services, slot | pass | NetworkManager, sshd, bluetooth, audio-mics active; slot B active and successful, retry 1 |
