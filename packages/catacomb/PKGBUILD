@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: Materiux contributors
+#
+# Catacomb, the M4 compositor candidate (docs/M4_COMPOSITOR_QUALIFICATION.md),
+# built from a pinned upstream release. Arch Linux ARM doesn't package it;
+# ADR-0002 keeps the upstream name. Inputs are fixed: the release archive by
+# checksum, every crate by Cargo.lock (fetched with --locked, built
+# --offline), Smithay by the git revision the lockfile names.
+#
+# The upstream polkit rule (sensor claims for a `catacomb` group) is not
+# installed: the M4 session's user claims the sensor through the active
+# session instead, and a new group is a decision of its own.
+pkgname=catacomb
+pkgver=1.5.0
+_commit=d7163b5bae196d4673a3fbd56b8c0900c612ce3f
+pkgrel=1
+pkgdesc='Wayland mobile compositor (upstream Catacomb, pinned for Materiux M4 qualification)'
+arch=(aarch64)
+url='https://github.com/catacombing/catacomb'
+license=(GPL-3.0-only)
+depends=(libinput libxkbcommon mesa libglvnd seatd systemd-libs libdrm wayland gcc-libs glibc)
+makedepends=(cargo pkgconf)
+options=(!lto)
+source=("$pkgname-$_commit.tar.gz::https://github.com/catacombing/catacomb/archive/$_commit.tar.gz")
+sha256sums=('61e67b2963d6079a18a753afdee6673d349b9a6960933ad4573bc68590beb379')
+
+_src() { cd "$srcdir/$pkgname-$_commit"; }
+
+prepare() {
+  _src
+  export CARGO_HOME="$srcdir/cargo-home"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  _src
+  export CARGO_HOME="$srcdir/cargo-home" CARGO_TARGET_DIR=target RUSTUP_TOOLCHAIN=stable
+  cargo build --release --frozen
+}
+
+check() {
+  _src
+  export CARGO_HOME="$srcdir/cargo-home" CARGO_TARGET_DIR=target
+  # the binary is the release build just made; --version proves it runs here
+  ./target/release/catacomb --version
+  grep -q 'version = "1.5.0"' Cargo.toml
+}
+
+package() {
+  _src
+  install -Dm755 target/release/catacomb "$pkgdir/usr/bin/catacomb"
+  install -Dm755 session/catacomb-session "$pkgdir/usr/bin/catacomb-session"
+  install -Dm644 session/catacomb.service "$pkgdir/usr/lib/systemd/user/catacomb.service"
+  install -Dm644 session/catacomb-shutdown.target "$pkgdir/usr/lib/systemd/user/catacomb-shutdown.target"
+  install -Dm644 session/catacomb.desktop "$pkgdir/usr/share/wayland-sessions/catacomb.desktop"
+  install -Dm644 initrc "$pkgdir/usr/share/doc/catacomb/initrc.example"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

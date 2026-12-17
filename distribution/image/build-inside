@@ -89,7 +89,12 @@ say "pacman.conf"
 # out until its packages are signed: an unsigned remote repository is not
 # something a phone should trust. Its packages show as "local" to pacman.
 install -Dm644 /etc/pacman.conf "$T/etc/pacman.conf"
-sed -i -e '/^DisableSandbox/d' -e 's/^#CheckSpace/CheckSpace/' "$T/etc/pacman.conf"
+# Arch's default lets `pacman -U` install any unsigned package file; on the
+# phone a local file has to be signed like a repository one. A test install
+# of an unsigned build passes its own --config for that one transaction.
+sed -i -e '/^DisableSandbox/d' -e 's/^#CheckSpace/CheckSpace/' \
+  -e 's/^#\?LocalFileSigLevel.*/LocalFileSigLevel = Required/' "$T/etc/pacman.conf"
+grep -qx 'LocalFileSigLevel = Required' "$T/etc/pacman.conf" || die "pacman.conf: LocalFileSigLevel not set to Required"
 cat >> "$T/etc/pacman.conf" <<'CONF'
 
 # [materiux] is enabled once its packages are signed (docs/SIGNING.md):

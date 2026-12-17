@@ -161,9 +161,14 @@ needed, and none is done:
   compare; explain every difference, as was done for the kernel.
 - **Signing:** the `[materiux]` repository signed after the owner's key
   ceremony, so devices install it with `SigLevel = Required`. Until then
-  installs on the phone use a one-transaction `LocalFileSigLevel =
-  Optional` config passed with `--config`; the phone's `pacman.conf` is
-  never changed to accept unsigned packages.
+  test installs on the phone use a one-transaction config passed with
+  `--config` (a copy of `pacman.conf` with `LocalFileSigLevel = Optional`).
+  Correction: until 2026-12-17 the phone's own `pacman.conf`, and the
+  image's, kept Arch's default `LocalFileSigLevel = Optional`, which
+  installs any unsigned package file. Both now say `Required` (the image
+  build checks it); `pacman -U` of an unsigned file is refused on the
+  phone ("package missing required signature"), and the override still
+  works for one transaction.
 - **Upgrade compatibility:** `1.1` sorts above ALARM's `26.3.2-1` but
   below any later ALARM release, so a plain `pacman -Syu` after ALARM's
   next Mesa would replace ours with one that can't drive this GPU. The

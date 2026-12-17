@@ -6,6 +6,10 @@ packages/materiux-base
 packages/materiux-firstboot
 packages/materiux-plymouth-theme
 
+# M4 compositor candidate, pinned upstream (docs/M4_COMPOSITOR_QUALIFICATION.md);
+# not in any image until a compositor is chosen
+packages/catacomb
+
 # Imported from Omamobile (hardware/omamobile), renamed materiux-*
 # Device package with its boot files: CI's kernel job builds them
 # (tools/build-boot-files) and the packages job puts them in boot-files/.
