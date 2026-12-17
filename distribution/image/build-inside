@@ -42,9 +42,18 @@ pacstrap -C /tmp/pacman-build.conf -c -M "$T" "${pkgs[@]}" >/var/log/pacstrap.lo
 
 say "Kernel"
 # The release is the modules directory that holds linux-omamobile's vmlinuz
-mapfile -t kz < <(tq -Qlq linux-omamobile | grep -E '^/usr/lib/modules/[^/]+/vmlinuz$')
-((${#kz[@]} == 1)) || die "linux-omamobile should install exactly one /usr/lib/modules/<release>/vmlinuz, found ${#kz[@]}"
-rel=${kz[0]#/usr/lib/modules/}; rel=${rel%/vmlinuz}
+shopt -s nullglob
+kz=("$T"/usr/lib/modules/*/vmlinuz)
+shopt -u nullglob
+if ((${#kz[@]} != 1)); then
+  echo "diagnostics: linux-omamobile $(tq -Q linux-omamobile 2>&1)" >&2
+  tq -Ql linux-omamobile 2>&1 | grep -v '\.ko' | head -20 >&2
+  ls -la "$T/usr/lib/modules" "$T"/usr/lib/modules/* 2>&1 | head -20 >&2
+  grep -n 'NoExtract\|NoUpgrade' /tmp/pacman-build.conf >&2 || true
+  die "expected exactly one /usr/lib/modules/<release>/vmlinuz in the image, found ${#kz[@]}"
+fi
+rel=${kz[0]#"$T"/usr/lib/modules/}; rel=${rel%/vmlinuz}
+tq -Qo "/usr/lib/modules/$rel/vmlinuz" | grep -q ' linux-omamobile ' || die "/usr/lib/modules/$rel/vmlinuz is not linux-omamobile's"
 depmod -b "$T" -a "$rel"
 echo "    $rel"
 
