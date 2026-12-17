@@ -29,6 +29,16 @@ jobs:
           sudo apt-get install -y -qq e2fsprogs android-sdk-libsparse-utils lz4 cpio zstd >/dev/null
           tests/install-phone
 
+  installer-macos:
+    needs: lint
+    runs-on: macos-15         # arm64: the installer also runs on the owner's Mac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Installer logic on macOS (stub fastboot, fixture image; no phone)
+        run: |
+          brew install -q bash e2fsprogs simg2img lz4 zstd flock
+          tests/install-phone
+
   kernel:
     needs: lint
     runs-on: ubuntu-24.04      # x86-64: the pinned Android clang is linux-x86 only

@@ -9,7 +9,8 @@
 # format, no release bundles or guided mode).
 #
 # install-phone: install a Materiux root image on a Pixel in fastboot mode.
-# Run on a Linux computer (GNU coreutils), never on the phone.
+# Runs on Linux or macOS (bash 4+; on macOS: brew install bash e2fsprogs
+# simg2img lz4 zstd flock android-platform-tools), never on the phone.
 #
 # What it writes, and nothing else:
 #   - slot B's boot images: "fastboot flash <image>_b" for each BOOT_IMAGES
@@ -64,10 +65,16 @@
 set -euo pipefail
 shopt -s nullglob
 export LC_ALL=C
+((BASH_VERSINFO[0] >= 4)) || { echo "install-phone needs bash 4 or newer (macOS: brew install bash)" >&2; exit 1; }
+# Homebrew keeps e2fsprogs off the PATH (keg-only)
+for d in /opt/homebrew/opt/e2fsprogs/sbin /usr/local/opt/e2fsprogs/sbin; do
+  [[ -d $d ]] && PATH=$d:$PATH
+done
 
 FASTBOOT=${FASTBOOT:-fastboot}
 repo=$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 FIRSTBOOT=$repo/packages/materiux-firstboot/materiux-firstboot
+fsize() { local n; n=$(wc -c < "$1") && printf '%s' "${n//[^0-9]/}"; }
 
 say() { printf '\e[1m==> %s\e[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -98,10 +105,10 @@ manifest=$base.MANIFEST tarball=$base-boot-images.tar
 for f in "$image.sha256" "$manifest" "$tarball" "$tarball.sha256"; do
   [[ -f $f ]] || die "missing $f (tools/build-image writes it beside the image)"
 done
-tools=(debugfs dumpe2fs e2fsck zstd sha256sum lz4 cpio python3 tar stat flock)
+tools=(debugfs dumpe2fs e2fsck zstd sha256sum lz4 python3 tar flock)
 ((verify_only)) || tools+=(img2simg "$FASTBOOT")
 for t in "${tools[@]}"; do
-  command -v "$t" >/dev/null || die "$t not found (fastboot, img2simg: android-tools, or fastboot and android-sdk-libsparse-utils on Debian and Ubuntu; debugfs: e2fsprogs)"
+  command -v "$t" >/dev/null || die "$t not found (Debian/Ubuntu: fastboot android-sdk-libsparse-utils e2fsprogs lz4 zstd; Arch: android-tools e2fsprogs; macOS: brew install e2fsprogs simg2img lz4 zstd flock android-platform-tools)"
 done
 [[ -x $FIRSTBOOT ]] || die "no $FIRSTBOOT (run this from a Materiux checkout)"
 
@@ -135,7 +142,7 @@ tar -C "$vdir" --no-same-owner -xf "$tarball"
 bi=$vdir/boot-images
 [[ -f $bi/SHA256SUMS ]] || die "$tarball has no boot-images/SHA256SUMS"
 # The boot images must be the ones packed with this root image
-cmp -s <(sed -n '/^boot images/,/^accounts:/{/^  /s/^  //p}' "$manifest") "$bi/SHA256SUMS" ||
+cmp -s <(sed -n '/^boot images/,/^accounts:/{/^  /s/^  //p;}' "$manifest") "$bi/SHA256SUMS" ||
   die "the boot images are not the ones $manifest names"
 (cd "$bi" && sha256sum -c --quiet SHA256SUMS) || die "a boot image doesn't match SHA256SUMS"
 note "checksums match; boot images match the MANIFEST"
@@ -184,7 +191,7 @@ for e in ${D[AVB_FOOTERS]:-}; do
   p=${BASH_REMATCH[1]}
   [[ " $BOOT_IMAGES " == *" $p "* ]] || die "AVB_FOOTERS names $p, which is not in BOOT_IMAGES"
   avb_size[$p]=$((BASH_REMATCH[2]))
-  (($(stat -c %s "$bi/$p.img") == avb_size[$p])) || die "$p.img is not ${avb_size[$p]} bytes (AVB_FOOTERS)"
+  (($(fsize "$bi/$p.img") == avb_size[$p])) || die "$p.img is not ${avb_size[$p]} bytes (AVB_FOOTERS)"
   [[ $(tail -c 64 "$bi/$p.img" | head -c 4) == AVBf ]] || die "$p.img has no AVB footer"
 done
 note "$CODENAME (${D[NAME]:-}): writes ${BOOT_IMAGES// /, } on slot B, and userdata"
@@ -234,6 +241,46 @@ with open(sys.argv[4], "wb") as f:
     f.write(head + ramdisk + bytes(pad(len(ramdisk)) - len(ramdisk)) + tail)
 PY
 }
+# newc list ARCHIVE: every name in a (possibly concatenated) newc archive, as
+# the kernel reads them. newc key KEYFILE OUT: the archive omamobile-boot-
+# images appends (root 0755, root/.ssh 0700, root/.ssh/authorized_keys 0600,
+# owner 0:0, mtime 0), written here rather than by cpio, whose options
+# differ between GNU and macOS.
+newc() {
+  python3 -I - "$@" <<'PY'
+import sys
+
+def entry(ino, mode, nlink, name, body=b""):
+    n = name.encode() + b"\0"
+    h = b"070701" + b"".join(b"%08X" % v for v in
+        (ino, mode, 0, 0, nlink, 0, len(body), 0, 0, 0, 0, len(n), 0))
+    pad = lambda b: b + bytes(-len(b) % 4)
+    return pad(h + n) + pad(body)
+
+if sys.argv[1] == "list":
+    d, o = open(sys.argv[2], "rb").read(), 0
+    while o < len(d):
+        if d[o:o + 4] == b"\0\0\0\0":
+            o += 4
+            continue
+        if d[o:o + 6] != b"070701":
+            sys.exit("not a newc archive at byte %d" % o)
+        f = [int(d[o + 6 + 8 * i:o + 14 + 8 * i], 16) for i in range(13)]
+        size, nlen = f[6], f[11]
+        name = d[o + 110:o + 110 + nlen - 1].decode()
+        o = (o + 110 + nlen + 3) & ~3
+        o = (o + size + 3) & ~3
+        if name != "TRAILER!!!":
+            print(name)
+    sys.exit(0)
+key = open(sys.argv[2], "rb").read()
+out = (entry(1, 0o40755, 3, "root") + entry(2, 0o40700, 2, "root/.ssh")
+       + entry(3, 0o100600, 1, "root/.ssh/authorized_keys", key)
+       + entry(0, 0, 1, "TRAILER!!!"))
+out += bytes(-len(out) % 512)
+open(sys.argv[3], "wb").write(out)
+PY
+}
 ramdisk_image=""
 if [[ " $BOOT_IMAGES " == *" vendor_kernel_boot "* ]]; then ramdisk_image=vendor_kernel_boot
 elif [[ " $BOOT_IMAGES " == *" vendor_boot "* ]]; then ramdisk_image=vendor_boot; fi
@@ -241,7 +288,7 @@ elif [[ " $BOOT_IMAGES " == *" vendor_boot "* ]]; then ramdisk_image=vendor_boot
 [[ -z ${avb_size[$ramdisk_image]:-} ]] || die "$ramdisk_image carries an AVB footer: its ramdisk can't take the owner's key"
 vendor_ramdisk get "$bi/$ramdisk_image.img" "$vdir/shipped.lz4" || die "can't read $ramdisk_image.img's ramdisk"
 lz4 -dc "$vdir/shipped.lz4" > "$vdir/shipped.cpio" 2>/dev/null || die "$ramdisk_image.img's ramdisk is not lz4"
-listing=$(cpio -it --quiet < "$vdir/shipped.cpio") || die "$ramdisk_image.img's ramdisk is not a cpio archive"
+listing=$(newc list "$vdir/shipped.cpio") || die "$ramdisk_image.img's ramdisk is not a cpio archive"
 grep -qE '^(\./)?init$' <<<"$listing" || die "$ramdisk_image.img's ramdisk has no /init"
 note "$ramdisk_image.img's initramfs read ($(grep -c . <<<"$listing") entries)"
 
@@ -290,7 +337,7 @@ declare -A part_size=()
 for p in $BOOT_IMAGES; do
   psize=$(psize_of "${p}_b")
   [[ -n $psize ]] || die "the phone reports no partition-size for ${p}_b"
-  psize=$((psize)) isize=$(stat -c %s "$bi/$p.img")
+  psize=$((psize)) isize=$(fsize "$bi/$p.img")
   part_size[$p]=$psize
   ((isize <= psize)) || die "$p.img is $isize bytes, larger than ${p}_b ($psize bytes)"
   [[ -z ${avb_size[$p]:-} ]] || ((avb_size[$p] == psize)) ||
@@ -328,6 +375,7 @@ while true; do
   echo "  1-63 lower-case letters, digits or dashes, not starting or ending with a dash" >&2
 done
 tz_default=$(timedatectl show -p Timezone --value 2>/dev/null || true)
+[[ -n $tz_default ]] || tz_default=$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || true)
 while true; do
   timezone=$(ask "Time zone" "${tz_default:-UTC}")
   [[ $timezone =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$ ]] && zoneinfo_has "$timezone" && break
@@ -348,7 +396,7 @@ done
   printf '%s\n' "# Written by tools/install-phone. AUTO_WRITE=no: kernel updates do not" \
     "# rewrite slot B by themselves (omamobile-boot-update)." "AUTO_WRITE=no" > "$boot_conf"
 )
-"$FIRSTBOOT" --check "$conf_file" >/dev/null || die "materiux-firstboot refuses these answers"
+"$BASH" "$FIRSTBOOT" --check "$conf_file" >/dev/null || die "materiux-firstboot refuses these answers"
 
 # --- The local copy of the root image ----------------------------------------
 say "Writing the answers into the local copy ($work)"
@@ -403,18 +451,11 @@ if grep -qE '^(\./)?root/\.ssh/authorized_keys$' <<<"$listing"; then
   die "$ramdisk_image.img's initramfs already holds SSH keys; a Materiux build never ships one"
 fi
 mkdir -p "$rdir"
-extra=$rdir/extra
-if ! { install -d -m 755 "$extra/root" && install -d -m 700 "$extra/root/.ssh" &&
-       install -m 600 "$keys_file" "$extra/root/.ssh/authorized_keys" &&
-       find "$extra" -exec touch -h -d @0 {} +; }; then
-  die "can't stage the key for the initramfs"
-fi
-(cd "$extra" && find . -mindepth 1 | sort | cpio -o -H newc --owner=0:0 --quiet --reproducible) > "$rdir/extra.cpio" ||
-  die "cpio couldn't pack the key"
+newc key "$keys_file" "$rdir/extra.cpio" || die "can't pack the key for the initramfs"
 cat "$vdir/shipped.cpio" "$rdir/extra.cpio" | lz4 -l -9 -q > "$rdir/initramfs.cpio.lz4" || die "lz4 failed"
 vendor_ramdisk set "$bi/$ramdisk_image.img" "$rdir/initramfs.cpio.lz4" "$rdir/$ramdisk_image.img" ||
   die "rewriting $ramdisk_image.img failed"
-isize=$(stat -c %s "$rdir/$ramdisk_image.img")
+isize=$(fsize "$rdir/$ramdisk_image.img")
 ((isize <= part_size[$ramdisk_image])) ||
   die "$ramdisk_image.img with the key is $isize bytes, larger than ${ramdisk_image}_b (${part_size[$ramdisk_image]})"
 image_file[$ramdisk_image]=$rdir/$ramdisk_image.img

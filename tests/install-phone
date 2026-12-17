@@ -4,10 +4,15 @@
 # what it writes, in what order, what goes into the copies, and every
 # refusal before a write. No phone is involved: this is a test of the
 # script's logic, not evidence that a phone accepts the images.
-# Needs (Linux): e2fsprogs, img2simg/simg2img (android-sdk-libsparse-utils),
-# lz4, cpio, zstd, python3.
+# Needs (Linux or macOS): bash 4+, e2fsprogs, img2simg/simg2img
+# (android-sdk-libsparse-utils; brew simg2img), lz4, zstd, flock, python3.
 set -euo pipefail
 export LC_ALL=C
+for d in /opt/homebrew/opt/e2fsprogs/sbin /usr/local/opt/e2fsprogs/sbin; do
+  [[ -d $d ]] && PATH=$d:$PATH
+done
+# poke FILE OFFSET BYTES: write BYTES at OFFSET without truncating
+poke() { python3 -I -c 'import sys; f = open(sys.argv[1], "r+b"); f.seek(int(sys.argv[2])); f.write(sys.argv[3].encode())' "$@"; }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 installer=$root/tools/install-phone
 desc_src=$root/hardware/omamobile/device/cheetah/device.conf
@@ -40,7 +45,18 @@ mkdir -p "$TZDIR/Europe" && : > "$TZDIR/Europe/Amsterdam"
 
 # vbimg OUT RAMDISK_DIR: a v4 vendor boot image (one ramdisk, page 2048)
 vbimg() {
-  (cd "$2" && find . -mindepth 1 | sort | cpio -o -H newc --owner=0:0 --quiet) | lz4 -l -9 -q > "$t/rd.lz4"
+  # a newc archive with /init and /root (as the real initramfs has), written
+  # by python so GNU and macOS cpio differences don't matter
+  python3 -I - <<'PY' | lz4 -l -9 -q > "$t/rd.lz4"
+import sys
+def entry(ino, mode, name, body=b""):
+    n = name.encode() + b"\0"
+    h = b"070701" + b"".join(b"%08X" % v for v in (ino, mode, 0, 0, 1, 0, len(body), 0, 0, 0, 0, len(n), 0))
+    pad = lambda b: b + bytes(-len(b) % 4)
+    return pad(h + n) + pad(body)
+out = entry(1, 0o100755, "init", b"#!/bin/sh\n") + entry(2, 0o40755, "root") + entry(0, 0, "TRAILER!!!")
+sys.stdout.buffer.write(out + bytes(-len(out) % 512))
+PY
   python3 -I - "$1" "$t/rd.lz4" <<'PY'
 import struct, sys
 page = 2048
@@ -59,7 +75,7 @@ open(sys.argv[1], "wb").write(f(hdr) + f(rd) + f(dtb) + f(table))
 PY
 }
 # avbimg OUT SIZE: SIZE bytes ending in an AVB footer
-avbimg() { truncate -s "$2" "$1"; printf 'AVBf' | dd of="$1" bs=1 seek=$(($2 - 64)) conv=notrunc status=none; }
+avbimg() { truncate -s "$2" "$1"; poke "$1" $(($2 - 64)) AVBf; }
 
 # fixture DIR [DESCRIPTOR]: a root image and its companions, as build-image leaves them
 fixture() {
@@ -75,7 +91,7 @@ fixture() {
   vbimg "$s/boot-images/vendor_kernel_boot.img" "$s/rd"
   printf '\xd7\xb7\xab\x1e' > "$s/boot-images/dtbo.img"; truncate -s 4096 "$s/boot-images/dtbo.img"
   (cd "$s/boot-images" && sha256sum ./*.img > SHA256SUMS)
-  tar -C "$s" --sort=name -cf "$d/$name-boot-images.tar" boot-images
+  tar -C "$s" -cf "$d/$name-boot-images.tar" boot-images
   { echo "version: test"; echo "device: cheetah"; echo "boot images (slot b, development AVB test key):"
     sed 's/^/  /' "$s/boot-images/SHA256SUMS"; echo "accounts: none"; } > "$d/$name.MANIFEST"
   (cd "$d" && sha256sum "$name.img.zst" > "$name.img.zst.sha256" && sha256sum "$name-boot-images.tar" > "$name-boot-images.tar.sha256")
@@ -99,8 +115,8 @@ partition-size:userdata:0x10000000
 EOF
   echo "TESTSERIAL fastboot" > "$t/devices"
 }
-setvar() { sed -i "s/^$1:.*/$1:$2/" "$t/vars"; }
-delvar() { sed -i "/^$1:/d" "$t/vars"; }
+setvar() { sed "s/^$1:.*/$1:$2/" "$t/vars" > "$t/vars.new" && mv "$t/vars.new" "$t/vars"; }
+delvar() { sed "/^$1:/d" "$t/vars" > "$t/vars.new" && mv "$t/vars.new" "$t/vars"; }
 
 ssh-keygen -q -t ed25519 -N '' -C owner@test -f "$t/key" >/dev/null
 answers() { printf '%s\n' owner "$t/key.pub" "" Europe/Amsterdam "" "${1:-cheetah}"; }
@@ -227,10 +243,10 @@ cp -r "$t/a" "$t/b"; img_b=$img img=$t/b/${img##*/}
 reset; printf 'x' >> "$img"; refused "a root image that doesn't match its .sha256" "doesn't match its .sha256"
 rm -rf "$t/b"; cp -r "$t/a" "$t/b"
 # Boot images rebuilt with a changed byte: consistent tar and .sha256, but not the MANIFEST's
-s=$t/b/stage; printf 'X' | dd of="$s/boot-images/dtbo.img" bs=1 seek=100 conv=notrunc status=none
+s=$t/b/stage; poke "$s/boot-images/dtbo.img" 100 X
 (cd "$s/boot-images" && sha256sum ./*.img > SHA256SUMS)
 n=${img##*/}; n=${n%.img.zst}
-tar -C "$s" --sort=name -cf "$t/b/$n-boot-images.tar" boot-images
+tar -C "$s" -cf "$t/b/$n-boot-images.tar" boot-images
 (cd "$t/b" && sha256sum "$n-boot-images.tar" > "$n-boot-images.tar.sha256")
 reset; refused "boot images other than the MANIFEST's" "not the ones"
 img=$img_b
