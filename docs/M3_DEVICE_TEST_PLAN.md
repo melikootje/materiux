@@ -40,6 +40,43 @@ What is never written, by design: slot A, bootloader, radio, persist, EFS,
 modem, devinfo, vbmeta. Going back to Android is `fastboot --set-active=a`
 (slot A untouched) or, at worst, Google's factory image with the flash tool.
 
+### 2a. Stock Android on slot A (when the phone runs from slot B)
+
+Read on the test phone on 2026-12-17 (`fastboot getvar all`, read-only):
+`current-slot:b`, `slot-unbootable:a:yes`, `slot-successful:b:yes`,
+`unlocked:yes`, `version-bootloader:cloudripper-17.0-16466937`, no per-slot
+bootloader versions. Slot B's partition sizes match the built images
+(`boot_b` 0x4000000 and `init_boot_b` 0x800000, as `AVB_FOOTERS` says;
+`vendor_boot_b`/`vendor_kernel_boot_b` 0x4000000, `dtbo_b` 0x1000000;
+userdata 0x1b7a615000). Stock Android runs from slot B after a system
+update, so installing there would overwrite the only working system;
+`tools/install-phone` refuses it. The owner puts the same stock build on
+both slots first, with Google's full OTA (no bootloader partition is ever
+flashed by hand). Each sideload writes the *other* slot and switches to it;
+user data is kept.
+
+1. In Android: Settings → About phone → Build number; write it down.
+2. Download the newest full OTA for cheetah (same build or newer) from
+   Google's OTA page (developers.google.com/android/ota) and check its
+   SHA-256 against the page: `shasum -a 256 FILE.zip`.
+3. Sideload 1 (writes slot A): `adb reboot recovery`; at "No command" hold
+   Power and press Volume Up once; choose "Apply update from ADB";
+   `adb sideload FILE.zip`; then "Reboot system now". Let Android reach the
+   home screen (that marks the slot successful).
+4. Check: `adb reboot bootloader`, then `fastboot getvar current-slot`
+   (expect `a`), `fastboot getvar slot-unbootable:a` (`no`),
+   `fastboot getvar version-bootloader` (write it down), `fastboot reboot`.
+5. Sideload 2 (writes slot B, the same zip), as in 3; reach the home screen.
+6. Check as in 4: current slot `b`, the same `version-bootloader` as in 4.
+7. `adb reboot bootloader`, `fastboot --set-active=a`, `fastboot reboot`:
+   Android must start from slot A. Back in fastboot, `current-slot` is `a`.
+8. Install with `--bootloader-slots-match <version from 4 and 6>`.
+
+If a sideload is refused (an older build than the phone's, or the same
+build where recovery won't take it), stop and record the message. If the
+phone no longer starts Android at any point, Google's Android Flash Tool
+(flash.android.com) restores it, erasing data.
+
 ## 3. First boot: what to look at, in order
 
 Each line is pass/fail; a failure stops the sequence and is debugged
