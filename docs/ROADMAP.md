@@ -54,27 +54,27 @@ user's machine), NetworkManager, SSH over USB, diagnostics, installer and
 recovery tooling. No Omarchy, Hyprland or Aquamarine anywhere in the image
 manifest. Exit: headless acceptance table **on device**.
 
-Progress (built in CI, nothing on a device):
-- release boot files for cheetah (initramfs with verified Alpine packages
-  and our own splash, dtbo, overlays), packaged in `materiux-device-cheetah`;
-- headless root image (`tools/build-image`, C8; CI run 49949212947): 355 packages, none from
-  Omarchy, Hyprland, Aquamarine or Omamobile's UI, checked on every build;
-  SSH by key only;
-- first-boot service (`materiux-firstboot`, C6);
-- kernel hardening K2/K3: one group at a time, K2 enabled first
-  (`distribution/kernel/hardening/`, merged by `tools/build-kernel` as `ENABLED` lists them);
-- [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md).
+Progress: **running on a physical Pixel 7 Pro since 2026-12-17** (results
+with evidence in [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md), Run 1).
+- built in CI: release boot files, headless root image (355 packages, none
+  from Omarchy, Hyprland, Aquamarine or Omamobile's UI, checked on every
+  build), first-boot service, slot-B boot images (development AVB test key);
+- installer (`tools/install-phone`, Linux and macOS): installed the CI image
+  to slot B on the phone; stock Android stays on slot A;
+- on the phone: first boot creates the owner from an SSH key; storage guard,
+  manifest and modules checked; slot B marked successful (devinfo 3.19
+  support, checked against Google's own boot HAL); radio partitions backed
+  up; vendor firmware extracted from Google's factory image on the owner's
+  machine; Wi-Fi scans, Bluetooth (real address, scan), AoC, microphones,
+  sensors and gyroscope, haptics driver, battery, thermal, s2idle suspend;
+- kernel hardening one group at a time (`distribution/kernel/hardening/`):
+  K2 (lockdown, Yama) and K3-a (strict `/dev/mem`) booted and checked on the
+  phone; K3-c next, K3-d after; K3-b waits for the key ceremony.
 
-- slot-B boot images packed in CI from the image's own packages (run
-  49950859681; development AVB test key).
-
-- installer (`tools/install-phone`): writes only slot B's five boot images
-  and userdata, the owner's answers and SSH key into local copies; asks no
-  password. Tested against a stub fastboot only.
-
-Open before a first boot: the owner's recovery preparation and go-ahead
-([M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md) §2). Open after: a firewall policy, the
-signed `[materiux]` repository (key ceremony), and every on-device check.
+Open: K3-c/K3-d on the phone; speaker protection (attended listening
+procedure); owner password and Wi-Fi network (owner); GNSS (owner's
+Location switch); a firewall policy; the signed `[materiux]` repository
+(key ceremony).
 
 ## M4 — Compositor qualification
 
