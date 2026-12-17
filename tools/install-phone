@@ -57,6 +57,11 @@
 #     --bootloader-slots-match VERSION
 #                       when the phone reports only the current slot's
 #                       bootloader: you checked the other slot has VERSION too
+#     --root-ssh        also let root log in to the system by the same key
+#                       (PermitRootLogin prohibit-password, a drop-in sshd
+#                       reads before materiux-base's "no"); root keeps a
+#                       locked password. For development: the radio backup,
+#                       firmware extraction and bootloader work need root
 #     --reinstall       slot B is current and holds Materiux (a reinstall);
 #                       without it a phone running from slot B is refused,
 #                       because that is where stock Android runs after an update
@@ -82,7 +87,7 @@ say() { printf '\e[1m==> %s\e[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 die() { printf '\e[31merror:\e[0m %s\n' "$*" >&2; exit 1; }
 
-dry=0 verify_only=0 device=cheetah image="" work="" want_serial="" slots_match="" reinstall=0
+dry=0 verify_only=0 device=cheetah image="" work="" want_serial="" slots_match="" reinstall=0 root_ssh=0
 while (($#)); do
   case $1 in
     --image) image=${2:?}; shift ;;
@@ -92,6 +97,7 @@ while (($#)); do
     --serial) want_serial=${2:?}; [[ $want_serial =~ ^[!-~]+$ ]] || die "--serial takes a serial as 'fastboot devices' prints it"; shift ;;
     --bootloader-slots-match) slots_match=${2:?}; shift ;;
     --reinstall) reinstall=1 ;;
+    --root-ssh) root_ssh=1 ;;
     --work) work=${2:?}; shift ;;
     -h|--help) awk 'NR > 2 && !/^#/ { exit } NR > 2 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown argument $1 (see --help)" ;;
@@ -405,7 +411,7 @@ say "Writing the answers into the local copy ($work)"
 # debugfs's mkdir on an existing directory leaves an unconnected inode:
 # make only the missing ones
 mkdirs=""
-for d in /etc/materiux /etc/omamobile /root/.ssh; do
+for d in /etc/materiux /etc/omamobile /root/.ssh /etc/ssh /etc/ssh/sshd_config.d; do
   debugfs -R "stat $d" "$copy" 2>/dev/null | grep -q '^Inode:' || mkdirs+="mkdir $d"$'\n'
 done
 # debugfs splits commands at blanks: a host path in double quotes, doubled
@@ -430,7 +436,21 @@ write $(dq "$keys_file") /root/.ssh/authorized_keys
 sif /root/.ssh/authorized_keys mode 0100600
 sif /root/.ssh/authorized_keys uid 0
 sif /root/.ssh/authorized_keys gid 0
+rm /etc/ssh/sshd_config.d/05-materiux-owner-root.conf
 EOF
+if ((root_ssh)); then
+  root_conf=$work/05-root.conf
+  printf '%s\n' "# Written by tools/install-phone --root-ssh: root by key only." "PermitRootLogin prohibit-password" > "$root_conf"
+  debugfs -w -f - "$copy" >/dev/null 2>&1 <<EOF || true
+write $(dq "$root_conf") /etc/ssh/sshd_config.d/05-materiux-owner-root.conf
+sif /etc/ssh/sshd_config.d/05-materiux-owner-root.conf mode 0100644
+sif /etc/ssh/sshd_config.d/05-materiux-owner-root.conf uid 0
+sif /etc/ssh/sshd_config.d/05-materiux-owner-root.conf gid 0
+EOF
+  cmp -s <(debugfs -R "cat /etc/ssh/sshd_config.d/05-materiux-owner-root.conf" "$copy" 2>/dev/null) "$root_conf" ||
+    die "writing the root drop-in into the copy failed"
+  rm -f "$root_conf"
+fi
 cmp -s <(debugfs -R "cat /etc/materiux/firstboot.conf" "$copy" 2>/dev/null) "$conf_file" || die "writing firstboot.conf into the copy failed"
 cmp -s <(debugfs -R "cat /root/.ssh/authorized_keys" "$copy" 2>/dev/null) "$keys_file" || die "writing authorized_keys into the copy failed"
 cmp -s <(debugfs -R "cat /etc/omamobile/boot-update.conf" "$copy" 2>/dev/null) "$boot_conf" || die "writing boot-update.conf into the copy failed"
@@ -489,6 +509,7 @@ if [[ $username == root ]]; then
 else
   note "owner:      $username (no password until you set one), host $hostname, $timezone, $locale"
 fi
+if ((root_ssh)); then note "root:       SSH by the same key too (--root-ssh); no password"; fi
 note "SSH key:    ${ssh_key:0:40}..."
 note "root image: $(basename "$image")"
 echo

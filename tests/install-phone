@@ -242,6 +242,23 @@ debugfs -R "cat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null | grep -qx
 grep -q 'owner:      root, by SSH key only' "$t/out" || fail "root as owner: the plan doesn't say so"
 pass "root as the owner: firstboot.conf has USER=root, the plan says key only"
 
+# --root-ssh: meliko-style owner plus root by key
+reset
+answers | "$installer" --image "$img" --work "$work" --root-ssh > "$t/out" 2>&1 || fail "--root-ssh: $(tail -3 "$t/out")"
+simg2img "$t/flashed/userdata" "$t/ud.img"
+debugfs -R "cat /etc/ssh/sshd_config.d/05-materiux-owner-root.conf" "$t/ud.img" 2>/dev/null | grep -qx 'PermitRootLogin prohibit-password' ||
+  fail "--root-ssh: no root drop-in in userdata"
+debugfs -R "cat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null | grep -qx USER=owner || fail "--root-ssh: the owner changed"
+pass "--root-ssh adds the root-by-key drop-in and keeps the owner account"
+# and without it, no drop-in
+reset
+answers | "$installer" --image "$img" --work "$work" > "$t/out" 2>&1 || fail "plain: $(tail -3 "$t/out")"
+simg2img "$t/flashed/userdata" "$t/ud.img"
+if debugfs -R "stat /etc/ssh/sshd_config.d/05-materiux-owner-root.conf" "$t/ud.img" 2>/dev/null | grep -q '^Inode:'; then
+  fail "a root drop-in without --root-ssh"
+fi
+pass "without --root-ssh there is no root drop-in"
+
 # Slot b with --reinstall is accepted (dry run)
 reset; setvar current-slot b
 run --dry-run --reinstall || fail "reinstall dry run: $(tail -3 "$t/out")"; no_writes "reinstall dry run"
