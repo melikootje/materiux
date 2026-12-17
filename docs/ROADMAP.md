@@ -69,9 +69,9 @@ with evidence in [M3_DEVICE_TEST_PLAN](M3_DEVICE_TEST_PLAN.md), Run 1).
   sensors and gyroscope, haptics driver, battery, thermal, s2idle suspend;
 - kernel hardening one group at a time (`distribution/kernel/hardening/`):
   K2 (lockdown, Yama) and K3-a (strict `/dev/mem`) booted and checked on the
-  phone; K3-c next, K3-d after; K3-b waits for the key ceremony.
+  phone, then K3-c (integrity lockdown; the display needs kernel patches 0001-0002) and K3-d (no TIOCSTI); K3-e (no debugfs) after device bring-up; K3-b waits for the key ceremony.
 
-Open: K3-c/K3-d on the phone; speaker protection (attended listening
+Open: speaker protection (attended listening
 procedure); owner password and Wi-Fi network (owner); GNSS (owner's
 Location switch); a firewall policy; the signed `[materiux]` repository
 (key ceremony).

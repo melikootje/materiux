@@ -67,38 +67,9 @@ jobs:
       - name: Verify the toolchain (restored or fetched)
         if: steps.kcache.outputs.cache-hit != 'true'
         run: hardware/omamobile/tools/fetch-toolchain --dir out/cache/toolchain --verify
-      # The previous build's objects (tools/build-kernel, MATERIUX_KERNEL_KEEP):
-      # a patch or config change then rebuilds what it changes. Keyed per
-      # toolchain; a restored tree is only a starting point, kbuild and the
-      # sources record decide what is rebuilt.
-      - name: Restore the previous kernel build
-        if: steps.kcache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: out/kernel/build
-          key: kbuild-${{ hashFiles('hardware/omamobile/tools/toolchain.lock') }}-${{ github.sha }}
-          restore-keys: kbuild-${{ hashFiles('hardware/omamobile/tools/toolchain.lock') }}-
       - name: Build the kernel (pinned tag, pinned clang)
         if: steps.kcache.outputs.cache-hit != 'true'
-        env:
-          MATERIUX_KERNEL_KEEP: '1'
         run: tools/build-kernel out/kernel
-      # Save the objects only if they fit beside the other caches (GitHub
-      # keeps 10 GB a repository and evicts the least recently used)
-      - name: Measure the kernel build
-        id: kbuild
-        if: steps.kcache.outputs.cache-hit != 'true'
-        run: |
-          rm -rf out/kernel/build/modules-staging out/kernel/build/modules-*.tar.zst
-          bytes=$(du -sb out/kernel/build | cut -f1)
-          echo "kernel build tree: $((bytes / 1048576)) MiB"
-          echo "save=$(( bytes <= 7 * 1073741824 ))" >> "$GITHUB_OUTPUT"
-      - name: Save the kernel build
-        if: steps.kcache.outputs.cache-hit != 'true' && steps.kbuild.outputs.save == '1'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: out/kernel/build
-          key: kbuild-${{ hashFiles('hardware/omamobile/tools/toolchain.lock') }}-${{ github.sha }}
       - name: Re-check the staged kernel (checksums, published tag)
         env:
           KERNEL_PATCHES: distribution/kernel/patches

@@ -360,3 +360,23 @@ probes the connector once before `drm_dev_register()`.
 | Animation | pass (seen) | the owner watched the restart: the pills animate. Plymouth 3.57–7.35 s; gs-decon up at 4.34 s, so about 3 s of animation |
 | After Plymouth quits | screen off | `plymouth quit --retain-splash` cannot keep the frame: Plymouth's framebuffer goes when it exits, the CRTC is disabled, gs-decon parks DECON and switches the panel off (`screen_off=2`): 0 frames in 3 s, connector `disabled`, `bl_power` 4. Before Plymouth the still splash stayed on until something drew |
 | Services, slot | pass | NetworkManager, sshd, bluetooth, audio-mics active; slot B active and successful, retry 1 |
+
+### k3d-tiocsti (2026-12-17)
+
+CI 50105554770 built the kernel with `k3d-tiocsti` added (patches 0001 and
+0002 unchanged): `linux-omamobile 7.3.0rc6.r908.g13dd9fca2999-6`, sha256
+`8ef7a1a9…`. That version also names the patch-0002 build (the package
+version was not bumped with the configuration); the repository gets the
+K3-d kernel as `-7`. debugfs moved to its own group, `k3e-debugfs`, not
+enabled: no shipped code reads it, but the bring-up plans do.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Configuration | pass | `/proc/config.gz`: `# CONFIG_LEGACY_TIOCSTI is not set`; `dev.tty.legacy_tiocsti` 0 (before: 1) |
+| TIOCSTI, unprivileged | pass | uid 1000, own controlling terminal (setsid, TIOCSCTTY, raw pty): refused, EIO. Before, on the patch-0002 kernel: allowed, the byte read back |
+| TIOCSTI, root | as intended | allowed (`CAP_SYS_ADMIN`), as before |
+| Everything else | pass | lockdown integrity; debugfs present (60 entries); display connector connected; NetworkManager, sshd, bluetooth, audio-mics active; slot B active and successful, retry 1 |
+
+Incremental kernel builds: the build tree is 8458 MiB, more than GitHub's
+10 GB cache can hold beside the others, so CI builds clean;
+`MATERIUX_KERNEL_KEEP=1` is for a local build host.
