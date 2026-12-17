@@ -7,7 +7,7 @@
 # (that is materiux-device-<codename>).
 pkgname=materiux-base
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Materiux barebones system: base, networking, SSH, firewall, diagnostics'
 arch=(any)
 url='https://github.com/melikootje/materiux'
@@ -35,6 +35,14 @@ depends=(
   polkit
 )
 
+source=(10-materiux.conf)
+sha256sums=('9954055b6c77e387a4cf500e7cd23125d4c0e2f73062179ede0e4e5a820832ea')
+
+check() {
+  grep -qx 'PasswordAuthentication no' 10-materiux.conf
+  grep -qx 'PermitRootLogin no' 10-materiux.conf
+}
+
 package() {
-  :
+  install -Dm644 10-materiux.conf "$pkgdir/etc/ssh/sshd_config.d/10-materiux.conf"
 }

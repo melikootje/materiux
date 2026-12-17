@@ -80,6 +80,11 @@ echo materiux > "$T/etc/hostname"
 [[ -e $T/etc/locale.conf ]] || printf 'LANG=C.UTF-8\n' > "$T/etc/locale.conf"
 [[ -e $T/etc/localtime || -L $T/etc/localtime ]] || ln -s /usr/share/zoneinfo/UTC "$T/etc/localtime"
 
+# SSH by key only (materiux-base): the drop-in must actually be read
+grep -qE '^Include /etc/ssh/sshd_config\.d/\*\.conf' "$T/etc/ssh/sshd_config" ||
+  die "the image's sshd_config does not include sshd_config.d: the key-only rule would be ignored"
+grep -qx 'PasswordAuthentication no' "$T/etc/ssh/sshd_config.d/10-materiux.conf" || die "no key-only SSH rule"
+
 say "Removing per-machine state"
 grep -q '^alarm:' "$T/etc/passwd" && die "an alarm account in the image"
 awk -F: '$3 >= 1000 && $3 != 65534 {print $1}' "$T/etc/passwd" | grep -c . >/dev/null && die "a user account in the image"
