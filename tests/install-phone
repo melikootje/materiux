@@ -233,6 +233,15 @@ reset; delvar partition-size:vendor_boot_b; refused "a partition size the phone 
 reset; cp "$t/key" "$t/notpub"; printf '%s\n' owner "$t/notpub" | "$installer" --image "$img" --work "$work" > "$t/out" 2>&1 && fail "private key accepted"
 grep -q "never the private key" "$t/out" || fail "private key: $(tail -2 "$t/out")"; no_writes "private key"; pass "refused: a private key file"
 
+# root as the owner: accepted, and firstboot.conf says so
+reset
+printf '%s\n' root "$t/key.pub" "" Europe/Amsterdam "" cheetah | "$installer" --image "$img" --work "$work" > "$t/out" 2>&1 ||
+  fail "root as owner: $(tail -3 "$t/out")"
+simg2img "$t/flashed/userdata" "$t/ud.img"
+debugfs -R "cat /etc/materiux/firstboot.conf" "$t/ud.img" 2>/dev/null | grep -qx USER=root || fail "root as owner: firstboot.conf"
+grep -q 'owner:      root, by SSH key only' "$t/out" || fail "root as owner: the plan doesn't say so"
+pass "root as the owner: firstboot.conf has USER=root, the plan says key only"
+
 # Slot b with --reinstall is accepted (dry run)
 reset; setvar current-slot b
 run --dry-run --reinstall || fail "reinstall dry run: $(tail -3 "$t/out")"; no_writes "reinstall dry run"

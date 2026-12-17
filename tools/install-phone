@@ -41,7 +41,9 @@
 # The key also goes to /root/.ssh/authorized_keys in that copy and into a
 # copy of slot B's ramdisk, as omamobile-boot-update appends it, so the
 # initramfs's rescue SSH (dropbear, USB) takes it; the root system's sshd
-# refuses root logins (PermitRootLogin no). /etc/omamobile/boot-update.conf
+# refuses root logins (PermitRootLogin no) unless the user name is root:
+# then the first boot makes no other account and lets root in by key only
+# (PermitRootLogin prohibit-password). /etc/omamobile/boot-update.conf
 # gets AUTO_WRITE=no: nothing rewrites slot B by itself.
 #
 #   tools/install-phone --image out/image/NAME.img.zst [options]
@@ -349,14 +351,14 @@ fs_bytes=$(dumpe2fs -h "$copy" 2>/dev/null | awk -F: '/^Block count/ { c = $2 } 
 ((fs_bytes <= udsize)) || die "the root file system ($fs_bytes bytes) is larger than userdata ($((udsize)) bytes)"
 
 # --- The owner's answers -----------------------------------------------------
-RESERVED='^(root|alarm|materiux|omamobile|omarchy|bin|daemon|mail|ftp|http|nobody|dbus|systemd-.*|tss|uuidd|alpm|git|avahi|polkitd|rtkit|builder|admin)$'
+RESERVED='^(alarm|materiux|omamobile|omarchy|bin|daemon|mail|ftp|http|nobody|dbus|systemd-.*|tss|uuidd|alpm|git|avahi|polkitd|rtkit|builder|admin)$'
 ask() { local prompt=$1 default=${2:-} answer; printf '%s%s: ' "$prompt" "${default:+ [$default]}" >&2; IFS= read -r answer || die "no answer"; printf '%s' "${answer:-$default}"; }
 SSHKEY_RE='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+={0,3}( [ -~]*)?$'
 zoneinfo_has() { local d; for d in ${TZDIR:-} /usr/share/zoneinfo /etc/zoneinfo; do [[ -f $d/$1 ]] && return 0; done; return 1; }
 
 say "About the phone's owner (no password is asked: you set one after logging in)"
 while true; do
-  username=$(ask "User name")
+  username=$(ask "User name (root: no other account, root logs in by key)")
   if [[ ! $username =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then echo "  lower-case letters, digits, - and _, starting with a letter or _" >&2
   elif [[ $username =~ $RESERVED ]]; then echo "  '$username' is reserved; pick your own name" >&2
   else break; fi
@@ -482,7 +484,11 @@ run() {
 
 say "The plan"
 note "phone:      ${D[NAME]:-$CODENAME} ($CODENAME), serial $serial"
-note "owner:      $username (no password until you set one), host $hostname, $timezone, $locale"
+if [[ $username == root ]]; then
+  note "owner:      root, by SSH key only (no password, no other account), host $hostname, $timezone, $locale"
+else
+  note "owner:      $username (no password until you set one), host $hostname, $timezone, $locale"
+fi
 note "SSH key:    ${ssh_key:0:40}..."
 note "root image: $(basename "$image")"
 echo
@@ -508,6 +514,10 @@ if ((dry)); then
   say "Dry run done: nothing was written to the phone"
 else
   say "Done. The phone starts slot B; the first boot sets up $username."
-  echo "    Then:  ssh $username@172.16.42.1   (USB), and: sudo passwd $username"
+  if [[ $username == root ]]; then
+    echo "    Then:  ssh root@172.16.42.1   (USB; your key only)"
+  else
+    echo "    Then:  ssh $username@172.16.42.1   (USB), and: sudo passwd $username"
+  fi
   echo "    Rescue (initramfs, if the system doesn't start): ssh root@172.16.42.1"
 fi

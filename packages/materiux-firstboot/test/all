@@ -13,7 +13,7 @@ ok  "minimal" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"
 ok  "all keys and comments" "# answers"$'\n'"USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"HOSTNAME=pixel"$'\n'"TIMEZONE=Europe/Amsterdam"$'\n'"LOCALE=nl_NL.UTF-8"
 bad "no key" "USER=owner"
 bad "no user" "SSH_AUTHORIZED_KEY=$key"
-bad "root" "USER=root"$'\n'"SSH_AUTHORIZED_KEY=$key"
+ok  "root as the owner" "USER=root"$'\n'"SSH_AUTHORIZED_KEY=$key"
 bad "password" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"PASSWORD=hunter2"
 bad "password hash" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"PASSWORD_HASH=\$6\$x\$y"
 bad "private key" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=-----BEGIN OPENSSH PRIVATE KEY-----"
@@ -25,4 +25,24 @@ bad "timezone traversal" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"TIMEZON
 bad "hostname" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"HOSTNAME=-bad"
 bad "locale" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=$key"$'\n'"LOCALE=en_US"
 bad "options before key" "USER=owner"$'\n'"SSH_AUTHORIZED_KEY=command=\"/bin/sh\" $key"
+# USER=root: the drop-in firstboot writes must win over materiux-base's
+# "PermitRootLogin no" (sshd takes the first value). Checked with a real
+# sshd where one is installed.
+sshd=$(command -v sshd || echo /usr/sbin/sshd)
+base=$(dirname "$fb")/../materiux-base/10-materiux.conf
+if [[ -x $sshd && -f $base ]] && command -v ssh-keygen >/dev/null; then
+  mkdir -p "$tmp/d"
+  cp "$base" "$tmp/d/10-materiux.conf"
+  sed -n "s/.*\"\(PermitRootLogin prohibit-password\)\".*/\1/p" "$fb" > "$tmp/d/05-materiux-owner-root.conf"
+  ssh-keygen -q -t ed25519 -N '' -f "$tmp/hk" >/dev/null
+  printf 'Include %s/d/*.conf\nHostKey %s/hk\n' "$tmp" "$tmp" > "$tmp/sshd_config"
+  eff=$("$sshd" -T -f "$tmp/sshd_config" 2>/dev/null | awk '$1 == "permitrootlogin" { print $2 }')
+  [[ $eff == without-password || $eff == prohibit-password ]] || { echo "FAIL: root drop-in: sshd says permitrootlogin '$eff'"; fails=$((fails+1)); }
+  grep -qx 'PermitRootLogin prohibit-password' "$tmp/d/05-materiux-owner-root.conf" || { echo "FAIL: the root drop-in line was not found in $fb"; fails=$((fails+1)); }
+  printf 'Include %s/d/10-*.conf\nHostKey %s/hk\n' "$tmp" "$tmp" > "$tmp/sshd_config"
+  eff=$("$sshd" -T -f "$tmp/sshd_config" 2>/dev/null | awk '$1 == "permitrootlogin" { print $2 }')
+  [[ $eff == no ]] || { echo "FAIL: without the drop-in sshd says permitrootlogin '$eff', not no"; fails=$((fails+1)); }
+else
+  echo "(no sshd here: root drop-in precedence not checked)"
+fi
 ((fails == 0)) && echo "materiux-firstboot: all checks passed" || { echo "$fails failed"; exit 1; }

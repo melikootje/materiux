@@ -13,7 +13,11 @@
 #     installer wrote one.
 #
 # The answers file holds no secrets, and secrets in it are refused:
-#   USER=<name>                    the owner's login (required)
+#   USER=<name>                    the owner's login (required). USER=root
+#                                  makes no account: root takes the key, and
+#                                  sshd lets root in by key only
+#                                  (PermitRootLogin prohibit-password); root's
+#                                  password stays locked
 #   SSH_AUTHORIZED_KEY=<key line>  an OpenSSH *public* key (required for a
 #                                  headless phone: it is how the owner logs in)
 #   HOSTNAME=<name>  TIMEZONE=<Area/City>  LOCALE=<xx_YY.UTF-8>   (optional)
@@ -44,7 +48,6 @@ parse() {
     case $k in
       USER)
         [[ $v =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "$f:$n: USER must be a lowercase login name"
-        [[ $v != root ]] || die "$f:$n: USER may not be root"
         A_USER=$v ;;
       SSH_AUTHORIZED_KEY)
         [[ $v =~ ^(ssh-ed25519|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com|ssh-rsa)\ [A-Za-z0-9+/]+=*(\ [[:print:]]*)?$ ]] ||
@@ -103,6 +106,25 @@ if [[ -n $A_LOCALE ]]; then
     locale-gen
   fi
   printf 'LANG=%s\n' "$A_LOCALE" > /etc/locale.conf
+fi
+
+if [[ $A_USER == root ]]; then
+  log "owner is root: SSH by key only, no other account"
+  passwd -l root >/dev/null
+  install -d -m 700 -o root -g root /root/.ssh
+  printf '%s\n' "$A_KEY" > /root/.ssh/authorized_keys
+  chmod 600 /root/.ssh/authorized_keys
+  # sshd takes the first value it reads; this file sorts before
+  # materiux-base's 10-materiux.conf (PermitRootLogin no)
+  printf '%s\n' "# Written by materiux-firstboot: the owner chose root (USER=root)." \
+    "PermitRootLogin prohibit-password" > /etc/ssh/sshd_config.d/05-materiux-owner-root.conf
+  chmod 644 /etc/ssh/sshd_config.d/05-materiux-owner-root.conf
+  sshd -t || die "sshd rejects its configuration"
+  shred -u "$conf" 2>/dev/null || rm -f "$conf"
+  install -d -m 755 "${done_marker%/*}"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$done_marker"
+  log "done: log in with ssh root@172.16.42.1 (USB); root has no password"
+  exit 0
 fi
 
 log "owner account $A_USER"
