@@ -253,3 +253,20 @@ image reads kernel debugfs (k3d).
 Suspend baseline before k3c (same k2 kernel): `rtcwake -m freeze -s 15`
 returned 0, `suspend_stats` success 1 fail 0, SSH back by itself.
 `/sys/power/state` offers `freeze mem disk`.
+
+### Kernel hardening, group k3a-devmem (2026-12-17)
+
+CI run 50047597384 ("enabled groups in effect: k2-lsm k3a-devmem");
+`linux-omamobile` …-3 (SHA-256 debeb9a6…) installed, `omamobile-boot-update
+write` rewrote boot_b only.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Running config | pass | `tools/kernel-hardening check` on `/proc/config.gz`: k2-lsm k3a-devmem in effect |
+| RAM through /dev/mem | pass (refused) | as root, mmap and read of System RAM + 1 MiB through `/dev/mem`: "Operation not permitted". (Before, `STRICT_DEVMEM` was off; access was not tried then) |
+| Services as before | pass | aoc, wifi, bluetooth, bt-addr, sensor proxy, audio-mics, modem, boot-success, camera, usb-rescue succeed; sound card present; no failed units at the time of reading |
+
+Before k3c (integrity lockdown), checked on the phone and in the image's
+packages: no runtime device-tree overlays (no configfs `device-tree`), no
+kexec binary, no `resume=`, no swap; hibernation is already off in
+`sleep.conf.d`; no package calls TIOCSSERIAL.

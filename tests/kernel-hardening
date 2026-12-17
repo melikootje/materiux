@@ -30,6 +30,16 @@ printf 'CONFIG_A=m\nCONFIG_B=y\nCONFIG_S="x y"\n' > "$t/module"
 kh check "$t/module" > /dev/null 2>&1 && fail "=m is not =y"
 pass "dropped, wrongly on, and =m instead of =y all fail"
 
+# A later group overrides an earlier one's setting (k3c over k2's lockdown)
+printf 'CONFIG_A=y\nCONFIG_MODE_NONE=y\n' > "$t/early.config"
+printf '# CONFIG_MODE_NONE is not set\nCONFIG_MODE_INT=y\n' > "$t/late.config"
+printf 'early\nlate\n' > "$t/ENABLED"
+printf 'CONFIG_A=y\nCONFIG_MODE_INT=y\n' > "$t/over"
+kh check "$t/over" > /dev/null || fail "a later group's setting wins"
+printf 'CONFIG_A=y\nCONFIG_MODE_NONE=y\nCONFIG_MODE_INT=y\n' > "$t/over-bad"
+kh check "$t/over-bad" > /dev/null 2>&1 && fail "the overridden setting must be gone"
+pass "a later group overrides an earlier one"
+
 echo three > "$t/ENABLED"
 kh list > /dev/null 2>&1 && fail "an unknown group fails"
 echo '../x' > "$t/ENABLED"

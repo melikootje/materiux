@@ -30,16 +30,32 @@ case ${1:-} in
   check)
     cfg=${2:?usage: kernel-hardening check CONFIG}
     [[ -f $cfg ]] || die "no $cfg"
-    bad=0
+    # The effective setting of each option: a later group overrides an
+    # earlier one, as merge_config.sh does (k3c-lockdown replaces k2-lsm's
+    # lockdown mode).
+    declare -A want=() from=()
+    order=()
     while read -r f; do
       while IFS= read -r line; do
         if [[ $line =~ ^(CONFIG_[A-Z0-9_]+)=(.*)$ ]]; then
-          grep -qxF -- "$line" "$cfg" || { echo "kernel-hardening: ${f##*/}: $line is not in the final config (got: $(grep -E "^(# )?${BASH_REMATCH[1]}[= ]" "$cfg" || echo absent))" >&2; bad=1; }
+          opt=${BASH_REMATCH[1]}; val=$line
         elif [[ $line =~ ^#\ (CONFIG_[A-Z0-9_]+)\ is\ not\ set$ ]]; then
-          ! grep -qE "^${BASH_REMATCH[1]}=" "$cfg" || { echo "kernel-hardening: ${f##*/}: ${BASH_REMATCH[1]} should be off, the final config has $(grep -E "^${BASH_REMATCH[1]}=" "$cfg")" >&2; bad=1; }
+          opt=${BASH_REMATCH[1]}; val=off
+        else
+          continue
         fi
+        [[ -v "want[$opt]" ]] || order+=("$opt")
+        want[$opt]=$val; from[$opt]=${f##*/}
       done < "$f"
     done < <(groups)
+    bad=0
+    for opt in "${order[@]}"; do
+      if [[ ${want[$opt]} == off ]]; then
+        ! grep -qE "^$opt=" "$cfg" || { echo "kernel-hardening: ${from[$opt]}: $opt should be off, the final config has $(grep -E "^$opt=" "$cfg")" >&2; bad=1; }
+      else
+        grep -qxF -- "${want[$opt]}" "$cfg" || { echo "kernel-hardening: ${from[$opt]}: ${want[$opt]} is not in the final config (got: $(grep -E "^(# )?$opt[= ]" "$cfg" || echo absent))" >&2; bad=1; }
+      fi
+    done
     ((bad == 0)) || die "an enabled hardening option did not take effect"
     echo "kernel-hardening: enabled groups in effect: $(groups | sed 's|.*/||; s|\.config$||' | paste -sd' ' -)"
     ;;
