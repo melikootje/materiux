@@ -54,7 +54,7 @@ echo "== qmltestrunner"
 "$bin/qmltestrunner" -import shell/qml -input shell/tests
 if [[ $RENDER == 1 ]]; then
     echo "== render"
-    for scene in desktop dock deck deck-light desktop-stage; do
+    for scene in desktop dock deck deck-light desktop-stage launcher spaces controls layouts; do
         "$bin/qml" -I shell/qml shell/preview/Preview.qml -- --scene "$scene" --out "out/shell-preview/$scene.png"
         echo "rendered $scene"
     done

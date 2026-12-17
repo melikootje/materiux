@@ -5,7 +5,8 @@
 // is a drawing standing in for a Wayland client.
 //
 //   qml -I shell/qml shell/preview/Preview.qml -- --scene deck --out deck.png
-// scenes: desktop, dock, deck, deck-light, desktop-stage
+// scenes: desktop, dock, deck, deck-light, desktop-stage, launcher, spaces,
+// controls, layouts
 pragma ComponentBehavior: Bound
 import QtQuick
 import Materiux.Theme
@@ -263,6 +264,54 @@ Window {
             scale: win.scene === "desktop-stage" ? 0.95 : 1
             workspaceName: win.workspaceNames[0]
             apps: win.apps
+        }
+    }
+    Item {
+        visible: ["launcher", "spaces", "controls", "layouts"].indexOf(win.scene) >= 0
+        y: Space.statusHeight
+        width: parent.width
+        height: parent.height - Space.statusHeight - Space.edgeHeight
+        Launcher {
+            visible: win.scene === "launcher"
+            x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+            y: parent.height - Space.sheetInsetBottom - height
+            apps: [
+                { id: "files", name: "Files", icon: "folder", tint: "#D1BAFF", type: "Linux", running: true },
+                { id: "terminal", name: "Terminal", icon: "terminal", tint: "#B9DDC4", type: "Linux" },
+                { id: "browser", name: "Browser", icon: "globe", tint: "#B8C6FF", type: "Linux", running: true },
+                { id: "signal", name: "Signal", icon: "chat", tint: "#B8C6FF", type: "Android", android: true, running: true },
+                { id: "notes", name: "Notes", icon: "notes", tint: "#EFB6D2", type: "Linux", running: true },
+                { id: "music", name: "Music", icon: "music", tint: "#F6C8AE", type: "Linux" },
+                { id: "settings", name: "Settings", icon: "settings", tint: "#D1BAFF", type: "System" },
+                { id: "camera", name: "Camera", icon: "camera", tint: "#B9D8D6", type: "Linux", running: true }
+            ]
+        }
+        WorkspaceOverview {
+            visible: win.scene === "spaces"
+            x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+            y: parent.height - Space.sheetInsetBottom - height
+            current: 0
+            workspaces: [
+                { name: "Personal", lastIcon: "folder", apps: [{ icon: "folder" }, { icon: "chat" }, { icon: "globe" }, { icon: "notes" }, { icon: "camera" }] },
+                { name: "Development", lastIcon: "terminal", apps: [{ icon: "terminal" }, { icon: "notes" }] },
+                { name: "Media", lastIcon: "music", apps: [{ icon: "music" }] },
+                { name: "Android", lastIcon: "chat", apps: [{ icon: "chat" }] }
+            ]
+            apps: win.apps.slice(0, 4)
+        }
+        SystemPanel {
+            visible: win.scene === "controls"
+            x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+            y: parent.height - Space.sheetInsetBottom - height
+            wifi: true; bluetooth: false; quiet: false
+            brightness: 75; volume: 48
+            media: ({ title: "Daydream", artist: "Materiux Sessions", playing: false })
+        }
+        LayoutPicker {
+            visible: win.scene === "layouts"
+            x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+            y: parent.height - Space.sheetInsetBottom - height
+            available: ["focused", "split", "float"]
         }
     }
     StageChip {

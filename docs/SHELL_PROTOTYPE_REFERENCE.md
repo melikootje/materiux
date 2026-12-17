@@ -409,9 +409,10 @@ shell/qml/Materiux/
                  AppStrip, WorkspaceDots, FlowerClock, Sheet, SheetHandle,
                  SheetHeader, Scrim, StageChip, SearchField, Wallpaper,
                  StatusBar, ClockCard, DesktopDock, ContextualDock,
-                 GestureDeck, EdgeZone
-                 to do: Launcher, WorkspaceOverview, SystemPanel,
-                 LayoutPicker, WindowCard
+                 GestureDeck, EdgeZone, AppGrid, Slider, Launcher,
+                 WorkspaceOverview, SystemPanel, LayoutPicker
+                 to do: WindowCard (desktop active windows), the
+                 notification and lock-screen pieces
   State/         ShellState (mode, panel; bound to the bridge for focus,
                  workspaces, windows, layout)
   Surfaces/      the layer-shell surfaces: StatusBar (exclusive zone),
