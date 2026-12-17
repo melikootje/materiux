@@ -29,9 +29,9 @@ ci_root=/home/runner/work/materiux/materiux
 tag=materiux-kernel-build:$(printf '%s\n%s\n' "$base" "$packages" | sha256sum | cut -c1-12)
 if ! docker image inspect "$tag" > /dev/null 2>&1; then
   echo "build-kernel-container: building $tag" >&2
-  # shellcheck disable=SC2086  # the package list is split on purpose
+  read -r -d '' -a pkgs <<< "$packages" || true
   printf 'FROM %s\nRUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/*\n' \
-    "$base" "$(echo $packages)" | docker build -q -t "$tag" - > /dev/null
+    "$base" "${pkgs[*]}" | docker build -q -t "$tag" - > /dev/null
 fi
 
 exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
