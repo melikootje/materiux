@@ -17,21 +17,100 @@ Item {
     Component { id: sheetC; Sheet { width: 300; opacity: 0.35 } }
     Component { id: clockC; FlowerClock { live: false } }
     Component { id: statusC; StatusBar { width: 380 } }
+    Component { id: shapeC; MorphShape { width: 100; height: 100 } }
+    Component { id: groupC; ButtonGroup { width: 300; model: [{ key: "a", text: "A", selected: true }, { key: "b", text: "B" }] } }
 
     TestCase {
         name: "Components"
         when: windowShown
 
         function initTestCase() { Motion.reduced = true }
-        function cleanup() { Theme.variant = "dark" }
+        function cleanup() {
+            Theme.variant = "dark"
+            Theme.subdued = false
+            Theme.palette = Theme.referencePalette
+        }
 
         function test_theme_variants() {
-            compare(Theme.primary, Qt.color("#D1BAFF"))
-            compare(Theme.background, Qt.color("#18151E"))
+            // Dark is the default and the primary design target.
+            verify(Theme.dark)
+            compare(Theme.primary, Qt.color("#DCC8FA"))
+            compare(Theme.primaryContent, Qt.color("#38234E"))
+            verify(Theme.background.hslLightness < 0.12)
+            verify(Theme.background.hslSaturation > 0.2)    // violet, not grey
+            // Light, from the boot splash's reference palette.
             Theme.variant = "light"
             verify(!Theme.dark)
-            compare(Theme.primary, Qt.color("#694B9B"))
+            compare(Theme.background, Qt.color("#F6EFF9"))
+            compare(Theme.primary, Qt.color("#7655AA"))
             compare(Theme.primaryContent, Qt.color("#FFFFFF"))
+            compare(Theme.accent("peach").fill, Qt.color("#F9D5D0"))
+        }
+
+        // WCAG 2 contrast ratio
+        function luminance(c) {
+            const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+            return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+        }
+        function contrast(a, b) {
+            const la = luminance(a), lb = luminance(b)
+            return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+        }
+        function test_contrast_of_every_role() {
+            for (const variant of ["light", "dark"]) {
+                for (const subdued of [false, true]) {
+                    Theme.variant = variant
+                    Theme.subdued = subdued
+                    const where = variant + (subdued ? " subdued" : "")
+                    for (const n of Theme.toneNames.concat(["primary"])) {
+                        const t = Theme.accent(n)
+                        verify(contrast(t.content, t.fill) >= 4.5, n + " " + where + ": " + contrast(t.content, t.fill).toFixed(2))
+                    }
+                    verify(contrast(Theme.surfaceContent, Theme.surface) >= 7, "surface " + where)
+                    verify(contrast(Theme.surfaceContent, Theme.background) >= 7, "background " + where)
+                    verify(contrast(Theme.tonalContent, Theme.tonal) >= 4.5, "tonal " + where)
+                    verify(contrast(Theme.surfaceContentMuted, Theme.surface) >= 4.5, "muted " + where)
+                    verify(contrast(Theme.primaryContainerContent, Theme.primaryContainer) >= 4.5, "container " + where)
+                }
+            }
+        }
+
+        function test_palette_drives_every_role() {
+            const before = Theme.accent("lavender").fill
+            const p = Object.assign({}, Theme.referencePalette)
+            p.lavender = "#C8E6D8"
+            p.primary = "#2F6B55"
+            Theme.palette = p
+            verify(Theme.accent("lavender").fill !== before)          // dark follows the palette
+            compare(Theme.primary, Qt.color("#C8E6D8"))              // dark primary is the lavender role
+            Theme.variant = "light"                                   // light uses it unchanged
+            compare(Theme.accent("lavender").fill, Qt.color("#C8E6D8"))
+            compare(Theme.primary, Qt.color("#2F6B55"))
+        }
+
+        function test_tone_for_is_stable() {
+            compare(Theme.toneFor("Signal"), Theme.toneFor("Signal"))
+            verify(Theme.toneNames.indexOf(Theme.toneFor("anything")) >= 0)
+        }
+
+        function test_morph_shape_changes_kind() {
+            const m = createTemporaryObject(shapeC, host)
+            // A circle's points all lie on the circle.
+            for (const p of m.points) fuzzyCompare(Math.hypot(p.x - 50, p.y - 50), 50, 0.01)
+            m.kind = "cookie9"
+            compare(m.toKind, "cookie9")
+            tryCompare(m, "progress", 1)
+            const r = m.points.map(p => Math.hypot(p.x - 50, p.y - 50))
+            verify(Math.min.apply(null, r) < 47, "scalloped")
+            fuzzyCompare(Math.max.apply(null, r), 50, 0.05)
+        }
+
+        function test_button_group_activates() {
+            const g = createTemporaryObject(groupC, host)
+            const spy = createTemporaryObject(spyC, host, { target: g, signalName: "activated" })
+            mouseClick(g, 225, g.height / 2)
+            compare(spy.count, 1)
+            compare(spy.signalArguments[0][0], "b")
         }
 
         function test_icons_all_drawable() {
@@ -47,7 +126,7 @@ Item {
             const t = createTemporaryObject(tileC, host)
             tryCompare(t, "radius", Radius.tile)
             t.active = true
-            tryCompare(t, "radius", Radius.tileActive)
+            tryCompare(t, "radius", t.height / 2)   // a pill
             tryCompare(t, "color", Theme.primary)
             const spy = createTemporaryObject(spyC, host, { target: t, signalName: "clicked" })
             mouseClick(t)
@@ -60,8 +139,8 @@ Item {
         function test_workspace_dots() {
             const d = createTemporaryObject(dotsC, host)
             const spy = createTemporaryObject(spyC, host, { target: d, signalName: "selected" })
-            // 3 x 13 + 25 + 3 x 4 spacing + 6 padding
-            tryCompare(d, "implicitWidth", 3 * 13 + 25 + 3 * 4 + 6)
+            // 3 x 13 + 28 + 3 x 4 spacing + 6 padding
+            tryCompare(d, "implicitWidth", 3 * 13 + 28 + 3 * 4 + 6)
             mouseClick(d, 3 + 6, d.height / 2)     // the first dot
             compare(spy.count, 1)
             compare(spy.signalArguments[0][0], 0)

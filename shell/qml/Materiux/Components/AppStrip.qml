@@ -3,7 +3,7 @@
 // horizontal app browsing happens inside the Gesture Deck). Items are
 // 23 % of the width so the next one peeks in; opens with the focused app
 // in view (scrolling only if it isn't); arrow keys move between apps.
-// model: [{ id, name, icon, source, tint, android, running, focused }]
+// model: [{ id, name, icon, source, tone, android, running, focused }]
 pragma ComponentBehavior: Bound
 import QtQuick
 import Materiux.Theme
@@ -18,7 +18,7 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     clip: true
     spacing: 4
-    implicitHeight: 92
+    implicitHeight: 98
     keyNavigationEnabled: true
     activeFocusOnTab: true
     Accessible.role: Accessible.List
@@ -55,7 +55,7 @@ ListView {
         name: modelData.name
         icon: modelData.icon || "grid"
         source: modelData.source || ""
-        tint: modelData.tint || Theme.primary
+        tone: modelData.tone || Theme.toneFor(modelData.name)
         android: !!modelData.android
         running: modelData.running !== false
         focused: !!modelData.focused

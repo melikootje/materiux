@@ -13,9 +13,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 8
     implicitHeight: row.implicitHeight + 8
     radius: height / 2
-    color: Theme.surfaceRaised
-    border.color: Theme.outline
-    border.width: 1
+    color: Theme.surface
     Accessible.role: Accessible.StaticText
     Accessible.name: stage === "" ? "Release to cancel" : "Release for " + stage
 
@@ -29,19 +27,20 @@ Rectangle {
                 id: seg
                 required property var modelData
                 readonly property bool on: modelData[0] === root.stage
-                width: label.implicitWidth + 20
-                height: label.implicitHeight + 8
-                radius: 14
-                color: on ? Theme.primary : "transparent"
+                width: label.implicitWidth + 24
+                height: label.implicitHeight + 12
+                radius: on ? height / 2 : Radius.s
+                color: on ? Theme.primary : Theme.tonal
                 opacity: root.stage === "" ? 0.45 : 1
                 Behavior on color { ColorAnimation { duration: Motion.ms(Motion.stage) } }
+                Behavior on radius { NumberAnimation { duration: Motion.ms(Motion.stage) } }
                 TypeText {
                     id: label
                     anchors.centerIn: parent
                     role: "small"
                     font.weight: Type.emphasis
                     text: seg.modelData[1]
-                    color: seg.on ? Theme.primaryContent : Theme.surfaceContentMuted
+                    color: seg.on ? Theme.primaryContent : Theme.tonalContent
                 }
             }
         }

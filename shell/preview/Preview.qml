@@ -5,8 +5,8 @@
 // is a drawing standing in for a Wayland client.
 //
 //   qml -I shell/qml shell/preview/Preview.qml -- --scene deck --out deck.png
-// scenes: desktop, dock, deck, deck-light, desktop-stage, launcher, spaces,
-// controls, layouts
+// scenes: desktop, dock, deck, desktop-stage, launcher, spaces, controls,
+// layouts; add -light to any of them for the light theme
 pragma ComponentBehavior: Bound
 import QtQuick
 import Materiux.Theme
@@ -25,11 +25,15 @@ Window {
         const i = a.indexOf(name)
         return i >= 0 && i + 1 < a.length ? a[i + 1] : fallback
     }
-    readonly property string scene: arg("--scene", "desktop")
+    // "<scene>-light" renders <scene> in the light theme.
+    readonly property string sceneArg: arg("--scene", "desktop")
+    readonly property bool light: sceneArg.endsWith("-light")
+    readonly property string scene: light ? sceneArg.slice(0, -6) : sceneArg
     readonly property string out: arg("--out", "")
     readonly property bool appMode: scene !== "desktop"
     Component.onCompleted: {
-        Theme.variant = scene.endsWith("-light") ? "light" : "dark"
+        Theme.variant = light ? "light" : "dark"
+        Theme.subdued = arg("--subdued", "") === "1"
         Motion.reduced = out !== ""      // render the end state, not mid-animation
     }
 
@@ -37,17 +41,17 @@ Window {
     readonly property date sampleTime: new Date(2026, 11, 17, 14, 28)
     readonly property var workspaceNames: ["Personal", "Development", "Media", "Android"]
     readonly property var apps: [
-        { id: "files", name: "Files", icon: "folder", tint: "#D1BAFF", running: true },
-        { id: "signal", name: "Signal", icon: "chat", tint: "#B8C6FF", android: true, running: true, focused: true },
-        { id: "browser", name: "Browser", icon: "globe", tint: "#B8C6FF", running: true },
-        { id: "notes", name: "Notes", icon: "notes", tint: "#EFB6D2", running: true },
-        { id: "camera", name: "Camera", icon: "camera", tint: "#B9D8D6", running: true }
+        { id: "files", name: "Files", icon: "folder", tone: "lavender", running: true },
+        { id: "signal", name: "Signal", icon: "chat", tone: "periwinkle", android: true, running: true, focused: true },
+        { id: "browser", name: "Browser", icon: "globe", tone: "periwinkle", running: true },
+        { id: "notes", name: "Notes", icon: "notes", tone: "pink", running: true },
+        { id: "camera", name: "Camera", icon: "camera", tone: "sage", running: true }
     ]
     readonly property var pinned: [
-        { id: "files", name: "Files", icon: "folder", tint: "#D1BAFF", running: true },
-        { id: "terminal", name: "Terminal", icon: "terminal", tint: "#B9DDC4", running: false },
-        { id: "browser", name: "Browser", icon: "globe", tint: "#B8C6FF", running: true },
-        { id: "signal", name: "Signal", icon: "chat", tint: "#B8C6FF", running: true }
+        { id: "files", name: "Files", icon: "folder", tone: "lavender", running: true },
+        { id: "terminal", name: "Terminal", icon: "terminal", tone: "sage", running: false },
+        { id: "browser", name: "Browser", icon: "globe", tone: "periwinkle", running: true },
+        { id: "signal", name: "Signal", icon: "chat", tone: "periwinkle", running: true }
     ]
 
     Wallpaper {
@@ -76,92 +80,56 @@ Window {
             }
             Row {
                 width: parent.width
-                spacing: 8
-                Card {
-                    width: (parent.width - 8) / 2
-                    Icon { name: "cloud"; size: 25; color: Theme.tertiary }
-                    Item { width: 1; height: 9 }
-                    TypeText { role: "value"; text: "8°" }
-                    Item { width: 1; height: 2 }
-                    TypeText { role: "small"; text: "Partly cloudy" }
+                spacing: 6
+                WeatherWidget {
+                    width: (parent.width - 6) / 2
+                    height: Math.max(implicitHeight, memory.implicitHeight)
+                    tight: ["topRight", "bottomRight"]
+                    temperature: "8°"
+                    condition: "Partly cloudy"
                 }
-                Card {
-                    width: (parent.width - 8) / 2
-                    Icon { name: "cpu"; size: 25; color: Theme.primary }
-                    Item { width: 1; height: 9 }
-                    TypeText { role: "value"; text: "3.2 GB" }
-                    Item { width: 1; height: 9 }
-                    Meter { width: parent.width; value: 0.27 }
-                    Item { width: 1; height: 9 }
-                    TypeText { role: "small"; text: "Memory · 12 GB" }
+                ResourceWidget {
+                    id: memory
+                    width: (parent.width - 6) / 2
+                    tight: ["topLeft", "bottomLeft"]
+                    value: "3.2 GB"
+                    fraction: 0.27
+                    label: "Memory · 12 GB"
                 }
             }
-            Card {
+            MediaWidget {
                 width: parent.width
-                Row {
-                    width: parent.width
-                    spacing: 10
-                    Rectangle {
-                        width: 48; height: 48; radius: Radius.album
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Theme.albumStart }
-                            GradientStop { position: 0.5; color: Theme.albumMid }
-                            GradientStop { position: 1; color: Theme.albumEnd }
-                        }
-                        Icon { anchors.centerIn: parent; name: "music"; size: 25; color: "#FFFFFF" }
-                    }
-                    Column {
-                        width: parent.width - 48 - 36 - 20
-                        anchors.verticalCenter: parent.verticalCenter
-                        TypeText { role: "body"; font.weight: Font.Bold; text: "Daydream" }
-                        TypeText { role: "small"; text: "Materiux Sessions" }
-                        Item { width: 1; height: 9 }
-                        Meter { width: parent.width; value: 0.38; fill: Theme.tertiary }
-                    }
-                    RoundButton { anchors.verticalCenter: parent.verticalCenter; icon: "play"; iconSize: 19; accent: true; label: "Play" }
-                }
+                media: ({ title: "Daydream", artist: "Materiux Sessions", playing: false, progress: 0.38 })
+            }
+            CalendarWidget {
+                width: parent.width
+                date: win.sampleTime
+            }
+            NotificationsWidget {
+                width: parent.width
+                notifications: [
+                    { app: "Signal", icon: "chat", tone: "periwinkle", title: "Alex", body: "Sample message" },
+                    { app: "Notes", icon: "notes", tone: "pink", title: "Shopping list", body: "Sample reminder" }
+                ]
             }
             Item {
                 width: parent.width
                 height: 34
-                TypeText { anchors.bottom: parent.bottom; anchors.bottomMargin: 2; x: 2; role: "eyebrow"; text: "Active windows" }
-                Icon { anchors.right: parent.right; anchors.bottom: parent.bottom; name: "arrow"; size: 17; color: Theme.primary }
+                TypeText { anchors.bottom: parent.bottom; anchors.bottomMargin: 2; role: "eyebrow"; text: "Active windows" }
+                Icon { anchors.right: parent.right; anchors.bottom: parent.bottom; name: "arrow"; size: 18; color: Theme.surfaceContent }
             }
             Grid {
                 width: parent.width
                 columns: 2
-                spacing: 8
+                spacing: 6
                 Repeater {
                     model: win.apps.slice(0, 4)
-                    delegate: Rectangle {
-                        id: card
+                    delegate: WindowCard {
                         required property var modelData
-                        width: (desk.width - 8) / 2
-                        height: 106
-                        radius: Radius.windowCard
-                        color: Theme.surface
-                        Rectangle {
-                            x: 9; y: 9; width: parent.width - 18; height: 65
-                            radius: Radius.thumbnail
-                            color: Theme.background
-                            Column {
-                                x: 7; y: 10; width: parent.width - 14; spacing: 6
-                                Repeater {
-                                    model: [0.85, 0.63, 0.75]
-                                    delegate: Rectangle {
-                                        required property real modelData
-                                        width: parent.width * modelData; height: 4; radius: 2
-                                        color: Theme.surfaceContentMuted; opacity: 0.45
-                                    }
-                                }
-                            }
-                        }
-                        Row {
-                            x: 9; y: 82; spacing: 9
-                            Icon { name: card.modelData.icon; size: 16; color: Theme.primary }
-                            TypeText { role: "small"; muted: false; text: card.modelData.name; anchors.verticalCenter: parent.verticalCenter }
-                        }
+                        width: (desk.width - 6) / 2
+                        title: modelData.name
+                        icon: modelData.icon
+                        tone: modelData.tone
                     }
                 }
             }
@@ -196,16 +164,15 @@ Window {
                     Rectangle {
                         width: 44; height: 44; radius: 22
                         anchors.verticalCenter: parent.verticalCenter
-                        color: ["#B8C6FF", "#D1BAFF", "#EFB6D2", "#B9DDC4"][chat.index % 4]
-                        Text { anchors.centerIn: parent; text: chat.modelData[0]; font.pixelSize: 18; color: "#33264D" }
+                        color: Theme.accent(Theme.toneNames[chat.index % 5]).fill
+                        Text { anchors.centerIn: parent; text: chat.modelData[0]; font.pixelSize: 18; color: Theme.accent(Theme.toneNames[chat.index % 5]).content }
                     }
                     Column {
                         x: 55; anchors.verticalCenter: parent.verticalCenter
                         TypeText { role: "label"; font.weight: Font.Bold; text: chat.modelData }
                         TypeText { role: "small"; text: "Sample message" }
                     }
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.surface }
-                }
+                        }
             }
         }
     }
@@ -255,7 +222,7 @@ Window {
             apps: win.apps
         }
         GestureDeck {
-            visible: win.scene.startsWith("deck") || win.scene === "desktop-stage"
+            visible: win.scene === "deck" || win.scene === "desktop-stage"
             x: Space.sheetInset
             width: parent.width - 2 * Space.sheetInset
             y: parent.height - Space.sheetInsetBottom - height
@@ -276,14 +243,14 @@ Window {
             x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
             y: parent.height - Space.sheetInsetBottom - height
             apps: [
-                { id: "files", name: "Files", icon: "folder", tint: "#D1BAFF", type: "Linux", running: true },
-                { id: "terminal", name: "Terminal", icon: "terminal", tint: "#B9DDC4", type: "Linux" },
-                { id: "browser", name: "Browser", icon: "globe", tint: "#B8C6FF", type: "Linux", running: true },
-                { id: "signal", name: "Signal", icon: "chat", tint: "#B8C6FF", type: "Android", android: true, running: true },
-                { id: "notes", name: "Notes", icon: "notes", tint: "#EFB6D2", type: "Linux", running: true },
-                { id: "music", name: "Music", icon: "music", tint: "#F6C8AE", type: "Linux" },
-                { id: "settings", name: "Settings", icon: "settings", tint: "#D1BAFF", type: "System" },
-                { id: "camera", name: "Camera", icon: "camera", tint: "#B9D8D6", type: "Linux", running: true }
+                { id: "files", name: "Files", icon: "folder", tone: "lavender", type: "Linux", running: true },
+                { id: "terminal", name: "Terminal", icon: "terminal", tone: "sage", type: "Linux" },
+                { id: "browser", name: "Browser", icon: "globe", tone: "periwinkle", type: "Linux", running: true },
+                { id: "signal", name: "Signal", icon: "chat", tone: "periwinkle", type: "Android", android: true, running: true },
+                { id: "notes", name: "Notes", icon: "notes", tone: "pink", type: "Linux", running: true },
+                { id: "music", name: "Music", icon: "music", tone: "peach", type: "Linux" },
+                { id: "settings", name: "Settings", icon: "settings", tone: "lavender", type: "System" },
+                { id: "camera", name: "Camera", icon: "camera", tone: "sage", type: "Linux", running: true }
             ]
         }
         WorkspaceOverview {

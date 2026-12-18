@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The organic analogue clock (.clock-art): eight tertiary petals, a primary
-// disc and hands in the primary container colour. Unlike the prototype's
+// The organic analogue clock: eight flat petals, a disc and hands, colours
+// set by the widget that holds it (Revision 3.3: the dashboard clock's
+// floral clock). Unlike the prototype's
 // still picture the hands follow the time.
 import QtQuick
 import QtQuick.Shapes
@@ -10,6 +11,9 @@ Item {
     id: root
     property date time: new Date()
     property bool live: true
+    property color petalColor: Theme.tertiary
+    property color discColor: Theme.primary
+    property color handColor: Theme.primaryContainer
 
     implicitWidth: 88
     implicitHeight: 88
@@ -48,20 +52,20 @@ Item {
         height: 100
         scale: root.width / 100
         transformOrigin: Item.TopLeft
-        antialiasing: true
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             strokeColor: "transparent"
-            fillColor: Theme.tertiary
+            fillColor: root.petalColor
             PathSvg { path: root.petalPath }
         }
         ShapePath {
             strokeColor: "transparent"
-            fillColor: Theme.primary
+            fillColor: root.discColor
             PathSvg { path: root.circle(50, 50, 27) }
         }
         ShapePath {
-            strokeColor: Theme.primaryContainer
+            strokeColor: root.handColor
             strokeWidth: 3.5
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
@@ -69,7 +73,7 @@ Item {
         }
         ShapePath {
             strokeColor: "transparent"
-            fillColor: Theme.primaryContainer
+            fillColor: root.handColor
             PathSvg { path: root.circle(50, 50, 3) }
         }
     }

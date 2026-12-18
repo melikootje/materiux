@@ -28,7 +28,7 @@ Sheet {
         id: grid
         width: parent.width
         columns: 2
-        spacing: 7
+        spacing: 6
         Repeater {
             model: root.offered
             delegate: Tile {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The universal search entry (.search) as a button that opens the
-// launcher; the launcher has the editable field.
+// The universal search entry as a button that opens the launcher; the
+// launcher has the editable field. A flat tonal pill (Revision 3.3 §8).
 import QtQuick
 import Materiux.Theme
 
@@ -9,9 +9,9 @@ Rectangle {
     property string placeholder: "Apps, files, commands…"
     signal activated()
 
-    implicitHeight: 41
-    radius: Radius.search
-    color: Theme.surfaceRaised
+    implicitHeight: 52
+    radius: height / 2
+    color: Theme.tonal
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: "Search: " + placeholder
@@ -19,19 +19,19 @@ Rectangle {
     Keys.onReturnPressed: root.activated()
 
     Row {
-        x: 13
+        x: 18
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 9
+        spacing: 10
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             name: "search"
-            size: 18
-            color: Theme.primary
+            size: 20
+            color: Theme.tonalContent
         }
         TypeText {
             anchors.verticalCenter: parent.verticalCenter
-            width: root.width - 13 - 18 - 9 - 13
-            role: "label"
+            width: root.width - 18 - 20 - 10 - 18
+            role: "body"
             muted: true
             text: root.placeholder
         }

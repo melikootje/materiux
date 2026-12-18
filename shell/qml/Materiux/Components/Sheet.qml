@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A floating sheet (.sheet): surface, outline, radius 29, padding 13, with
-// an optional drag handle; rises 25 px and fades in when shown. Sheets are
+// A floating sheet (Revision 3.3 §8): one flat surface, no outline or
+// shadow (the tonal scrim behind it separates it from the app), radius 32,
+// padding 16, with an optional drag handle; rises 25 px and fades in when
+// shown. Sheets are
 // overlays: showing one never resizes the application under it.
 // The entrance animates an inner panel, so the sheet's own opacity, scale
 // and `rise` stay free for whoever places it (e.g. the desktop-stage fade).
@@ -13,6 +15,7 @@ Item {
     property bool handle: true
     property real spacing: 0
     property real rise: 0
+    property real radius: Radius.sheet
     signal dismissRequested()
     signal expandRequested()
 
@@ -28,9 +31,7 @@ Item {
         implicitHeight: column.implicitHeight + 2 * Space.sheetPadding
         height: implicitHeight
         color: Theme.surface
-        border.color: Theme.outline
-        border.width: 1
-        radius: Radius.sheet
+        radius: root.radius
         transform: Translate { y: root.rise + panel.presentRise }
 
         Column {

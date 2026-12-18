@@ -6,7 +6,8 @@ import QtQuick
 QtObject {
     readonly property real gap: 8
     readonly property real cardPadding: 13
-    readonly property real sheetPadding: 13
+    readonly property real blockPadding: 18
+    readonly property real sheetPadding: 16
     readonly property real sheetInset: 9
     readonly property real sheetInsetBottom: 4
     readonly property real statusHeight: 39
@@ -15,10 +16,10 @@ QtObject {
     readonly property real edgePillActiveWidth: 96
     readonly property real pillHeight: 4
     readonly property real handleWidth: 39
-    readonly property real appIcon: 43
+    readonly property real appIcon: 50
     readonly property real dockButtonHeight: 46
     readonly property real dockButtonMinWidth: 38
-    readonly property real roundButton: 36
-    readonly property real meterHeight: 6
+    readonly property real roundButton: 44
+    readonly property real meterHeight: 8
     readonly property real iconSize: 20
 }

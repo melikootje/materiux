@@ -2,7 +2,7 @@
 // The universal launcher (spec §9): native and Android apps in one grid,
 // filtered as you type. Opening an app is the caller's job (dismiss sheets,
 // retract the dock, focus, maximise).
-// apps: [{ id, name, icon, source, tint, android, running, type }]
+// apps: [{ id, name, icon, source, tone, android, running, type }]
 import QtQuick
 import Materiux.Theme
 
@@ -29,25 +29,25 @@ Sheet {
     Item { width: 1; height: 5 }
     TypeText { role: "sheetTitle"; text: "Applications" }
     Item { width: 1; height: 15 }
-    Rectangle {
+    Rectangle {   // a flat tonal pill (Revision 3.3)
         width: parent.width
-        height: 41
-        radius: Radius.search
-        color: Theme.surfaceRaised
+        height: 52
+        radius: height / 2
+        color: Theme.tonal
         Icon {
-            x: 13
+            x: 18
             anchors.verticalCenter: parent.verticalCenter
             name: "search"
-            size: 18
-            color: Theme.primary
+            size: 20
+            color: Theme.tonalContent
         }
         TextInput {
             id: input
-            x: 13 + 18 + 9
-            width: parent.width - x - 13
+            x: 18 + 20 + 10
+            width: parent.width - x - 18
             anchors.verticalCenter: parent.verticalCenter
             font.family: Type.family
-            font.pixelSize: 13
+            font.pixelSize: 14
             color: Theme.surfaceContent
             selectionColor: Theme.primaryContainer
             clip: true
@@ -56,8 +56,7 @@ Sheet {
             TypeText {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: input.text === "" && !input.activeFocus
-                role: "label"
-                font.pixelSize: 13
+                role: "body"
                 muted: true
                 text: "Search applications…"
             }
@@ -67,7 +66,7 @@ Sheet {
     Item {
         width: parent.width
         height: 16
-        TypeText { x: 2; anchors.verticalCenter: parent.verticalCenter; role: "eyebrow"; text: "Linux + Android" }
+        TypeText { anchors.verticalCenter: parent.verticalCenter; role: "eyebrow"; text: "Linux + Android" }
         TypeText { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; role: "small"; text: "Unified apps" }
     }
     Item { width: 1; height: 12 }

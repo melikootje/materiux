@@ -1,53 +1,63 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The desktop's primary clock widget (.clock-card).
+// The desktop's primary clock widget (Revision 3.3 §8): a large flat
+// lavender block, the time in oversized display type, the floral analogue
+// clock tucked into its corner. No container inside the block.
 import QtQuick
 import Materiux.Theme
 
-Rectangle {
+Block {
     id: root
     property date time: new Date()
     property string workspaceName: ""
     property bool live: true
 
-    color: Theme.primaryContainer
-    radius: Radius.clockCard
-    implicitHeight: Math.max(text.implicitHeight, clock.height) + 34
+    tone: "lavender"
+    radius: Radius.xxl
+    tight: ["bottomLeft"]
+    padding: 20
     Accessible.role: Accessible.StaticText
     Accessible.name: Qt.formatDateTime(time, "dddd d MMMM, hh:mm")
 
-    Column {
-        id: text
-        x: 15
-        anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 30 - clock.width - 8
+    TypeText {
+        width: parent.width
+        role: "title"
+        text: Qt.formatDate(root.time, "dddd d MMMM")
+        color: root.contentColor
+    }
+    TypeText {
+        width: parent.width
+        role: "display"
+        elide: Text.ElideNone
+        text: Qt.formatTime(root.time, "hh:mm")
+        color: root.contentColor
+    }
+    Item {
+        width: parent.width
+        height: clock.height - 34
         TypeText {
-            width: parent.width
-            role: "eyebrow"
-            muted: false
-            opacity: 0.72
-            text: Qt.formatDate(root.time, "ddd · d MMMM")
-        }
-        TypeText {
-            width: parent.width
-            role: "clock"
-            text: Qt.formatTime(root.time, "hh:mm")
-        }
-        TypeText {
-            width: parent.width
+            anchors.bottom: parent.bottom
+            width: parent.width - clock.width
             role: "label"
-            opacity: 0.8
             visible: root.workspaceName !== ""
             text: root.workspaceName + " workspace"
+            color: root.contentColor
+        }
+        FlowerClock {
+            id: clock
+            width: 112
+            height: 112
+            anchors.right: parent.right
+            anchors.rightMargin: -6
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: -6
+            time: root.time
+            live: false
+            petalColor: Theme.accent("pink").fill
+            discColor: Theme.dark ? root.contentColor : Theme.primary
+            handColor: root.color
         }
     }
-    FlowerClock {
-        id: clock
-        anchors.right: parent.right
-        anchors.rightMargin: 15
-        anchors.verticalCenter: parent.verticalCenter
-        time: root.time
-        live: false
-    }
+
     Timer {
         interval: 30000
         repeat: true

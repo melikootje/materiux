@@ -38,7 +38,7 @@ ShellRoot {
     }
     function appsOf(list) {
         return list.map(w => ({ id: w.id, name: w.title, icon: iconFor(w.title),
-                                tint: Theme.primary, focused: w.focused, running: true }))
+                                focused: w.focused, running: true }))
     }
     readonly property var workspaceApps: appsOf(wm.windows.filter(w => w.workspace === wm.activeWorkspace))
     readonly property var allApps: appsOf(wm.windows)
@@ -76,6 +76,25 @@ ShellRoot {
             anchors { top: true; bottom: true; left: true; right: true }
             color: Theme.background
             Wallpaper { anchors.fill: parent }
+            // Desktop widgets that need no service beyond the clock
+            // (Revision 3.3); weather, resources and media join with theirs.
+            Column {
+                x: 12
+                y: 48
+                width: parent.width - 24
+                spacing: 6
+                ClockCard { width: parent.width }
+                CalendarWidget {
+                    id: week
+                    width: parent.width
+                    Timer {
+                        interval: 60000
+                        repeat: true
+                        running: true
+                        onTriggered: week.date = new Date()
+                    }
+                }
+            }
             DesktopDock {
                 x: 10
                 width: parent.width - 20

@@ -8,7 +8,7 @@ Item {
     property string label: ""
     signal closeRequested()
 
-    implicitHeight: 24
+    implicitHeight: 28
     TypeText {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - close.width - 8
@@ -19,8 +19,8 @@ Item {
         id: close
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: 24
-        height: 24
+        width: 28
+        height: 28
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: "Dismiss"
@@ -29,7 +29,7 @@ Item {
         Icon {
             anchors.centerIn: parent
             name: "close"
-            size: 17
+            size: 20
             color: Theme.surfaceContentMuted
         }
         TapHandler { onTapped: root.closeRequested() }

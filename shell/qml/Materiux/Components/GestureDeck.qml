@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Gesture Deck (spec §6, Revision 3.2): header, Desktop and Workspaces,
 // running apps as a horizontal strip, search, Controls and Layouts.
+// Revision 3.3: one flat surface; Desktop and Workspaces are expressive
+// connected shapes, apps sit directly on the surface, the search field is a
+// tonal pill and Controls and Layouts a button group.
 // apps: as AppStrip.
 import QtQuick
 
@@ -21,23 +24,16 @@ Sheet {
         label: "Gesture Deck · " + root.workspaceName
         onCloseRequested: root.dismissRequested()
     }
-    Item { width: 1; height: 11 }
-    Row {
+    Item { width: 1; height: 12 }
+    // Desktop and Workspaces: two expressive shapes as one connected group,
+    // Desktop in primary, Workspaces in its own accent.
+    ButtonGroup {
         width: parent.width
-        spacing: 7
-        Tile {
-            width: (parent.width - 7) / 2
-            icon: "home"
-            text: "Desktop"
-            active: true
-            onClicked: root.desktopRequested()
-        }
-        Tile {
-            width: (parent.width - 7) / 2
-            icon: "layers"
-            text: "Workspaces"
-            onClicked: root.overviewRequested()
-        }
+        vertical: true
+        iconSize: 24
+        model: [{ key: "desktop", text: "Desktop", icon: "home", selected: true },
+                { key: "workspaces", text: "Workspaces", icon: "layers", tone: "periwinkle" }]
+        onActivated: key => key === "desktop" ? root.desktopRequested() : root.overviewRequested()
     }
     Item { width: 1; height: 11 }
     Item {
@@ -62,29 +58,17 @@ Sheet {
         model: root.apps
         onActivated: appId => root.appActivated(appId)
     }
-    Item { width: 1; height: 4 }
+    Item { width: 1; height: 6 }
     SearchField {
         width: parent.width
         onActivated: root.launcherRequested()
     }
-    Item { width: 1; height: 11 }
-    Row {
+    Item { width: 1; height: 12 }
+    ButtonGroup {
         width: parent.width
-        spacing: 7
-        Tile {
-            width: root.layoutsAvailable ? (parent.width - 7) / 2 : parent.width
-            icon: "settings"
-            iconSize: 18
-            text: "Controls"
-            onClicked: root.controlsRequested()
-        }
-        Tile {
-            visible: root.layoutsAvailable
-            width: (parent.width - 7) / 2
-            icon: "layout"
-            iconSize: 18
-            text: "Layouts"
-            onClicked: root.layoutsRequested()
-        }
+        model: root.layoutsAvailable
+               ? [{ key: "controls", text: "Controls", icon: "settings" }, { key: "layouts", text: "Layouts", icon: "layout" }]
+               : [{ key: "controls", text: "Controls", icon: "settings" }]
+        onActivated: key => key === "controls" ? root.controlsRequested() : root.layoutsRequested()
     }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A horizontal value slider (the prototype's range input, accent primary):
+// A horizontal value slider (Revision 3.3 §8):
 // drag or tap the track, arrow keys step by 5.
 import QtQuick
 import Materiux.Theme
@@ -13,7 +13,7 @@ Item {
     property string label: ""
     signal moved(real value)
 
-    implicitHeight: 24
+    implicitHeight: 40
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider
     Accessible.name: label
@@ -35,32 +35,39 @@ Item {
     function step(direction) { setValue(value + direction * stepSize) }
     function setFromX(x) { setValue(from + Math.max(0, Math.min(1, (x - 8) / (width - 16))) * (to - from)) }
 
-    Rectangle {
-        id: track
+    // Material 3 Expressive slider: a thick pill track, the active part in
+    // primary, a gap, and a slim vertical handle. Flat, no thumb shadow.
+    readonly property real handleX: 8 + (width - 16) * position
+    Rectangle {   // active part
         x: 8
-        width: root.width - 16
-        height: 4
-        radius: 2
-        anchors.verticalCenter: parent.verticalCenter
-        color: Theme.surfaceContentMuted
-        opacity: 0.35
-    }
-    Rectangle {
-        x: 8
-        width: track.width * root.position
-        height: 4
-        radius: 2
-        anchors.verticalCenter: parent.verticalCenter
-        color: Theme.primary
-    }
-    Rectangle {
-        x: 8 + track.width * root.position - width / 2
-        width: 16
+        width: Math.max(0, root.handleX - 6 - x)
         height: 16
+        anchors.verticalCenter: parent.verticalCenter
         radius: 8
+        topRightRadius: 3
+        bottomRightRadius: 3
+        color: Theme.primary
+        visible: width > 0
+    }
+    Rectangle {   // inactive part
+        x: root.handleX + 6
+        width: Math.max(0, root.width - 8 - x)
+        height: 16
+        anchors.verticalCenter: parent.verticalCenter
+        radius: 8
+        topLeftRadius: 3
+        bottomLeftRadius: 3
+        color: Theme.tonal
+        visible: width > 0
+    }
+    Rectangle {   // handle
+        x: root.handleX - width / 2
+        width: 4
+        height: 34
+        radius: 2
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.primary
-        FocusRing { visible: root.activeFocus; baseRadius: 8 }
+        FocusRing { visible: root.activeFocus; baseRadius: 2 }
     }
     MouseArea {
         anchors.fill: parent

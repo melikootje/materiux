@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The system control centre (spec §14): toggles as morphing tiles,
-// brightness and volume, now playing. Every value comes from a system
+// brightness and volume, now playing. Revision 3.3: tonal tiles that morph
+// to primary pills when on, thick flat sliders straight on the sheet, and
+// media as a row of shapes rather than a card. Every value comes from a system
 // service through the caller; one that isn't available hides its control
 // (undefined or -1), it is never shown as if it worked.
 import QtQuick
@@ -32,7 +34,7 @@ Sheet {
         id: tiles
         width: parent.width
         columns: 2
-        spacing: 7
+        spacing: 6
         readonly property real cell: (width - spacing) / 2
         Tile {
             visible: root.wifi !== undefined
@@ -65,19 +67,16 @@ Sheet {
             onClicked: root.appearanceRequested()
         }
     }
-    Item { width: 1; height: 11; visible: sliders.visible }
-    Rectangle {
+    Item { width: 1; height: 14; visible: sliders.visible }
+    Item {
         id: sliders
         visible: root.brightness >= 0 || root.volume >= 0
         width: parent.width
-        height: visible ? sliderColumn.implicitHeight + 26 : 0
-        radius: Radius.card
-        color: Theme.surfaceRaised
+        height: visible ? sliderColumn.implicitHeight : 0
         Column {
             id: sliderColumn
-            x: 13; y: 13
-            width: parent.width - 26
-            spacing: 6
+            width: parent.width
+            spacing: 8
             SliderRow {
                 visible: root.brightness >= 0
                 icon: "sun"; label: "Brightness"; value: root.brightness
@@ -93,24 +92,19 @@ Sheet {
     Column {
         visible: root.media !== null
         width: parent.width
-        Item { width: 1; height: 17 }
-        TypeText { x: 2; role: "eyebrow"; text: "Now playing" }
+        Item { width: 1; height: 18 }
+        TypeText { role: "eyebrow"; text: "Now playing" }
         Item { width: 1; height: 8 }
         Row {
             width: parent.width
             spacing: 9
-            Rectangle {
-                width: 48; height: 48; radius: Radius.album
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.albumStart }
-                    GradientStop { position: 0.5; color: Theme.albumMid }
-                    GradientStop { position: 1; color: Theme.albumEnd }
-                }
-                Icon { anchors.centerIn: parent; name: "music"; size: 24; color: "#FFFFFF" }
+            Item {   // album art placeholder: a flat scalloped shape (no gradient)
+                width: 56; height: 56
+                MorphShape { anchors.fill: parent; kind: "cookie9"; color: Theme.accent("pink").fill }
+                Icon { anchors.centerIn: parent; name: "music"; size: 24; color: Theme.accent("pink").content }
             }
             Column {
-                width: parent.width - 48 - 36 - 18
+                width: parent.width - 56 - Space.roundButton - 18
                 anchors.verticalCenter: parent.verticalCenter
                 TypeText { width: parent.width; role: "body"; font.weight: Font.Bold; text: root.media ? root.media.title : "" }
                 TypeText { width: parent.width; role: "small"; text: root.media ? root.media.artist : "" }
@@ -120,6 +114,7 @@ Sheet {
                 icon: root.media && root.media.playing ? "pause" : "play"
                 iconSize: 20
                 accent: true
+                shape: root.media && root.media.playing ? "cookie6" : "circle"
                 label: root.media && root.media.playing ? "Pause" : "Play"
                 onClicked: root.playPauseRequested()
             }
@@ -136,7 +131,7 @@ Sheet {
         Item {
             width: parent.width
             height: 22
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: row.icon; size: 20; color: Theme.primary }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: row.icon; size: 20; color: Theme.surfaceContent }
             TypeText { x: 29; anchors.verticalCenter: parent.verticalCenter; role: "label"; text: row.label }
             TypeText { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; role: "small"; text: row.value + "%" }
         }

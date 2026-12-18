@@ -1,39 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The default wallpaper (.wall): the background colour with two soft
-// radial glows, as in the prototype. Drawn on a Canvas so translucent
-// gradients render the same on every scene-graph backend. User wallpapers
-// and wallpaper-derived colour come later (spec §15).
+// The default wallpaper (Revision 3.3 §8): the canvas colour with flat
+// organic shapes after the boot splash, in solid theme colours: no
+// gradient, glow or blur. A user wallpaper (`source`) replaces it; colour
+// derived from it reaches the shell through Theme.palette (spec §15).
 import QtQuick
+import QtQuick.Shapes
 import Materiux.Theme
 
-Canvas {
+Rectangle {
     id: root
-    function rgba(c) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + c.a + ")" }
-    function clear(c) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + ",0)" }
-    onPaint: {
-        const ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = rgba(Theme.background)
-        ctx.fillRect(0, 0, width, height)
-        // In a 100x100 space stretched to the item, so the circles become the
-        // prototype's ellipses (sized to the farthest corner).
-        ctx.save()
-        ctx.scale(width / 100, height / 100)
-        const glows = [[98, 20, 126.5, 0.42, Theme.wallGlowA], [0, 90, 134.5, 0.5, Theme.wallGlowB]]
-        for (const g of glows) {
-            const grad = ctx.createRadialGradient(g[0], g[1], 0, g[0], g[1], g[2])
-            grad.addColorStop(0, rgba(g[4]))
-            grad.addColorStop(g[3], clear(g[4]))
-            grad.addColorStop(1, clear(g[4]))
-            ctx.fillStyle = grad
-            ctx.fillRect(0, 0, 100, 100)
-        }
-        ctx.restore()
+    property url source: ""
+    color: Theme.background
+
+    Image {
+        anchors.fill: parent
+        visible: root.source.toString() !== ""
+        source: root.source
+        fillMode: Image.PreserveAspectCrop
     }
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    Connections {
-        target: Theme
-        function onVariantChanged() { root.requestPaint() }
+
+    // Drawn in a 100 x 200 box stretched to the screen, like the splash's
+    // shapes at the corners: top left and bottom right in the first colour,
+    // top right in the second, bottom left in the third.
+    Shape {
+        visible: root.source.toString() === ""
+        width: 100
+        height: 200
+        transform: Scale { xScale: root.width / 100; yScale: root.height / 200 }
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            fillColor: Theme.wallpaperShapes[0]
+            PathSvg { path: "M0 0H52C47 17 34 22 24 34C14 46 11 58 0 64Z M100 200H38C49 187 58 170 72 161C84 153 93 152 100 144Z" }
+        }
+        ShapePath {
+            strokeColor: "transparent"
+            fillColor: Theme.wallpaperShapes[1]
+            PathSvg { path: "M72 0H100V62C92 58 85 47 82 34C79 20 68 13 72 0Z" }
+        }
+        ShapePath {
+            strokeColor: "transparent"
+            fillColor: Theme.wallpaperShapes[2]
+            PathSvg { path: "M0 200V156C11 148 23 151 30 161C37 172 35 189 43 200Z" }
+        }
     }
 }

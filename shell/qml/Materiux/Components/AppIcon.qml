@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One application (.app-item): icon container, optional Android badge,
-// focus outline, name, optional type line and running dot. Shows the app's
-// own icon (source) when it has one, else a line icon.
+// One application (Revision 3.3 §8): its icon on a flat shape in the app's
+// accent tone, an optional Android badge, its name, an optional type line
+// and the running indicator. The focused app is shown by shape (the circle
+// morphs to a scalloped cookie and the dot to a pill), not by an outline or
+// glow. Shows the app's own icon (source) when it has one.
 import QtQuick
 import Materiux.Theme
 
@@ -10,14 +12,15 @@ Item {
     property string name: ""
     property string icon: "grid"
     property url source: ""
-    property color tint: Theme.primary
+    property string tone: Theme.toneFor(name)
     property bool android: false
     property bool running: false
     property bool focused: false
     property string typeLabel: ""
     signal clicked()
 
-    implicitWidth: 64
+    readonly property var family: Theme.accent(tone)
+    implicitWidth: 72
     implicitHeight: column.implicitHeight + 4
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
@@ -31,54 +34,43 @@ Item {
         y: 2
         width: parent.width
         spacing: 6
-
         Item {
             width: Space.appIcon
             height: Space.appIcon
             anchors.horizontalCenter: parent.horizontalCenter
-
-            Rectangle {
+            MorphShape {
                 anchors.fill: parent
-                anchors.margins: -2
-                radius: Radius.appIcon + 2
-                color: "transparent"
-                border.width: 2
-                border.color: Theme.primary
-                visible: root.focused
+                kind: tap.pressed ? "squircle" : root.focused ? "cookie9" : "circle"
+                color: root.family.fill
             }
-            Rectangle {
-                anchors.fill: parent
-                radius: Radius.appIcon
-                color: Theme.surfaceRaised
-                Image {
-                    anchors.centerIn: parent
-                    width: 23
-                    height: 23
-                    sourceSize: Qt.size(46, 46)
-                    source: root.source
-                    visible: root.source.toString() !== ""
-                }
-                Icon {
-                    anchors.centerIn: parent
-                    name: root.icon
-                    size: 23
-                    color: Theme.dark ? root.tint : Theme.primary   // the prototype's light theme draws icons in primary
-                    visible: root.source.toString() === ""
-                }
+            Image {
+                anchors.centerIn: parent
+                width: 26
+                height: 26
+                sourceSize: Qt.size(52, 52)
+                source: root.source
+                visible: root.source.toString() !== ""
+            }
+            Icon {
+                anchors.centerIn: parent
+                name: root.icon
+                size: 24
+                color: root.family.content
+                visible: root.source.toString() === ""
             }
             Rectangle {
                 visible: root.android
-                width: 13
-                height: 13
-                radius: 7
-                x: parent.width - 11
-                y: parent.height - 11
+                width: 17
+                height: 17
+                radius: 8.5
+                x: parent.width - 14
+                y: parent.height - 14
                 color: Theme.androidBadge
                 Text {
                     anchors.centerIn: parent
                     text: "A"
                     font.family: Type.family
-                    font.pixelSize: 8
+                    font.pixelSize: 10
                     font.weight: 750
                     color: Theme.androidBadgeContent
                 }
@@ -88,6 +80,7 @@ Item {
             width: parent.width
             role: "small"
             muted: false
+            font.weight: root.focused ? Type.emphasis : 400
             horizontalAlignment: Text.AlignHCenter
             text: root.name
         }
@@ -95,7 +88,7 @@ Item {
             width: parent.width
             visible: root.typeLabel !== ""
             role: "small"
-            font.pixelSize: 9
+            font.pixelSize: 10
             horizontalAlignment: Text.AlignHCenter
             text: root.typeLabel
         }
@@ -105,6 +98,6 @@ Item {
             focused: root.focused
         }
     }
-    TapHandler { onTapped: root.clicked() }
-    FocusRing { visible: root.activeFocus; baseRadius: Radius.appIcon }
+    TapHandler { id: tap; onTapped: root.clicked() }
+    FocusRing { visible: root.activeFocus; baseRadius: Radius.l }
 }

@@ -35,7 +35,7 @@ flags=(--rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e QT_QPA_PLATFORM=offscreen
 if [[ -n $run ]]; then
     exec docker run "${flags[@]}" "$tag" bash -c "$run"
 fi
-docker run "${flags[@]}" -e RENDER="$render" "$tag" bash -euo pipefail -c '
+docker run "${flags[@]}" -e RENDER="$render" -e SCENES="${SCENES:-}" "$tag" bash -euo pipefail -c '
 bin=/usr/lib/qt6/bin
 echo "== versions"
 pacman -Q qt6-declarative quickshell | tr "\n" " "; echo
@@ -60,9 +60,11 @@ echo "== qmltestrunner"
 "$bin/qmltestrunner" -import shell/qml -input shell/tests
 if [[ $RENDER == 1 ]]; then
     echo "== render"
-    for scene in desktop dock deck deck-light desktop-stage launcher spaces controls layouts; do
+    for scene in ${SCENES:-desktop dock deck desktop-stage launcher spaces controls layouts}; do
+      for v in "" -light; do scene=${scene%-light}$v
         "$bin/qml" -I shell/qml shell/preview/Preview.qml -- --scene "$scene" --out "out/shell-preview/$scene.png"
         echo "rendered $scene"
+      done
     done
 fi
 '
