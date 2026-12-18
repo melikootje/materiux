@@ -69,6 +69,24 @@ the second call changes nothing.
 | Before (unpatched Qt) | 5-7 per run | squashed, shifted and missing frames each time |
 | Fix 1 only | 0 | shifted and missing frames remained |
 | Fixes 1 and 2 | 0 of 51 | none in 47 frames |
+| Package 6.12.1-2.1 installed (no bind mounts) | 0 of 49 | no squashed or shifted frames; 2 of 58 frames show the desktop for one frame where the keyboard was, at keyboard close |
+
+**Installed on the phone** (2026-12-18). `pacman -U` was run once with a
+private copy of `pacman.conf` that sets `LocalFileSigLevel = Optional`,
+because the `[materiux]` repository is not signed yet (docs/SIGNING.md).
+The copy was deleted afterwards, and the system `pacman.conf` still
+requires signatures. Package SHA-256:
+`b18cc3fd2d9cff865662575eb1817dbf1110c7401408c17eea24d2751f745c57`.
+Evidence: `docs/evidence/m4-2026-12-18-flicker/installed-*`.
+
+**Still open.** In 2 of the 3 keyboard closes, the composited frame right
+after the keyboard disappears shows the desktop in the space it left,
+before the app's taller buffer arrives. The buffer and viewport agree in
+every commit, so this is not one of the two faults fixed here. The
+unpatched MangoWM run showed the same kind of frame once; the earlier
+fixed run (47 frames) happened to show none. A likely cause is that the
+compositor unmaps the keyboard before the resized app commits (no
+synchronised transaction). This has not been investigated yet.
 
 **ABI.** No exported class changes layout or gains virtual functions, so
 everything built against the private Wayland headers (Quickshell,

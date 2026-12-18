@@ -1159,3 +1159,11 @@ README.md). On the phone with MangoWM, the fixed libraries gave:
 Evidence: `fix1-only-*` (the first fix alone, glitches remain), `fixed-*`.
 The fix was tested on MangoWM only, not on Sway or Nvidia. It does not
 count against either compositor.
+
+**Installed package (2026-12-18).** `qt6-base 6.12.1-2.1` from the PC
+build is installed on the phone; nothing is bind-mounted any more. In a
+fresh capture, 0 of 49 commits had a buffer/viewport mismatch and no
+frame was squashed or shifted. 2 of 58 frames, both at keyboard close,
+showed the desktop for one frame where the keyboard had been: a separate
+remaining glitch, described in `packages/qt6-base/README.md`
+("Still open"). Evidence: `installed-*`.
