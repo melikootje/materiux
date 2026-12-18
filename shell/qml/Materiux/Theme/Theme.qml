@@ -80,7 +80,8 @@ QtObject {
         peach: family("peach"),
         periwinkle: family("periwinkle"),
         sage: family("sage"),
-        primary: { fill: primary, content: primaryContent }
+        primary: { fill: primary, content: primaryContent },
+        tonal: { fill: tonal, content: tonalContent }
     })
     function accent(name) { return tones[name] || tones.lavender }
     // A stable tone for an application that has none of its own, so running

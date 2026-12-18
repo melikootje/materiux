@@ -52,10 +52,14 @@
 .actions{gap:3px 6px}
 .tile{background:var(--tonal);color:var(--ink);border-radius:20px;padding:12px 14px;font-size:13px;font-weight:600;min-height:56px;overflow-wrap:normal;transition:border-radius .32s cubic-bezier(.34,1.56,.64,1),background .15s}
 .tile.active{background:var(--primary);color:var(--on);border-radius:999px}
-.actions>.tile:nth-child(odd):not(.active):not(:last-child){border-top-right-radius:8px;border-bottom-right-radius:8px}
-.actions>.tile:nth-child(even):not(.active){border-top-left-radius:8px;border-bottom-left-radius:8px}
-.actions>[data-act="spaces"]{background:var(--periwinkle);color:var(--periwinkle-on)}
 .tile:active{border-radius:8px}
+/* Shape rule (docs/VISUAL_DESIGN.md §3): places are circles with a label,
+   actions are pills, toggles are rounded squares that become pills. */
+.actions:has(>[data-act="desktop"]){display:flex;gap:4px}
+.actions>[data-act="desktop"],.actions>[data-act="spaces"]{flex:0 0 23%;overflow:visible;white-space:nowrap;letter-spacing:-.2px;flex-direction:column;justify-content:flex-start;background:none!important;color:var(--ink)!important;padding:2px 0;min-height:0;gap:6px;font-size:11.5px;font-weight:400;border-radius:0!important}
+.actions>[data-act="desktop"] svg,.actions>[data-act="spaces"] svg{box-sizing:content-box;padding:13px;border-radius:50%;background:var(--tonal);stroke:var(--ink)}
+.actions>[data-act="desktop"] svg{background:var(--primary);stroke:var(--on)}
+.actions>[data-act="controls"],.actions>[data-act="layouts"]{border-radius:999px!important;justify-content:center}
 .app-grid{gap:14px 4px}
 .app-icon{width:50px;height:50px;border-radius:0;background:none;isolation:isolate}
 .app-icon:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--tone,var(--lavender));border-radius:50%;transition:clip-path .32s}

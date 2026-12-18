@@ -131,9 +131,11 @@ Sheet {
         onActivated: appId => root.appActivated(appId)
     }
     Item { width: 1; height: 12 }
-    ButtonGroup {
+    ActionPill {
         width: parent.width
-        model: [{ key: "desktop", text: "Return to desktop", icon: "home", selected: true }]
-        onActivated: root.desktopRequested()
+        icon: "home"
+        text: "Return to desktop"
+        accent: true
+        onClicked: root.desktopRequested()
     }
 }

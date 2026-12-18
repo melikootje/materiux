@@ -17,7 +17,7 @@ QtObject {
     readonly property real pillHeight: 4
     readonly property real handleWidth: 39
     readonly property real appIcon: 50
-    readonly property real dockButtonHeight: 46
+    readonly property real dockButtonHeight: 54
     readonly property real dockButtonMinWidth: 38
     readonly property real roundButton: 44
     readonly property real meterHeight: 8

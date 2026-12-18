@@ -92,6 +92,26 @@ gradients or glass.
 
 ## 3. Shape
 
+### The shape rule
+
+A control's shape follows from what it is, not from where it sits. The
+same kind of thing has the same shape everywhere:
+
+| Role | Shape | Selected or current | Examples |
+| --- | --- | --- | --- |
+| **Place**: something you go to | Circle with its label below | Scalloped cookie, with a pill under it | Desktop, Workspaces and every app in the Gesture Deck; apps in the docks, launcher and overview; the dock's launcher and overview |
+| **Action**: something you do | Pill, or a circle when it is icon-only | — (pressed: corners squeeze) | Search, Controls, Layouts, Return to desktop, play/pause |
+| **Toggle or choice** | Rounded square (20 px) | Pill in primary | Quick settings, layouts, stage chip |
+| **Container** | Large corners (28–48 px), small where two meet | Larger corners (current workspace) | Sheets, desktop widgets, workspace cards, docks |
+
+Colour, not shape, separates places of one kind: Desktop is primary,
+Workspaces tonal, and each app has its own colour. In the Gesture Deck,
+Desktop and Workspaces are the first two places of one row. The running
+apps follow in the sideways strip, at the same size, so Revision 3.2's
+one-tap Desktop and Workspaces stay as they are.
+
+### Primitives
+
 `Radius.qml` holds the Material 3 Expressive corner scale (4, 8, 12, 16,
 20, 28, 32, 48, full) and its named uses. Components:
 
@@ -150,14 +170,15 @@ it in one place.
     which need only the clock; the others join with their services.
 - **Wallpaper.** A flat canvas with solid organic shapes at the corners,
   after the splash. There is no gradient. A user image replaces it.
-- **Dock.** A flat tonal capsule. The launcher is a primary circle, apps
-  draw their icon in their own colour, and running apps get a dot. The
-  focused app in the contextual dock is a cookie with a pill.
-- **Gesture Deck.** One flat surface. Desktop and Workspaces are a
-  connected group (primary and periwinkle). Apps are coloured shapes
-  straight on the surface, with no containers. Search is a tonal pill, and
-  Controls and Layouts are a group. All Revision 3.2 functions and
-  geometry are unchanged.
+- **Dock.** A flat capsule of places: the launcher a primary circle,
+  pinned apps circles in their colours with running dots, and the overview
+  a tonal circle. The focused app in the contextual dock is a cookie with
+  a pill.
+- **Gesture Deck.** One flat surface with one row of places: Desktop
+  (primary circle), Workspaces (tonal circle), then the running apps
+  (circles in their own colours, the focused one a cookie). After the row
+  come the actions: the search pill and the Controls and Layouts pills.
+  All Revision 3.2 functions and geometry are unchanged.
 - **Workspace overview.** Flat cards, each workspace in its own colour.
   The current one is primary with 48 px corners, a shape change and not a
   frame. A real compositor preview shows when one exists; otherwise the

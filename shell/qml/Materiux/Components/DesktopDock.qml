@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The floating desktop dock (Revision 3.3 §8): one flat capsule, no border
-// or shadow. The launcher is a primary circle; pinned apps draw their icon
-// in their accent tone with a running dot; the workspace overview button
-// closes the row. Desktop only: hidden while an app is focused.
+// The floating desktop dock (Revision 3.3): one flat capsule, no border or
+// shadow, holding places as circles: the launcher in primary, pinned apps
+// in their colours with running dots, the workspace overview tonal.
+// Desktop only: hidden while an app is focused.
 // pinned: [{ id, name, icon, source, tone, running }]
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -17,16 +17,16 @@ Rectangle {
 
     implicitHeight: Space.dockButtonHeight + 16
     radius: height / 2
-    color: Theme.tonal
+    color: Theme.surface
 
     readonly property int buttons: pinned.length + 2
-    readonly property real buttonWidth: Space.dockButtonHeight
+    readonly property real buttonWidth: Space.roundButton
 
     Row {
         id: row
-        x: 8
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: root.buttons > 1 ? (root.width - 16 - root.buttons * root.buttonWidth) / (root.buttons - 1) : 0
+        x: 10
+        y: 8
+        spacing: root.buttons > 1 ? (root.width - 20 - root.buttons * root.buttonWidth) / (root.buttons - 1) : 0
         DockButton {
             icon: "grid"
             label: "Applications"
@@ -47,20 +47,25 @@ Rectangle {
         }
         DockButton {
             icon: "layers"
+            tone: "tonal"
             label: "Workspaces"
             onClicked: root.overviewRequested()
         }
     }
 
+    // A place in the dock (Revision 3.3 shape rule): a circle in the app's
+    // colour, the launcher in primary, the overview tonal; a running dot
+    // under it.
     component DockButton: Item {
         id: button
         property string icon: "grid"
-        property string tone: ""
+        property string tone: "tonal"
         property string label: ""
         property bool accent: false
         property bool dot: false
         property bool running: false
         signal clicked()
+        readonly property var family: Theme.accent(accent ? "primary" : tone)
         width: root.buttonWidth
         height: Space.dockButtonHeight
         activeFocusOnTab: true
@@ -69,25 +74,22 @@ Rectangle {
         Accessible.onPressAction: button.clicked()
         Keys.onReturnPressed: button.clicked()
 
-        MorphShape {   // the launcher's primary circle; others show a shape only while pressed
-            anchors.fill: parent
-            visible: button.accent || tap.pressed
+        MorphShape {
+            id: disc
+            width: root.buttonWidth
+            height: root.buttonWidth
             kind: tap.pressed ? "squircle" : "circle"
-            color: button.accent ? Theme.primary : button.tone !== "" ? Theme.accent(button.tone).fill : Theme.surface
+            color: button.family.fill
         }
         Icon {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: button.dot ? -3 : 0
+            anchors.centerIn: disc
             name: button.icon
-            size: 24
-            color: button.accent ? Theme.primaryContent
-                 : button.tone !== "" && !tap.pressed ? (Theme.dark ? Theme.accent(button.tone).fill : Theme.tone(Theme.accent(button.tone).fill, 0.42, 0.9))
-                 : button.tone !== "" ? Theme.accent(button.tone).content : Theme.tonalContent
+            size: 22
+            color: button.family.content
         }
         RunningDot {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 4
             visible: button.dot
             running: button.running
         }

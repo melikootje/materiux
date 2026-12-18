@@ -82,6 +82,8 @@ Item {
             muted: false
             font.weight: root.focused ? Type.emphasis : 400
             horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 10
             text: root.name
         }
         TypeText {

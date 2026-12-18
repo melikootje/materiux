@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Gesture Deck (spec §6, Revision 3.2): header, Desktop and Workspaces,
-// running apps as a horizontal strip, search, Controls and Layouts.
-// Revision 3.3: one flat surface; Desktop and Workspaces are expressive
-// connected shapes, apps sit directly on the surface, the search field is a
-// tonal pill and Controls and Layouts a button group.
+// running apps browsed sideways, search, Controls and Layouts.
+//
+// Revision 3.3 shape rule (docs/VISUAL_DESIGN.md §3): everything you go
+// to is a place, drawn the same way: a circle with its label, the current
+// one a scalloped cookie. Desktop and Workspaces are the first two places
+// of one row (fixed), the running apps follow in the sideways strip.
+// Everything you do is an action: a pill (search, Controls, Layouts).
 // apps: as AppStrip.
 import QtQuick
+import Materiux.Theme
 
 Sheet {
     id: root
@@ -25,50 +29,68 @@ Sheet {
         onCloseRequested: root.dismissRequested()
     }
     Item { width: 1; height: 12 }
-    // Desktop and Workspaces: two expressive shapes as one connected group,
-    // Desktop in primary, Workspaces in its own accent.
-    ButtonGroup {
-        width: parent.width
-        vertical: true
-        iconSize: 24
-        model: [{ key: "desktop", text: "Desktop", icon: "home", selected: true },
-                { key: "workspaces", text: "Workspaces", icon: "layers", tone: "periwinkle" }]
-        onActivated: key => key === "desktop" ? root.desktopRequested() : root.overviewRequested()
-    }
-    Item { width: 1; height: 11 }
     Item {
+        id: places
         width: parent.width
-        height: 16
-        TypeText {
-            anchors.verticalCenter: parent.verticalCenter
-            role: "eyebrow"
-            text: "Running applications"
+        height: Math.max(desktop.implicitHeight, strip.implicitHeight)
+        // One place width for all: five fit, the sixth peeks in.
+        readonly property real placeWidth: width / 5.2
+        Row {
+            id: fixedPlaces
+            AppIcon {
+                id: desktop
+                width: places.placeWidth
+                name: "Desktop"
+                icon: "home"
+                tone: "primary"
+                onClicked: root.desktopRequested()
+            }
+            AppIcon {
+                width: places.placeWidth
+                name: "Workspaces"
+                icon: "layers"
+                tone: "tonal"
+                onClicked: root.overviewRequested()
+            }
         }
-        TypeText {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            role: "small"
-            text: root.apps.length + " · swipe ⇆"
+        AppStrip {
+            id: strip
+            x: fixedPlaces.width + 4
+            width: parent.width - x
+            itemFraction: places.placeWidth / width
+            model: root.apps
+            onActivated: appId => root.appActivated(appId)
         }
     }
-    Item { width: 1; height: 8 }
-    AppStrip {
-        id: strip
-        width: parent.width
-        model: root.apps
-        onActivated: appId => root.appActivated(appId)
+    TypeText {
+        x: strip.x
+        width: parent.width - x
+        role: "small"
+        horizontalAlignment: Text.AlignHCenter
+        visible: root.apps.length > 4
+        text: root.apps.length + " running · swipe ⇆"
     }
-    Item { width: 1; height: 6 }
+    Item { width: 1; height: 12 }
     SearchField {
         width: parent.width
         onActivated: root.launcherRequested()
     }
-    Item { width: 1; height: 12 }
-    ButtonGroup {
+    Item { width: 1; height: 8 }
+    Row {
         width: parent.width
-        model: root.layoutsAvailable
-               ? [{ key: "controls", text: "Controls", icon: "settings" }, { key: "layouts", text: "Layouts", icon: "layout" }]
-               : [{ key: "controls", text: "Controls", icon: "settings" }]
-        onActivated: key => key === "controls" ? root.controlsRequested() : root.layoutsRequested()
+        spacing: 8
+        ActionPill {
+            width: root.layoutsAvailable ? (parent.width - 8) / 2 : parent.width
+            icon: "settings"
+            text: "Controls"
+            onClicked: root.controlsRequested()
+        }
+        ActionPill {
+            visible: root.layoutsAvailable
+            width: (parent.width - 8) / 2
+            icon: "layout"
+            text: "Layouts"
+            onClicked: root.layoutsRequested()
+        }
     }
 }

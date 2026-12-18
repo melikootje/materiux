@@ -1,4 +1,5 @@
 module Materiux.Components
+ActionPill 1.0 ActionPill.qml
 AppGrid 1.0 AppGrid.qml
 AppIcon 1.0 AppIcon.qml
 AppStrip 1.0 AppStrip.qml
