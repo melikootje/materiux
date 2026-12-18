@@ -1117,3 +1117,30 @@ Fixed in `measure.sh` for the next run:
 - `MEASURE_QUICK=1` for a 12-minute run.
 
 A second full run is needed for the switch, GPU and second-Sway figures.
+
+## Keyboard flicker: compared on both compositors (2026-12-18)
+
+`tests/m4/resize-capture.sh` taps a Typing test field (keyboard opens) and
+then the background (keyboard closes) three times, records the screen with
+wf-recorder and logs the client's Wayland traffic (`WAYLAND_DEBUG=1`).
+Frame sheets and logs: `docs/evidence/m4-2026-12-18-flicker/`.
+
+| Run | Compositor | Qt render loop | Glitch frames seen |
+| --- | --- | --- | --- |
+| mango-threaded | MangoWM wl-only | threaded (default) | 1 squashed/shifted frame, 1 frame with the window missing |
+| mango-basic | MangoWM wl-only | basic | 1 squashed/shifted frame, 1 frame with the window missing |
+| sway-threaded | Sway 1.12 | threaded (default) | 2 squashed/shifted frames, 2 frames with the window missing, 1 black block |
+
+The glitches look the same on both compositors and appear at the same
+moments, when the keyboard opens or closes and the window is resized
+(891 to 681 logical px and back). **The flicker is not specific to
+MangoWM, so no MangoWM patch is made.** The owner's approval of a
+MangoWM patch is not used. Changing Qt's render loop did not remove it,
+so a render-thread race in the client is unlikely.
+
+Still open: whether the cause is in the Qt Wayland client's resize path
+(a frame drawn for one size and committed with the other), in squeekboard,
+or is an artifact of capturing with wlr-screencopy during a resize. The
+owner's camera video shows the same effect, so it is visible on the
+panel, not only in captures. This does not count against either
+compositor.
