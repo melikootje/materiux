@@ -1686,3 +1686,43 @@ changed.
 
 #46's head moved to `c857c18e32b2` after this test. Whether the result
 carries over is in the round-11 review.
+
+## Colour: no colour pipeline, uncalibrated panel (2026-12-18, on the phone, read-only)
+
+The owner's videos show the shell much bluer and more saturated than its
+colours (Scroll test's background is `#1f1a24`, a near-black purple). What
+the running system has, read on the phone without changing anything:
+
+- **Panel.** This cheetah has the **BOE NT37290** panel, not the Samsung
+  S6E3HC4: ABL passes `exynos_drm.panel_name=boe-nt37290`, and the panel
+  device (DT compatible `samsung,s6e3hc4`) is bound by
+  `panel-boe-nt37290`, whose module also claims that compatible. Pixel 7
+  Pro ships with either panel; the S6E3HC4 notes above apply to the other.
+- **No colour controls in KMS.** `gs-decon`'s CRTC has only
+  `VRR_ENABLED`; its plane only `type` and `IN_FORMATS`. There is no
+  `CTM`, `GAMMA_LUT` or `DEGAMMA_LUT`, so neither the compositor nor the
+  shell can correct colour through the display controller.
+- **No DQE.** gs201's display quality engine (gamma, CGC, per-panel
+  calibration), which Android's composer programs for its colour modes, is
+  not driven by our `gs-decon`.
+
+So sRGB content reaches a wide-gamut OLED with no gamut mapping or
+white-point correction. That is the likely cause of the cast: saturated
+colours stretched towards the panel's primaries, and a cooler white. **Not
+measured**: no colorimeter reading has been taken, so the size of the
+error and the panel's white point are unknown.
+
+Ways forward, in order of cost:
+1. Expose `CTM` and `GAMMA_LUT` on `gs-decon`'s CRTC, backed by DQE's
+   matrix and gamma blocks; the compositor then sets a gamut-mapping matrix.
+   Kernel work; needs the DQE register layout (stock `exynos-drm` DQE code
+   as reference).
+2. Correct in the compositor's renderer (a colour matrix pass). It costs
+   GPU time on every frame, and MangoWM has no such pass without SceneFX,
+   which is not allowed here.
+3. Leave it, and keep the shell's palette dark and low-saturation (done in
+   Revision 3.3.1) so the cast is less visible.
+
+Either 1 or 2 needs a reference measurement of the panel to set the matrix;
+copying Android's calibration from the device's persist data would need
+the same care as the other per-device data (no writes, read only).
