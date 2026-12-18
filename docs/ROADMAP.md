@@ -192,8 +192,30 @@ came back on reconnect ([connected](evidence/m5-2026-12-18-wifi-connected.png),
 [disconnected](evidence/m5-2026-12-18-wifi-disconnected.png); the guide
 was paused for the captures and restarted). Signal strength is not shown
 yet. Cellular stays hidden: there is no modem data source (omamobile-sitd
-reports no SIM). Interactive controls and workspace indicators remain
-open for the production status area.
+reports no SIM). The status area is now interactive (SHELL_UX_SPEC §7d,
+owner request): workspace dots on the desktop as in the prototype, and
+the connectivity and battery button opens the quick settings. A drag
+down from the status area pulls a top shade: notifications first,
+further the quick settings. The shell is the session's notification
+server (Quickshell `NotificationServer`). The quick settings use real
+sources only: Wi-Fi switch (NetworkManager), Bluetooth (BlueZ), volume
+(PipeWire), brightness (sysfs backlight, writable by the video group
+through `shell/session/udev/90-materiux-backlight.rules`), media
+(MPRIS), appearance (session only, not saved yet) and battery. On the
+phone ([evidence](evidence/m5-2026-12-18-shade/)):
+- both stages open by pulling, and the status button opens the quick
+  settings;
+- two notifications sent over D-Bus were listed newest first, and one
+  was dismissed;
+- the brightness slider set the backlight to 896 and 1792 of 3584 (and
+  back), and the Bluetooth tile switched the adapter off and on;
+- a swipe up and a tap outside closed the shade.
+QML lint 65 files, 61 tests. Not tested on the phone: the Wi-Fi switch,
+volume and media (no player running).
+
+The M4 test guide is retired from the session: it covered the status
+area, and its tests are done. `attended.sh` starts it only with
+`M4_START_GUIDE=1`.
 
 An earlier native app discovery probe on the phone logged that
 Quickshell 0.3.2-1 found desktop files, but

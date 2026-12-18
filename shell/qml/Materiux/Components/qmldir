@@ -44,3 +44,4 @@ WindowCard 1.0 WindowCard.qml
 WorkspaceCard 1.0 WorkspaceCard.qml
 WorkspaceDots 1.0 WorkspaceDots.qml
 WorkspaceOverview 1.0 WorkspaceOverview.qml
+NotificationShade 1.0 NotificationShade.qml

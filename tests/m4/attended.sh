@@ -53,10 +53,15 @@ install -d -o meliko -g meliko /home/meliko/.config/gtk-3.0
 ln -sfn $M/shell/session/osk/gtk.css /home/meliko/.config/gtk-3.0/gtk.css
 chown -h meliko:meliko /home/meliko/.config/gtk-3.0/gtk.css
 U m4-osk squeekboard
+# Brightness from the quick settings: the video group may write the level.
+install -Dm644 $M/shell/session/udev/90-materiux-backlight.rules /etc/udev/rules.d/90-materiux-backlight.rules
+udevadm control --reload; udevadm trigger --subsystem-match=backlight --action=add
 if [ "${M4_START_WAYDROID:-0}" = 1 ]; then U m4-waydroid waydroid session start; fi
 sleep 3
-U m4-guide qs -p $M/guide/shell.qml
-say "session, keyboard and guide started (Waydroid ${M4_START_WAYDROID:-0})"
+# The M4 test guide is finished; it covered the status area, so it runs
+# only when asked for (M4_START_GUIDE=1).
+if [ "${M4_START_GUIDE:-0}" = 1 ]; then U m4-guide qs -p $M/guide/shell.qml; fi
+say "session and keyboard started (guide ${M4_START_GUIDE:-0}, Waydroid ${M4_START_WAYDROID:-0})"
 fi
 # Touchscreen (synaptics-tcm on spi0.0): a wake source by default. A phone
 # with its display off should wake on the power key, not on a touch.

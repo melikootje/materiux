@@ -2,6 +2,8 @@
 // The top status area (.status, 39 px): time; workspace dots on the
 // desktop only (spec §4); connectivity and battery as one button that opens
 // the system panel. A value that is unknown is left out, not invented.
+// It is also the handle of the top shade (§7d): a drag down from anywhere
+// on it reports its distance; taps on its buttons still work.
 import QtQuick
 import Materiux.Theme
 
@@ -16,8 +18,12 @@ Item {
     property bool cellular: false
     property int battery: -1            // percent; -1 unknown
     property bool controlsEnabled: true
+    property bool pullEnabled: true
     signal controlsRequested()
     signal workspaceSelected(int index)
+    signal pullMoved(real distance)      // while the finger is down
+    signal pullReleased(real distance)
+    signal pullCancelled()
 
     implicitHeight: Space.statusHeight
 
@@ -69,5 +75,24 @@ Item {
         }
         TapHandler { enabled: root.controlsEnabled; onTapped: root.controlsRequested() }
         FocusRing { visible: root.controlsEnabled && controls.activeFocus; baseRadius: 8 }
+    }
+
+    // Passive until the drag passes its threshold, so the dots and the
+    // controls button keep their taps.
+    DragHandler {
+        id: pull
+        enabled: root.pullEnabled
+        target: null
+        xAxis.enabled: false
+        dragThreshold: 6
+        property bool cancelledNow: false
+        property real distance: 0
+        onTranslationChanged: if (active) { distance = Math.max(0, translation.y); root.pullMoved(distance) }
+        onCanceled: cancelledNow = true
+        onActiveChanged: {
+            if (active) { cancelledNow = false; distance = 0; return }
+            if (cancelledNow) root.pullCancelled()
+            else root.pullReleased(distance)
+        }
     }
 }

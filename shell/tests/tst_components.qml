@@ -25,6 +25,7 @@ Item {
         Rectangle { width: 10; height: 20 }
     } }
     Component { id: rollC; RollingText { text: "14:29" } }
+    Component { id: shadeC; NotificationShade { width: 400; height: 800 } }
 
     TestCase {
         name: "Components"
@@ -263,6 +264,104 @@ Item {
             b.controlsEnabled = true
             mouseClick(b, 355, 20)
             compare(spy.count, 1)
+        }
+
+        function test_status_bar_drag_down_reports_the_pull() {
+            const b = createTemporaryObject(statusC, host, { battery: 84, controlsEnabled: true })
+            const moved = createTemporaryObject(spyC, host, { target: b, signalName: "pullMoved" })
+            const released = createTemporaryObject(spyC, host, { target: b, signalName: "pullReleased" })
+            const tapped = createTemporaryObject(spyC, host, { target: b, signalName: "controlsRequested" })
+            mousePress(b, 190, 20)
+            for (let y = 30; y <= 220; y += 10) mouseMove(b, 190, y)
+            mouseRelease(b, 190, 220)
+            verify(moved.count > 0)
+            compare(released.count, 1)
+            verify(released.signalArguments[0][0] > 150)
+            compare(tapped.count, 0)
+            // A drag that starts on the controls button pulls too, and does not tap it.
+            mousePress(b, 355, 20)
+            for (let y = 30; y <= 120; y += 10) mouseMove(b, 355, y)
+            mouseRelease(b, 355, 120)
+            compare(released.count, 2)
+            compare(tapped.count, 0)
+        }
+
+        function findText(item, text) {
+            if (item.text === text && item.visible) return item
+            for (let i = 0; i < item.children.length; i++) {
+                const f = findText(item.children[i], text)
+                if (f) return f
+            }
+            if (item.contentItem) return findText(item.contentItem, text)
+            return null
+        }
+        function findLabel(item, label) {
+            if (item.label === label && item.visible) return item
+            for (let i = 0; i < item.children.length; i++) {
+                const f = findLabel(item.children[i], label)
+                if (f) return f
+            }
+            if (item.contentItem) return findLabel(item.contentItem, label)
+            return null
+        }
+        function shownIn(item, text) {
+            const t = findText(item, text)
+            if (!t) return false
+            for (let p = t; p; p = p.parent) if (!p.visible) return false
+            return true
+        }
+
+        function test_shade_closed_takes_no_space() {
+            const s = createTemporaryObject(shadeC, host, { stage: "" })
+            verify(!s.shown)
+        }
+
+        function test_shade_notifications_stage() {
+            const s = createTemporaryObject(shadeC, host, { stage: "notifications", wifi: true, volume: 40 })
+            tryVerify(() => s.shown)
+            verify(shownIn(s, "No notifications"))
+            verify(!shownIn(s, "Quick settings"), "quick settings only in the second stage")
+            verify(!shownIn(s, "Clear all"))
+            const dismissed = createTemporaryObject(spyC, host, { target: s, signalName: "notificationDismissed" })
+            s.notifications = [{ id: 4, app: "Foot", title: "Build done", body: "qt6-base 2.2" }]
+            verify(shownIn(s, "Build done"))
+            verify(shownIn(s, "Clear all"))
+            const panel = s.children[1]
+            waitForRendering(s)                               // the new row laid out
+            tryVerify(() => panel.fullHeight > 140, 1000, "grew for the row")
+            tryCompare(panel, "height", panel.fullHeight)
+            const close = findLabel(s, "Dismiss")
+            verify(close, "dismiss button")
+            const p = close.mapToItem(s, close.width / 2, close.height / 2)
+            verify(p.y > 0 && p.y < s.height, "dismiss button on screen at " + p.y)
+            mouseClick(s, p.x, p.y)
+            compare(dismissed.count, 1)
+            compare(dismissed.signalArguments[0][0], 4)
+        }
+
+        function test_shade_controls_stage_shows_only_available_controls() {
+            const s = createTemporaryObject(shadeC, host, { stage: "controls", wifi: false, bluetooth: undefined,
+                                                            brightness: -1, volume: 55, battery: 80 })
+            tryVerify(() => s.shown)
+            verify(shownIn(s, "Quick settings"))
+            verify(shownIn(s, "Wi-Fi"))
+            verify(!shownIn(s, "Bluetooth"), "no BlueZ adapter: no tile")
+            verify(!shownIn(s, "Brightness"), "no writable backlight: no slider")
+            verify(shownIn(s, "Volume"))
+            verify(shownIn(s, "Battery 80%"))
+            verify(shownIn(s, "Notifications"))
+            const toggled = createTemporaryObject(spyC, host, { target: s, signalName: "toggled" })
+            mouseClick(findText(s, "Wi-Fi"))
+            compare(toggled.count, 1)
+            compare(toggled.signalArguments[0][0], "wifi")
+        }
+
+        function test_shade_follows_the_finger_then_settles() {
+            const s = createTemporaryObject(shadeC, host, { stage: "notifications", pull: 30 })
+            const panel = s.children[1]
+            compare(panel.height, 30)
+            s.pull = -1
+            tryVerify(() => panel.height > 30)
         }
 
         function apps(n, focused) {

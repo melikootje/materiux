@@ -126,4 +126,23 @@ TestCase {
         t.begin(2, 400)
         compare(t.end(-20, 0).commit, false)                     // outward
     }
+
+    function test_top_pull_stages() {
+        compare(TopGesture.stage(0, h), "")
+        compare(TopGesture.stage(40, h), "")            // under 6 % of 800 = 48
+        compare(TopGesture.stage(48, h), "notifications")
+        compare(TopGesture.stage(255, h), "notifications")
+        compare(TopGesture.stage(256, h), "controls")   // 32 % of 800
+        compare(TopGesture.stage(-30, h), "")
+        compare(TopGesture.stage(100, 0), "")
+    }
+
+    function test_top_release_commits_and_never_goes_back_a_stage() {
+        compare(TopGesture.release(20, h, ""), "")
+        compare(TopGesture.release(100, h, ""), "notifications")
+        compare(TopGesture.release(400, h, ""), "controls")
+        compare(TopGesture.release(10, h, "notifications"), "notifications")
+        compare(TopGesture.release(400, h, "notifications"), "controls")
+        compare(TopGesture.release(10, h, "controls"), "controls")
+    }
 }

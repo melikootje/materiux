@@ -610,6 +610,39 @@ Measured on the phone (2026-12-18, MangoWM wl-only):
 The keys reaching a browser or an Android app are not tested yet: no
 browser is installed, and Waydroid was not running.
 
+## 7d. Top pull: notifications and quick settings (amendment, 2026-12-18, owner request)
+
+The owner asked for a top bar like the prototype's, and for a
+notifications panel pulled down from the top, with the quick settings
+further down the same pull. This turns on the optional top-edge gesture
+of §14 by default and supersedes §7b's "stay off by default until then"
+for it. The bottom-edge navigation, §7c and §14's content are unchanged.
+
+- **Where:** a drag down that starts anywhere on the status area (39 px).
+  The status area takes the touches of that strip; its buttons (the
+  system controls, the workspace dots) keep their taps, and a drag that
+  starts on them still pulls.
+- **Stages, release-committed as at the bottom edge:** past 6 % of the
+  screen height, notifications; past 32 %, the quick settings open above
+  them. The shade follows the finger and settles on release; a shorter
+  pull commits nothing. A pull never takes an open shade back a stage.
+- **Closing:** a swipe up on the shade, a tap outside it, the left-edge
+  back gesture, or any bottom-edge commit.
+- **The status button** opens the quick settings directly, as in the
+  prototype; the Gesture Deck's controls button does the same.
+- **Content:** notifications from the shell's own notification server
+  (`org.freedesktop.Notifications`), newest first, each dismissable, with
+  Clear all. Quick settings: the §14 tiles and sliders whose value comes
+  from a system service (Wi-Fi via NetworkManager, Bluetooth via BlueZ,
+  volume via PipeWire, brightness via the backlight, media via MPRIS),
+  appearance, and the battery level; a control without a source is
+  hidden.
+
+Still to qualify: the top pull against applications that use the top of
+the screen (it takes the top 39 px), immersive applications (§17), and
+the lock screen (no notification content while locked, §5 of the
+architecture).
+
 ## 8. Input ownership and scrolling isolation
 
 This is a mandatory architectural requirement.

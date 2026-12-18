@@ -3,18 +3,21 @@
 // Revision 3.2 navigation on a real compositor: the bottom-edge strip, the
 // contextual dock, the Gesture Deck, the workspace overview, the launcher
 // and the desktop, driven through Materiux.Wm (MangoWM backend for now).
-// Not the production shell: no lock screen here (the lock gates are open),
-// the minimal status area has no controls yet, and the backend uses the compositor
-// IPC directly. Run as the session user:
+// The top shade (§7d): notifications, and pulled further the quick
+// settings, from the status area. Not the production shell: no lock screen
+// here (the lock gates are open), and the backend uses the compositor IPC
+// directly. Run as the session user:
 //   QML_IMPORT_PATH=<repo>/shell/qml qs -p <repo>/shell/session/shell.qml
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.Notifications
 import Materiux.Theme
 import Materiux.Components
 import Materiux.Services
 import Materiux.Wm
+import Materiux.Gesture
 
 ShellRoot {
     id: shell
@@ -69,6 +72,47 @@ ShellRoot {
 
     MangoBackend { id: wm }
     StatusData { id: statusData }
+    SystemControls { id: controls }
+
+    // The session's notification server (org.freedesktop.Notifications):
+    // the shade lists what it receives, newest first, until dismissed.
+    NotificationServer {
+        id: notificationServer
+        keepOnReload: true
+        bodySupported: true
+        onNotification: n => n.tracked = true
+    }
+    readonly property var notificationList: Models.values(notificationServer.trackedNotifications).slice().reverse()
+        .map(n => ({ id: n.id, app: n.appName || "Notification", title: n.summary, body: n.body || "" }))
+    function dismissNotification(id) {
+        const list = Models.values(notificationServer.trackedNotifications).filter(n => n.id === id)
+        for (const n of list) n.dismiss()
+    }
+    function clearNotifications() {
+        for (const n of Models.values(notificationServer.trackedNotifications).slice()) n.dismiss()
+    }
+
+    // The top shade: committed stage, and the pull in progress (-1: none).
+    property string shadeStage: ""       // "", notifications, controls
+    property real shadePull: -1
+    property string shadePreview: ""
+    function openShade(stage) {
+        sheet = ""
+        if (shadeStage === "") controls.refresh()
+        shadeStage = stage
+    }
+    function closeShade() { shadePull = -1; shadeStage = "" }
+    function pullShade(distance, screenHeight) {
+        if (shadePull < 0) { sheet = ""; controls.refresh() }
+        shadePull = distance
+        shadePreview = TopGesture.release(distance, screenHeight, shadeStage)
+    }
+    function releaseShade(distance, screenHeight) {
+        shadePull = -1
+        const s = TopGesture.release(distance, screenHeight, shadeStage)
+        console.log("materiux-session shade", s === "" ? "cancelled" : s)
+        shadeStage = s
+    }
 
     function iconFor(title) {
         for (let i = 0; i < launchable.length; i++)
@@ -106,6 +150,7 @@ ShellRoot {
     // Back or Forward key (XF86Back/XF86Forward: browsers, Waydroid and
     // Qt apps go back or forward) through the virtual-keyboard protocol.
     function edgeNavigate(side) {
+        if (shadeStage !== "") { if (side === "left") closeShade(); return }
         if (sheet !== "") { if (side === "left") sheet = ""; return }
         if (wm.desktopShown || !wm.windows.some(w => w.focused)) return
         console.log("materiux-session edge", side)
@@ -125,6 +170,7 @@ ShellRoot {
     }
     function commit(stage) {
         console.log("materiux-session commit", stage)
+        closeShade()
         if (stage === "desktop") { wm.showDesktop(); sheet = "" }
         else show(stage)
     }
@@ -194,12 +240,14 @@ ShellRoot {
         }
     }
 
-    // M5 development status area: time and real battery data, with no
-    // control action until the system panel is connected. The centre stays
-    // clear of the Pixel 7 Pro's camera cutout.
+    // The status area: time, workspace dots on the desktop, Wi-Fi and
+    // battery from their services; its button opens the quick settings,
+    // and a drag down from it pulls the shade. The centre stays clear of
+    // the Pixel 7 Pro's camera cutout. It takes the touches of its 39 px.
     Variants {
         model: Quickshell.screens
         PanelWindow {
+            id: statusWindow
             required property var modelData
             screen: modelData
             WlrLayershell.layer: WlrLayer.Top
@@ -208,14 +256,63 @@ ShellRoot {
             anchors { top: true; left: true; right: true }
             implicitHeight: Space.statusHeight
             color: "transparent"
-            mask: Region {}
             StatusBar {
                 anchors.fill: parent
                 time: statusData.time
                 battery: statusData.battery
                 wifi: statusData.wifiConnected
-                desktop: false
-                controlsEnabled: false
+                desktop: wm.desktopShown
+                workspaceCount: wm.workspaces.length
+                workspace: wm.activeWorkspace - 1
+                workspaceNames: wm.workspaces.map(w => "Workspace " + w.index)
+                controlsEnabled: true
+                onControlsRequested: shell.openShade("controls")
+                onWorkspaceSelected: index => wm.switchWorkspace(index + 1)
+                onPullMoved: distance => shell.pullShade(distance, statusWindow.modelData.height)
+                onPullReleased: distance => shell.releaseShade(distance, statusWindow.modelData.height)
+                onPullCancelled: shell.shadePull = -1
+            }
+        }
+    }
+
+    // The top shade, above the status area while it is out.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: shell.shadeStage !== "" || shell.shadePull >= 0 || shade.shown
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "materiux-shade"
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
+            NotificationShade {
+                id: shade
+                anchors.fill: parent
+                stage: shell.shadePull >= 0 ? (shell.shadePreview || "notifications") : shell.shadeStage
+                pull: shell.shadePull
+                notifications: shell.notificationList
+                wifi: controls.wifi
+                wifiConnected: statusData.wifiConnected
+                bluetooth: controls.bluetooth
+                brightness: controls.brightness
+                volume: controls.volume
+                media: controls.media
+                battery: statusData.battery
+                charging: statusData.battery >= 0 && !statusData.batteryDischarging
+                onDismissRequested: shell.closeShade()
+                onExpandRequested: shell.openShade("controls")
+                onNotificationDismissed: id => shell.dismissNotification(id)
+                onClearAllRequested: shell.clearNotifications()
+                onToggled: control => {
+                    if (control === "wifi") controls.toggleWifi()
+                    else if (control === "bluetooth") controls.toggleBluetooth()
+                }
+                onAppearanceRequested: Theme.variant = Theme.dark ? "light" : "dark"
+                onBrightnessMoved: value => controls.setBrightness(value)
+                onVolumeMoved: value => controls.setVolume(value)
+                onPlayPauseRequested: controls.playPause()
             }
         }
     }
@@ -333,7 +430,7 @@ ShellRoot {
                     onDesktopRequested: shell.commit("desktop")
                     onOverviewRequested: shell.sheet = "overview"
                     onLauncherRequested: shell.sheet = "launcher"
-                    onControlsRequested: console.warn("materiux-session: controls not in this session")
+                    onControlsRequested: shell.openShade("controls")
                     onAppActivated: appId => shell.activate(appId)
                     onDismissRequested: shell.sheet = ""
                 }

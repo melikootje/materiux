@@ -1,2 +1,3 @@
 module Materiux.Gesture
 EdgeGesture 1.0 EdgeGesture.js
+TopGesture 1.0 TopGesture.js
