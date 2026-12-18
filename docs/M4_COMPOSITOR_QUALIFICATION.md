@@ -997,3 +997,36 @@ Test 7 is being redone with the fixes; the guide restarted at test 7
   - an on-screen keyboard without an exclusive zone, which covers the app
     instead of resizing it. That changes the UX and is not proposed.
 - It counts against MangoWM in the comparison, as a visual-quality item.
+
+**Attended suspend, first try (2026-12-18 08:28).**
+- The suspend was real: kernel entry at 08:28:09, exit at 08:28:12, and
+  `success` went from 10 to 11.
+- It woke after 3 s, not 15. `pm_wakeup_irq` 98 is the touchscreen
+  (`synaptics-tcm` on `spi0.0`, `power/wakeup` enabled). The tester saw no
+  change because the display was never switched off, and touched the
+  screen.
+- Both causes are ours: the test helper suspended with the panel on, and
+  the touchscreen is a wake source. They are not MangoWM's.
+- The helper now:
+  - switches the outputs off through `wlr-output-power-management`
+    (`wlopm` 1.0.0-3, ALARM; MangoWM implements the protocol);
+  - disables touch wake for the cycle;
+  - suspends;
+  - restores both;
+  - logs `pm_wakeup_irq`.
+- Off and on were checked; the panel comes back at 120 Hz.
+- For the product: touch wake while the display is off is a policy
+  decision (power key only, or double-tap-to-wake later). It belongs to
+  the suspend work.
+
+**gs-decon "swiotlb buffer is full".**
+- 714 of these since the 2026-12-17 boot. They cluster at display
+  activity: session start, Waydroid start, keyboard use. Example: `sz:
+  2097152` and `16777216` with `used 0`.
+- The mappings exceed what one swiotlb mapping can bounce, so the
+  display controller fails to map some buffers. Which buffers, and what
+  the driver does then (fallback or dropped plane), is not yet known.
+- It may contribute to visible glitches.
+- It is a kernel and display-driver item, apart from the compositor
+  choice. The question is the DECON DMA mask or IOMMU set-up against
+  buffers imported from Panthor.
