@@ -47,7 +47,11 @@ for i in 1 2 3; do
 done
 # $REC is runuser; the recorder is its child and needs the SIGINT to
 # finish the file.
-pkill -INT -u meliko -x wf-recorder; wait $REC 2>/dev/null
+pkill -INT -u meliko -x wf-recorder
+# wf-recorder only acts on the signal when a new frame arrives; on a still
+# screen it waits, so fall back to TERM after 5 s.
+for _ in 1 2 3 4 5; do pgrep -u meliko -x wf-recorder >/dev/null || break; sleep 1; done
+pkill -TERM -u meliko -x wf-recorder 2>/dev/null; wait $REC 2>/dev/null
 pkill -u meliko -f TypeTest.qml
 chown -R meliko:meliko $OUT
 ls -la $OUT

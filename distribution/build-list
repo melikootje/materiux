@@ -35,6 +35,8 @@ hardware/omamobile/packages/neard
 hardware/omamobile/packages/lpac
 hardware/omamobile/packages/libfprint
 hardware/omamobile/packages/libcamera
+# Qt 6.12.1 with the Wayland viewport/resize fix (keyboard flicker)
+packages/qt6-base
 # Rebased onto ALARM's 26.3.2: three patches left (G710, G78, panthor BO export)
 hardware/omamobile/packages/mesa
 

@@ -1,0 +1,244 @@
+diff --git a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp
+index e1a09e566c00..d3829b486fd6 100644
+--- a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp
++++ b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp
+@@ -6,6 +6,8 @@
+ 
+ #include <QtWaylandClient/private/qwaylandscreen_p.h>
+ #include <QtWaylandClient/private/qwaylandsurface_p.h>
++#include <QtWaylandClient/private/qwaylandviewport_p.h>
++
+ #include "qwaylandglcontext_p.h"
+ 
+ #include <QtGui/private/qeglconvenience_p.h>
+@@ -28,6 +30,8 @@ QWaylandEglWindow::QWaylandEglWindow(QWindow *window, QWaylandDisplay *display)
+         m_clientBufferIntegration = static_cast<QWaylandEglClientBufferIntegration *>(
+                 mDisplay->clientBufferIntegration());
+     });
++    // QWaylandWindow::updateViewport() leaves the destination to us.
++    QObject::setProperty("_q_waylandViewportFromRenderThread", true);
+     ensureSize();
+ }
+ 
+@@ -59,6 +63,7 @@ void QWaylandEglWindow::ensureSize()
+         // keep a cache of the size that is safely accessible from the render thread
+         QWriteLocker lock(&m_bufferSizeLock);
+         m_bufferSize = sizeWithMargins;
++        m_viewportSize = surfaceSize();
+     }
+ }
+ 
+@@ -68,6 +73,13 @@ QSize QWaylandEglWindow::bufferSize() const
+     return m_bufferSize;
+ }
+ 
++QSize QWaylandEglWindow::bufferSize(QSize *viewportSize) const
++{
++    QReadLocker lock(&m_bufferSizeLock);
++    *viewportSize = m_viewportSize;
++    return m_bufferSize;
++}
++
+ void QWaylandEglWindow::updateSurfaceSize(const QSize &initialSize)
+ {
+     // potentially called from a render thread
+@@ -91,6 +103,58 @@ void QWaylandEglWindow::updateSurfaceSize(const QSize &initialSize)
+     }
+ }
+ 
++void QWaylandEglWindow::updateSurfaceSize(const QSize &initialSize, const QSize &viewportSize)
++{
++    // potentially called from a render thread
++    // eglSurfaceLock should be locked before calling this method
++
++    updateSurfaceSize(initialSize);
++
++    // Remember which logical size goes with this buffer size. The frame being
++    // swapped next can still be one drawn at the previous size (Qt makes the
++    // context current again right before swapping), so the destination is
++    // chosen at swap time from the size of the buffer actually committed.
++    if (viewportSize.isEmpty())
++        return;
++    if (m_viewportFor[0].buffer != initialSize) {
++        m_viewportFor[1] = m_viewportFor[0];
++        m_viewportFor[0].buffer = initialSize;
++    }
++    m_viewportFor[0].destination = viewportSize;
++}
++
++void QWaylandEglWindow::updateViewportForBuffer(const QSize &committedBufferSize)
++{
++    // called from the render thread right before eglSwapBuffers
++    QSize destination;
++    for (const auto &entry : m_viewportFor) {
++        if (entry.buffer == committedBufferSize) {
++            destination = entry.destination;
++            break;
++        }
++    }
++    if (destination.isEmpty() || destination == m_appliedViewportSize)
++        return;
++    QReadLocker locker(&mSurfaceLock);
++    if (mViewport) {
++        // Double-buffered state: applied by the commit eglSwapBuffers makes
++        // next, together with the buffer of committedBufferSize.
++        // (QWaylandViewport::setDestination() is not exported from
++        // QtWaylandClient; this is the same request.)
++        wp_viewport_set_destination(mViewport->object(), destination.width(), destination.height());
++        m_appliedViewportSize = destination;
++    }
++}
++
++void QWaylandEglWindow::resizeBeforeMakeCurrent(const QSize &bufferSize)
++{
++    // potentially called from a render thread
++    // eglSurfaceLock should be locked before calling this method
++    if (!m_waylandEglWindow || bufferSize == m_appliedBufferSize)
++        return;
++    wl_egl_window_resize(m_waylandEglWindow, bufferSize.width(), bufferSize.height(), mOffset.x(), mOffset.y());
++}
++
+ void QWaylandEglWindow::createSurface(const QSize &initialSize)
+ {
+     // potentially called from a render thread
+@@ -120,6 +184,7 @@ void QWaylandEglWindow::createSurface(const QSize &initialSize)
+         m_waylandEglWindow = eglWindow;
+         m_eglSurface = eglSurface;
+         m_appliedBufferSize = initialSize;
++        m_appliedViewportSize = QSize(); // a new wl_surface has a new viewport
+     }
+ }
+ 
+@@ -147,6 +212,8 @@ void QWaylandEglWindow::invalidateSurface()
+         wl_egl_window_destroy(m_waylandEglWindow);
+         m_waylandEglWindow = nullptr;
+     }
++    m_appliedViewportSize = QSize();
++    m_viewportFor[0] = m_viewportFor[1] = {};
+     delete m_contentFBO;
+     m_contentFBO = nullptr;
+ }
+diff --git a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow_p.h b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow_p.h
+index 38f4773d1cdb..cac81da85433 100644
+--- a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow_p.h
++++ b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow_p.h
+@@ -24,9 +24,13 @@ public:
+     WindowType windowType() const override;
+     void ensureSize() override;
+     QSize bufferSize() const;
++    QSize bufferSize(QSize *viewportSize) const;
+ 
+     void createSurface(const QSize &initialSize);
+     void updateSurfaceSize(const QSize &bufferSize);
++    void updateSurfaceSize(const QSize &bufferSize, const QSize &viewportSize);
++    void updateViewportForBuffer(const QSize &committedBufferSize);
++    void resizeBeforeMakeCurrent(const QSize &bufferSize);
+     QRect contentsRect() const;
+ 
+     EGLSurface eglSurface() const;
+@@ -54,9 +58,17 @@ private:
+     // This is always written to from the main thread, potentially read from the rendering thread
+     mutable QReadWriteLock m_bufferSizeLock;
+     QSize m_bufferSize;
++    // Logical size matching m_bufferSize, for the viewport destination
++    QSize m_viewportSize;
+ 
+     // Size used in the last call to wl_egl_window_resize, only updated from the rendering thread
+     QSize m_appliedBufferSize;
++    // Viewport destination last set, only updated from the rendering thread
++    QSize m_appliedViewportSize;
++    // Logical size for the current and the previous buffer size, only used
++    // from the rendering thread
++    struct ViewportForBuffer { QSize buffer; QSize destination; };
++    ViewportForBuffer m_viewportFor[2];
+ };
+ 
+ }
+diff --git a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandglcontext.cpp b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandglcontext.cpp
+index f485150afdae..22ea6648f59b 100644
+--- a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandglcontext.cpp
++++ b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandglcontext.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "qwaylandglcontext_p.h"
+ 
++
+ #include <QtWaylandClient/private/qwaylanddisplay_p.h>
+ #include <QtWaylandClient/private/qwaylandwindow_p.h>
+ #include <QtWaylandClient/private/qwaylandsubsurface_p.h>
+@@ -434,13 +435,21 @@ bool QWaylandGLContext::makeCurrent(QPlatformSurface *surface)
+     QMutexLocker lock(m_currentWindow->eglSurfaceLock());
+ 
+     EGLSurface eglSurface = m_currentWindow->eglSurface();
+-    QSize size = m_currentWindow->bufferSize();
++    QSize viewportSize;
++    QSize size = m_currentWindow->bufferSize(&viewportSize);
+ 
+     if (eglSurface == EGL_NO_SURFACE) {
+         m_currentWindow->createSurface(size);
+         eglSurface = m_currentWindow->eglSurface();
+     }
+ 
++    // Mesa takes the back buffer for this frame in eglMakeCurrent, so a
++    // resize made only after it applies one frame late, and that frame is
++    // drawn at the new size into a buffer of the old one. Resize first; the
++    // call after eglMakeCurrent below stays for drivers that need the
++    // surface to be current (Nvidia).
++    m_currentWindow->resizeBeforeMakeCurrent(size);
++
+     if (!eglMakeCurrent(eglDisplay(), eglSurface, eglSurface, eglContext())) {
+         qWarning("QWaylandGLContext::makeCurrent: eglError: %#x, this: %p \n", eglGetError(), this);
+         return false;
+@@ -449,7 +458,7 @@ bool QWaylandGLContext::makeCurrent(QPlatformSurface *surface)
+         return false;
+ 
+     // Nvidia requires that the surface is current and on the render thread at the time of doing the actual resizing
+-    m_currentWindow->updateSurfaceSize(size);
++    m_currentWindow->updateSurfaceSize(size, viewportSize);
+ 
+     if (m_currentWindow->needToUpdateContentFBO()) {
+         // ### setCurrentContext will be called in QOpenGLContext::makeCurrent after this function
+@@ -505,6 +514,16 @@ void QWaylandGLContext::swapBuffers(QPlatformSurface *surface)
+         glFlush(); // Flush before waiting so we can swap more quickly when the frame event arrives
+         window->waitForFrameSync(100);
+     }
++    {
++        // Set the viewport destination for the size of the buffer this swap
++        // commits, which a driver may still hand out at the previous size
++        // just after a resize: the destination is double-buffered state and
++        // must reach the compositor in the same commit as its buffer.
++        EGLint width = 0, height = 0;
++        if (eglQuerySurface(eglDisplay(), eglSurface, EGL_WIDTH, &width)
++            && eglQuerySurface(eglDisplay(), eglSurface, EGL_HEIGHT, &height))
++            window->updateViewportForBuffer(QSize(width, height));
++    }
+     window->handleUpdate();
+     if (!eglSwapBuffers(eglDisplay(), eglSurface))
+         qCWarning(lcQpaWayland, "eglSwapBuffers failed with %#x, surface: %p", eglGetError(), eglSurface);
+diff --git a/src/plugins/platforms/wayland/qwaylandwindow.cpp b/src/plugins/platforms/wayland/qwaylandwindow.cpp
+index 4279d9c27f7d..aa23f9c1c7d1 100644
+--- a/src/plugins/platforms/wayland/qwaylandwindow.cpp
++++ b/src/plugins/platforms/wayland/qwaylandwindow.cpp
+@@ -21,6 +21,7 @@
+ #include "qwaylandshmbackingstore_p.h"
+ #include "qwaylandshellintegration_p.h"
+ #include "qwaylandviewport_p.h"
++
+ #include "qwaylandcolormanagement_p.h"
+ 
+ #include <QtCore/QFileInfo>
+@@ -566,6 +567,14 @@ void QWaylandWindow::updateInputRegion()
+ 
+ void QWaylandWindow::updateViewport()
+ {
++    // A window drawn on a render thread (QWaylandEglWindow) sets the viewport
++    // destination itself, together with the first buffer of the matching
++    // size. Setting it here, on the main thread, lets a frame still being
++    // drawn at the old size be committed with the new destination, and the
++    // compositor then shows that frame squashed or stretched.
++    // (QObject's dynamic property, not the Wayland window property map.)
++    if (QObject::property("_q_waylandViewportFromRenderThread").toBool())
++        return;
+     if (!surfaceSize().isEmpty())
+         mViewport->setDestination(surfaceSize());
+ }

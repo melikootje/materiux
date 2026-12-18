@@ -1138,9 +1138,24 @@ MangoWM, so no MangoWM patch is made.** The owner's approval of a
 MangoWM patch is not used. Changing Qt's render loop did not remove it,
 so a render-thread race in the client is unlikely.
 
-Still open: whether the cause is in the Qt Wayland client's resize path
-(a frame drawn for one size and committed with the other), in squeekboard,
-or is an artifact of capturing with wlr-screencopy during a resize. The
-owner's camera video shows the same effect, so it is visible on the
-panel, not only in captures. This does not count against either
-compositor.
+### Cause and fix (2026-12-18): Qt's Wayland client
+
+The cause is in Qt 6.12's Wayland client, in its EGL path with fractional
+scaling (wp_viewporter). There are two separate faults:
+
+1. The viewport destination was set from the main thread, ahead of the
+   buffer of the matching size. This gave the squashed frames.
+2. The EGL window was resized after `eglMakeCurrent`, when Mesa has already
+   taken that frame's back buffer at the old size. This gave the shifted
+   and cut-off frames.
+
+Both compositors honour the protocol, which is why both showed the
+glitches. Fixed in `packages/qt6-base` (patch and analysis in its
+README.md). On the phone with MangoWM, the fixed libraries gave:
+- no buffer/viewport mismatches (0 of 51 commits, against 5-7 per run
+  before);
+- no glitch frames in the recording (47 frames).
+
+Evidence: `fix1-only-*` (the first fix alone, glitches remain), `fixed-*`.
+The fix was tested on MangoWM only, not on Sway or Nvidia. It does not
+count against either compositor.
