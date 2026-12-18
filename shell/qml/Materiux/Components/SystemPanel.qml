@@ -100,7 +100,7 @@ Sheet {
             spacing: 9
             Item {   // album art placeholder: a flat scalloped shape (no gradient)
                 width: 56; height: 56
-                MorphShape { anchors.fill: parent; kind: "cookie9"; color: Theme.accent("pink").fill }
+                DecorativeShape { anchors.fill: parent; kind: "cookie9"; color: Theme.accent("pink").fill }
                 Icon { anchors.centerIn: parent; name: "music"; size: 24; color: Theme.accent("pink").content }
             }
             Column {
@@ -114,7 +114,7 @@ Sheet {
                 icon: root.media && root.media.playing ? "pause" : "play"
                 iconSize: 20
                 accent: true
-                shape: root.media && root.media.playing ? "cookie6" : "circle"
+                morphed: !!(root.media && root.media.playing)
                 label: root.media && root.media.playing ? "Pause" : "Play"
                 onClicked: root.playPauseRequested()
             }

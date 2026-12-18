@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Now playing on the desktop (Revision 3.3 §8): a flat sage block with a
-// pink scalloped album shape and a circular play control that morphs to a
-// scalloped shape while playing. Hidden when nothing is playing.
+// pink scalloped album ornament and a circular play control that morphs to
+// a rounded square while playing (Revision 3.3.1: a state morph). Hidden when nothing is playing.
 import QtQuick
 import Materiux.Theme
 
@@ -21,7 +21,7 @@ Block {
         spacing: 12
         Item {
             width: 60; height: 60
-            MorphShape { anchors.fill: parent; kind: "cookie9"; color: Theme.accent("pink").fill; spin: root.playing ? 20 : 0 }
+            DecorativeShape { anchors.fill: parent; kind: "cookie9"; color: Theme.accent("pink").fill; spin: root.playing ? 20 : 0 }
             Icon { anchors.centerIn: parent; name: "music"; size: 26; color: Theme.accent("pink").content }
         }
         Column {
@@ -45,7 +45,7 @@ Block {
             icon: root.playing ? "pause" : "play"
             iconSize: 24
             accent: true
-            shape: root.playing ? "cookie6" : "circle"
+            morphed: root.playing
             label: root.playing ? "Pause" : "Play"
             onClicked: root.playPauseRequested()
         }

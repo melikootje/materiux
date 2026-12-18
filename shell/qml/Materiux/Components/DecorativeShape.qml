@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// An organic, flat shape from the Material 3 Expressive family (Revision
-// 3.3 §7): circle, squircle, scalloped "cookies", clover, flower, sunny
-// and burst. Changing `kind` morphs from the old shape to the new one with
-// a short spring (selected states are shape changes, not glows).
+// DecorativeShape: an organic, flat shape from the Material 3 Expressive
+// family (circle, squircle, scalloped cookies, clover, flower, sunny,
+// burst) for non-interactive elements only: branding, widget ornaments and
+// markers such as today in the week (Revision 3.3.1 §6). Interactive
+// controls take their geometry from their component family (Radius.qml),
+// never from here. Changing `kind` morphs with a short spring.
 //
 // Shapes are polar curves r(θ) sampled into a polygon and drawn with the
 // curve renderer, so they stay smooth at any size without multisampling.

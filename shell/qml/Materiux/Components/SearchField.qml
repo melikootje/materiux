@@ -9,7 +9,7 @@ Rectangle {
     property string placeholder: "Apps, files, commands…"
     signal activated()
 
-    implicitHeight: 52
+    implicitHeight: Space.searchHeight
     radius: height / 2
     color: Theme.tonal
     activeFocusOnTab: true

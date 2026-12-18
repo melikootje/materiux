@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// An action (Revision 3.3 shape rule, docs/VISUAL_DESIGN.md §3): a flat
-// pill with an icon and a label, tonal, or primary for the one main action
-// of a sheet. Pressing squeezes its corners.
+// SecondaryActionButton (Revision 3.3.1 §6): a compact flat capsule with
+// an icon and a label (Controls, Layouts). Same height, padding and corners
+// for every instance; pressing squeezes the corners.
 import QtQuick
 import Materiux.Theme
 
@@ -9,14 +9,13 @@ Rectangle {
     id: root
     property string icon: ""
     property string text: ""
-    property bool accent: false
     signal clicked()
 
-    readonly property color contentColor: accent ? Theme.primaryContent : Theme.tonalContent
-    implicitHeight: 52
+    readonly property color contentColor: Theme.tonalContent
+    implicitHeight: Space.secondaryActionHeight
     implicitWidth: row.implicitWidth + 40
-    radius: tap.pressed ? Radius.m : height / 2
-    color: accent ? Theme.primary : Theme.tonal
+    radius: tap.pressed ? Radius.secondaryActionPressed : height / 2
+    color: Theme.tonal
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: text

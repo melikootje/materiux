@@ -13,6 +13,7 @@ Item {
     Component { id: overviewC; WorkspaceOverview { width: 360 } }
     Component { id: panelC; SystemPanel { width: 360 } }
     Component { id: layoutsC; LayoutPicker { width: 360 } }
+    Component { id: deckC; GestureDeck { width: 360; workspaceName: "Personal" } }
     Component { id: sliderC; Slider { width: 200; value: 50 } }
     Component { id: spyC; SignalSpy {} }
 
@@ -62,6 +63,45 @@ Item {
             mouseClick(card)
             compare(spy.count, 1)
             compare(spy.signalArguments[0][0], 1)
+        }
+
+        // Revision 3.3.1: equivalent components share one geometry.
+        function test_workspace_cards_share_one_geometry() {
+            const o = createTemporaryObject(overviewC, host, {
+                workspaces: [{ name: "A", apps: [{ icon: "folder" }] }, { name: "B", apps: [] },
+                             { name: "C", apps: [] }, { name: "D", apps: [{ icon: "chat" }, { icon: "globe" }] }],
+                current: 2
+            })
+            wait(20)
+            const cards = childrenOfType(o, "WorkspaceCard")
+            compare(cards.length, 4)
+            for (const c of cards) {
+                compare(c.radius, Radius.workspaceCard)
+                for (const k of ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"])
+                    compare(c[k], Radius.workspaceCard, k)
+                compare(c.width, cards[0].width)
+                compare(c.height, cards[0].height)
+            }
+            verify(cards[2].current)
+        }
+
+        function test_deck_keeps_the_prototype_hierarchy() {
+            const d = createTemporaryObject(deckC, host, { apps: [{ id: "s", name: "Signal", icon: "chat", focused: true }] })
+            wait(20)
+            const nav = childrenOfType(d, "PrimaryNavigationButton")
+            compare(nav.map(b => b.text).join(), "Desktop,Workspaces")
+            compare(nav[0].width, nav[1].width)
+            compare(nav[0].height, nav[1].height)
+            compare(nav[0].radius, Radius.navButton)
+            compare(nav[1].radius, Radius.navButton)
+            const icons = childrenOfType(d, "AppIcon")
+            compare(icons.map(i => i.name).join(), "Signal")      // never Desktop or Workspaces
+            verify(nav[0].height > icons[0].height / 2 && nav[0].width > 2 * Space.appIcon)
+            const strip = childrenOfType(d, "AppStrip")[0]
+            verify(strip.mapToItem(d, 0, 0).y > nav[0].mapToItem(d, 0, 0).y + nav[0].height)
+            compare(childrenOfType(d, "SecondaryActionButton").filter(b => b.visible).map(b => b.text).join(), "Controls,Layouts")
+            d.layoutsAvailable = false
+            compare(childrenOfType(d, "SecondaryActionButton").filter(b => b.visible).length, 1)
         }
 
         function test_system_panel_hides_unavailable_controls() {

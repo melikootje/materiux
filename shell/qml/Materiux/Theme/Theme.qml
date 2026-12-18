@@ -47,10 +47,10 @@ QtObject {
     }
 
     // Neutral roles
-    readonly property color background: dark ? tone(palette.primary, 0.085, 0.8) : palette.canvas
-    readonly property color surface: dark ? tone(palette.primary, 0.13, 0.72) : tone(palette.canvas, 0.985)
+    readonly property color background: dark ? tone(palette.primary, 0.085, 0.65) : palette.canvas
+    readonly property color surface: dark ? tone(palette.primary, 0.13, 0.5) : tone(palette.canvas, 0.985)
     // The one tonal level on a surface: inactive buttons, fields, tracks.
-    readonly property color tonal: dark ? tone(palette.lavender, 0.22, 0.5) : tone(palette.lavender, 0.915, 0.9)
+    readonly property color tonal: dark ? tone(palette.lavender, 0.22, 0.34) : tone(palette.lavender, 0.915, 0.9)
     readonly property color tonalContent: surfaceContent
     readonly property color surfaceContent: dark ? tone(palette.lavender, 0.93, 0.6) : palette.ink
     readonly property color surfaceContentMuted: dark ? tone(palette.lavender, 0.76, 0.3) : tone(palette.ink, 0.4, 0.35)

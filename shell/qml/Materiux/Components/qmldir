@@ -1,13 +1,12 @@
 module Materiux.Components
-ActionPill 1.0 ActionPill.qml
 AppGrid 1.0 AppGrid.qml
 AppIcon 1.0 AppIcon.qml
 AppStrip 1.0 AppStrip.qml
 Block 1.0 Block.qml
-ButtonGroup 1.0 ButtonGroup.qml
 CalendarWidget 1.0 CalendarWidget.qml
 ClockCard 1.0 ClockCard.qml
 ContextualDock 1.0 ContextualDock.qml
+DecorativeShape 1.0 DecorativeShape.qml
 DesktopDock 1.0 DesktopDock.qml
 EdgeZone 1.0 EdgeZone.qml
 FlowerClock 1.0 FlowerClock.qml
@@ -18,13 +17,14 @@ Launcher 1.0 Launcher.qml
 LayoutPicker 1.0 LayoutPicker.qml
 MediaWidget 1.0 MediaWidget.qml
 Meter 1.0 Meter.qml
-MorphShape 1.0 MorphShape.qml
 NotificationsWidget 1.0 NotificationsWidget.qml
+PrimaryNavigationButton 1.0 PrimaryNavigationButton.qml
 ResourceWidget 1.0 ResourceWidget.qml
 RoundButton 1.0 RoundButton.qml
 RunningDot 1.0 RunningDot.qml
 Scrim 1.0 Scrim.qml
 SearchField 1.0 SearchField.qml
+SecondaryActionButton 1.0 SecondaryActionButton.qml
 Sheet 1.0 Sheet.qml
 SheetHandle 1.0 SheetHandle.qml
 SheetHeader 1.0 SheetHeader.qml
@@ -37,5 +37,6 @@ TypeText 1.0 TypeText.qml
 Wallpaper 1.0 Wallpaper.qml
 WeatherWidget 1.0 WeatherWidget.qml
 WindowCard 1.0 WindowCard.qml
+WorkspaceCard 1.0 WorkspaceCard.qml
 WorkspaceDots 1.0 WorkspaceDots.qml
 WorkspaceOverview 1.0 WorkspaceOverview.qml

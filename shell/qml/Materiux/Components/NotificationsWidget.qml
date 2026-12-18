@@ -36,7 +36,7 @@ Block {
             Accessible.name: modelData.app + ": " + modelData.title
             Item {
                 width: 40; height: 40
-                MorphShape { anchors.fill: parent; kind: "circle"; color: note.family.fill }
+                Rectangle { anchors.fill: parent; radius: Radius.appIcon * 40 / Space.appIcon; color: note.family.fill }   // the app's container, as ApplicationIcon
                 Icon { anchors.centerIn: parent; name: note.modelData.icon || "bell"; size: 20; color: note.family.content }
             }
             Column {

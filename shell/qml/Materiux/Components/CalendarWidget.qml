@@ -44,7 +44,7 @@ Block {
                 Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 36; height: 36
-                    MorphShape { anchors.fill: parent; visible: day.today; kind: "cookie9"; color: Theme.primary }
+                    DecorativeShape { anchors.fill: parent; visible: day.today; kind: "cookie9"; color: Theme.primary }
                     Text {
                         anchors.centerIn: parent
                         text: day.d.getDate()

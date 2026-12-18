@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One application (Revision 3.3 §8): its icon on a flat shape in the app's
-// accent tone, an optional Android badge, its name, an optional type line
-// and the running indicator. The focused app is shown by shape (the circle
-// morphs to a scalloped cookie and the dot to a pill), not by an outline or
-// glow. Shows the app's own icon (source) when it has one.
+// ApplicationIcon (Revision 3.3.1 §6): one application, the same wherever
+// it appears (Gesture Deck strip, launcher, overview, contextual dock): a
+// flat rounded-square container in the app's colour, an optional Android
+// badge, its name, an optional type line and the running indicator. The
+// focused app's container morphs to a circle and its dot to a pill, the
+// same for every app. `compact` leaves out the labels (contextual dock).
+// Shows the app's own icon (source) when it has one.
 import QtQuick
 import Materiux.Theme
 
@@ -17,10 +19,11 @@ Item {
     property bool running: false
     property bool focused: false
     property string typeLabel: ""
+    property bool compact: false
     signal clicked()
 
     readonly property var family: Theme.accent(tone)
-    implicitWidth: 72
+    implicitWidth: compact ? Space.appIconCompact : 72
     implicitHeight: column.implicitHeight + 4
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
@@ -33,20 +36,24 @@ Item {
         id: column
         y: 2
         width: parent.width
-        spacing: 6
-        Item {
-            width: Space.appIcon
-            height: Space.appIcon
+        spacing: root.compact ? 4 : 6
+        Rectangle {
+            id: container
+            readonly property real size: root.compact ? Space.appIconCompact : Space.appIcon
+            readonly property real scale_: size / Space.appIcon
+            width: size
+            height: size
             anchors.horizontalCenter: parent.horizontalCenter
-            MorphShape {
-                anchors.fill: parent
-                kind: tap.pressed ? "squircle" : root.focused ? "cookie9" : "circle"
-                color: root.family.fill
+            color: root.family.fill
+            radius: tap.pressed ? Radius.appIconPressed * scale_
+                  : root.focused ? size / 2 : Radius.appIcon * scale_
+            Behavior on radius {
+                NumberAnimation { duration: Motion.ms(Motion.shapeMorph); easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot }
             }
             Image {
                 anchors.centerIn: parent
-                width: 26
-                height: 26
+                width: root.compact ? 22 : 26
+                height: width
                 sourceSize: Qt.size(52, 52)
                 source: root.source
                 visible: root.source.toString() !== ""
@@ -54,7 +61,7 @@ Item {
             Icon {
                 anchors.centerIn: parent
                 name: root.icon
-                size: 24
+                size: root.compact ? 21 : 24
                 color: root.family.content
                 visible: root.source.toString() === ""
             }
@@ -78,6 +85,7 @@ Item {
         }
         TypeText {
             width: parent.width
+            visible: !root.compact
             role: "small"
             muted: false
             font.weight: root.focused ? Type.emphasis : 400
@@ -88,7 +96,7 @@ Item {
         }
         TypeText {
             width: parent.width
-            visible: root.typeLabel !== ""
+            visible: root.typeLabel !== "" && !root.compact
             role: "small"
             font.pixelSize: 10
             horizontalAlignment: Text.AlignHCenter
@@ -101,5 +109,5 @@ Item {
         }
     }
     TapHandler { id: tap; onTapped: root.clicked() }
-    FocusRing { visible: root.activeFocus; baseRadius: Radius.l }
+    FocusRing { visible: root.activeFocus; baseRadius: Radius.appIcon }
 }

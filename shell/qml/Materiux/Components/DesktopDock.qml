@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The floating desktop dock (Revision 3.3): one flat capsule, no border or
-// shadow, holding places as circles: the launcher in primary, pinned apps
-// in their colours with running dots, the workspace overview tonal.
+// The floating desktop dock: one flat capsule (no border or shadow) with
+// the launcher, pinned apps with running dots and the workspace overview,
+// as in the prototype.
 // Desktop only: hidden while an app is focused.
 // pinned: [{ id, name, icon, source, tone, running }]
 pragma ComponentBehavior: Bound
@@ -17,16 +17,16 @@ Rectangle {
 
     implicitHeight: Space.dockButtonHeight + 16
     radius: height / 2
-    color: Theme.surface
+    color: Theme.tonal
 
     readonly property int buttons: pinned.length + 2
-    readonly property real buttonWidth: Space.roundButton
+    readonly property real buttonWidth: Space.dockButtonHeight
 
     Row {
         id: row
-        x: 10
-        y: 8
-        spacing: root.buttons > 1 ? (root.width - 20 - root.buttons * root.buttonWidth) / (root.buttons - 1) : 0
+        x: 8
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: root.buttons > 1 ? (root.width - 16 - root.buttons * root.buttonWidth) / (root.buttons - 1) : 0
         DockButton {
             icon: "grid"
             label: "Applications"
@@ -47,25 +47,24 @@ Rectangle {
         }
         DockButton {
             icon: "layers"
-            tone: "tonal"
             label: "Workspaces"
             onClicked: root.overviewRequested()
         }
     }
 
-    // A place in the dock (Revision 3.3 shape rule): a circle in the app's
-    // colour, the launcher in primary, the overview tonal; a running dot
-    // under it.
+    // A dock button (the prototype's dock, Revision 3.3.1): the launcher is
+    // a filled primary rounded square; pinned apps and the overview are
+    // their icon in their colour on the dock, with a running dot; pressing
+    // shows the same rounded square in a tonal fill. One geometry for all.
     component DockButton: Item {
         id: button
         property string icon: "grid"
-        property string tone: "tonal"
+        property string tone: ""
         property string label: ""
         property bool accent: false
         property bool dot: false
         property bool running: false
         signal clicked()
-        readonly property var family: Theme.accent(accent ? "primary" : tone)
         width: root.buttonWidth
         height: Space.dockButtonHeight
         activeFocusOnTab: true
@@ -74,26 +73,28 @@ Rectangle {
         Accessible.onPressAction: button.clicked()
         Keys.onReturnPressed: button.clicked()
 
-        MorphShape {
-            id: disc
-            width: root.buttonWidth
-            height: root.buttonWidth
-            kind: tap.pressed ? "squircle" : "circle"
-            color: button.family.fill
+        Rectangle {
+            anchors.fill: parent
+            radius: tap.pressed ? Radius.s : Radius.dockButton
+            color: button.accent ? Theme.primary : tap.pressed ? Theme.tonal : "transparent"
         }
         Icon {
-            anchors.centerIn: disc
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: button.dot ? -3 : 0
             name: button.icon
-            size: 22
-            color: button.family.content
+            size: 23
+            color: button.accent ? Theme.primaryContent
+                 : button.tone === "" ? Theme.surfaceContent
+                 : Theme.dark ? Theme.accent(button.tone).fill : Theme.tone(Theme.accent(button.tone).fill, 0.4, 0.9)
         }
         RunningDot {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: 5
             visible: button.dot
             running: button.running
         }
         TapHandler { id: tap; onTapped: button.clicked() }
-        FocusRing { visible: button.activeFocus; baseRadius: button.width / 2 }
+        FocusRing { visible: button.activeFocus; baseRadius: Radius.dockButton }
     }
 }

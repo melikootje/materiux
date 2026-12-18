@@ -5,7 +5,8 @@
 // is a drawing standing in for a Wayland client.
 //
 //   qml -I shell/qml shell/preview/Preview.qml -- --scene deck --out deck.png
-// scenes: desktop, dock, deck, desktop-stage, launcher, spaces, controls,
+// scenes: desktop, dock, deck, deck-one (one running app), desktop-stage,
+// launcher, spaces, controls,
 // layouts; add -light to any of them for the light theme
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -222,7 +223,7 @@ Window {
             apps: win.apps
         }
         GestureDeck {
-            visible: win.scene === "deck" || win.scene === "desktop-stage"
+            visible: win.scene === "deck" || win.scene === "deck-one" || win.scene === "desktop-stage"
             x: Space.sheetInset
             width: parent.width - 2 * Space.sheetInset
             y: parent.height - Space.sheetInsetBottom - height
@@ -230,7 +231,7 @@ Window {
             rise: win.scene === "desktop-stage" ? 40 : 0
             scale: win.scene === "desktop-stage" ? 0.95 : 1
             workspaceName: win.workspaceNames[0]
-            apps: win.apps
+            apps: win.scene === "deck-one" ? win.apps.filter(a => a.focused) : win.apps
         }
     }
     Item {

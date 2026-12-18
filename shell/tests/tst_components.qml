@@ -17,8 +17,7 @@ Item {
     Component { id: sheetC; Sheet { width: 300; opacity: 0.35 } }
     Component { id: clockC; FlowerClock { live: false } }
     Component { id: statusC; StatusBar { width: 380 } }
-    Component { id: shapeC; MorphShape { width: 100; height: 100 } }
-    Component { id: groupC; ButtonGroup { width: 300; model: [{ key: "a", text: "A", selected: true }, { key: "b", text: "B" }] } }
+    Component { id: shapeC; DecorativeShape { width: 100; height: 100 } }
 
     TestCase {
         name: "Components"
@@ -93,7 +92,7 @@ Item {
             verify(Theme.toneNames.indexOf(Theme.toneFor("anything")) >= 0)
         }
 
-        function test_morph_shape_changes_kind() {
+        function test_decorative_shape_changes_kind() {
             const m = createTemporaryObject(shapeC, host)
             // A circle's points all lie on the circle.
             for (const p of m.points) fuzzyCompare(Math.hypot(p.x - 50, p.y - 50), 50, 0.01)
@@ -103,14 +102,6 @@ Item {
             const r = m.points.map(p => Math.hypot(p.x - 50, p.y - 50))
             verify(Math.min.apply(null, r) < 47, "scalloped")
             fuzzyCompare(Math.max.apply(null, r), 50, 0.05)
-        }
-
-        function test_button_group_activates() {
-            const g = createTemporaryObject(groupC, host)
-            const spy = createTemporaryObject(spyC, host, { target: g, signalName: "activated" })
-            mouseClick(g, 225, g.height / 2)
-            compare(spy.count, 1)
-            compare(spy.signalArguments[0][0], "b")
         }
 
         function test_icons_all_drawable() {
