@@ -10,9 +10,11 @@ Native QML on Qt 6 and Quickshell, never the HTML in a WebView.
 for the prototype surfaces. The M4 development session runs on the phone
 under MangoWM with the desktop, dock, deck, overview and launcher. It uses
 the compositor's `mmsg` IPC directly and offers test apps and Waydroid.
-The production compositor broker, most service bindings, real app
-discovery, interactive status controls and lock screen remain M5 and
-later work. A minimal clock and battery status area now runs on the phone.
+The production compositor broker, most service bindings, interactive status
+controls and lock screen remain M5 and later work. The development launcher
+now includes native desktop entries from Quickshell's XDG scan alongside its
+test apps; Android app integration remains M8. A minimal clock and battery
+status area runs on the phone.
 
 ## Layout
 

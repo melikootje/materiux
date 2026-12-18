@@ -27,6 +27,15 @@ ShellRoot {
         // Waydroid's own window (needs the waydroid container running).
         { id: "android", name: "Android", icon: "globe", command: ["waydroid", "show-full-ui"] }
     ]
+    // DesktopEntries scans XDG application directories asynchronously. Its
+    // values property changes when the scan completes; keep the launcher
+    // bound to it rather than taking an empty startup snapshot. Waydroid is
+    // offered by the development session above until M8 integrates it.
+    readonly property var nativeApps: DesktopEntries.applications.values
+        .filter(entry => entry.id !== "Waydroid")
+        .map(entry => ({ id: "desktop:" + entry.id, name: entry.name,
+                         icon: "grid", type: "Linux" }))
+    readonly property var launcherApps: launchable.concat(nativeApps)
     property string sheet: ""          // "", dock, deck, overview, launcher
     property string preview: ""        // the stage a release would commit
     // Edge gestures of the 2026-12-18 amendment (SHELL_UX_SPEC §7c), on by
@@ -78,6 +87,13 @@ ShellRoot {
         // The desktop tag stays empty: an app started from the desktop opens
         // on the workspace the user came from (spec §6 Desktop).
         if (wm.desktopShown) wm.switchWorkspace(wm.activeWorkspace)
+        if (id.startsWith("desktop:")) {
+            const entry = DesktopEntries.byId(id.slice(8))
+            if (entry) entry.execute()
+            else console.warn("materiux-session: desktop entry disappeared", id)
+            sheet = ""
+            return
+        }
         for (let i = 0; i < launchable.length; i++)
             if (launchable[i].id === id)
                 Quickshell.execDetached(launchable[i].command
@@ -342,7 +358,7 @@ ShellRoot {
                     rise: stack.drop
                     x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
                     y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
-                    apps: shell.launchable
+                    apps: shell.launcherApps
                     onAppActivated: appId => shell.launch(appId)
                     onDismissRequested: shell.sheet = ""
                 }

@@ -187,11 +187,20 @@ controls do not respond to taps.
 Interactive controls, connectivity data and workspace indicators remain
 open for the production status area.
 
-Native app discovery needs a retest after installing the Quickshell
-rebuild: on the phone, Quickshell 0.3.2-1 logged that it found desktop
-files, but `DesktopEntries.applications.values` remained empty after 25
-seconds. The proposed launcher integration was removed from the test
-session, so only its established test and Waydroid entries are shown.
+An earlier native app discovery probe on the phone logged that
+Quickshell 0.3.2-1 found desktop files, but
+`DesktopEntries.applications.values` remained empty after 25 seconds.
+That proposed launcher integration was removed from the attended session.
+
+A fresh phone probe on the same installed version then returned eight
+native entries after three seconds (including Foot and Ardour); the initial
+read was empty while the asynchronous scan ran. The earlier 25-second
+zero result is not yet explained. The development launcher now binds to
+the changing `values` property and calls `DesktopEntry.execute()` for
+native selections. Its QML passed qmllint on the phone; the updated
+launcher has not yet been deployed or exercised in the attended session.
+Retest there after the package upgrade before treating discovery as
+qualified.
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`
