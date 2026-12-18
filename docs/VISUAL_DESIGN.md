@@ -124,10 +124,11 @@ one-tap Desktop and Workspaces stay as they are.
 - **`Block`.** A flat colour block with large corners. `tight` corners
   meet a neighbour, so blocks group by shape, not by a frame. The weather
   and memory pair is an example.
-- **`ButtonGroup`.** Connected buttons with pill outer ends and 8 px
-  inner corners. The selected button morphs to a primary pill and a
-  pressed one squeezes to 4 px corners. Used for Desktop/Workspaces and
-  Controls/Layouts in the Gesture Deck, and for Return to desktop.
+- **`ActionPill`.** The action shape: a tonal pill, primary for a
+  sheet's one main action.
+- **`ButtonGroup`.** Connected toggle buttons with pill outer ends and
+  8 px inner corners. It is available for choices of one, but nothing uses
+  it at the moment.
 - **`Tile`.** A tonal button with 20 px corners. Selected, it becomes a
   pill in primary; pressed, it gets 8 px corners. Used for quick settings
   and layouts.
@@ -211,7 +212,12 @@ layouts.
 | After | ![](evidence/visual-rev3.3/after-dark.png) | ![](evidence/visual-rev3.3/after-light.png) |
 
 **On the Pixel 7 Pro** (2026-12-18, MangoWM wl-only, real time and date,
-`grim`):
+`grim`), after the shape rule:
+- [Desktop](evidence/visual-rev3.3/phone-dark-desktop.png).
+- [Gesture Deck](evidence/visual-rev3.3/phone-dark-deck.png) over Scroll
+  test. Layouts is hidden because MangoWM's bridge reports no layouts.
+
+Before the shape rule:
 - [Dark](evidence/visual-rev3.3/phone-dark.png): desktop, launcher,
   workspace overview, an app (Scroll test), and the contextual dock over
   it.
