@@ -237,10 +237,38 @@ the launcher exited without a window; not investigated.
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`
 operations and defines snapshot-based change notices and unsupported
-operation errors. It is an interface draft only: no broker is running,
-no caller authorization is implemented, and the development shell still
-uses MangoWM IPC directly. Implement and qualify those boundaries before
-switching the shell adapter.
+operation errors.
+
+The first broker increment is implemented: `materiux-compositor-bridged`
+(Rust, zbus 5, tokio; `services/compositor-bridge/`). It speaks Mango's
+IPC line protocol itself, keeps snapshots from the `watch` streams, and
+checks every call's UID through the bus daemon. Window IDs, workspaces
+and layouts are validated and mapped to fixed dispatch lines (`focused`
+→ monocle, `split` → tile, `float` refused as not supported). Changes are
+refused while logind's LockedHint is set, and when it cannot be read.
+Unit tested (9 tests, clippy clean on the PC); built on the phone
+(rustc 1.100.1, 1 min 39 s at `-j 4`) and runtime tested there on the
+session bus (`tests/m5/bridge-test.sh`,
+[output](evidence/m5-2026-12-18-bridge/phone-run.txt)):
+- all three reads matched Mango's own state;
+- Activate, MoveToWorkspace, SwitchWorkspace, SetLayout (split and
+  focused), ShowDesktop and Close each took effect;
+- every invalid argument was refused (unknown and raw Mango layouts, a
+  newline in a name, workspaces 0 and 9, `1,2`, `client,7`, an unknown
+  ID), and so was a caller whose UID is not allowed, reads included;
+- the change signals arrived.
+
+Not tested: the lock refusal (the phone's development session has no
+logind graphical session, so the bridge runs with an explicit
+`--no-lock-source`), and recovery across a compositor restart.
+
+**Not a security boundary yet.** Mango's socket is open to every process
+of the session user and checks no peer credentials, so the broker adds
+no protection until the compositor answers IPC only from the broker's
+UID and the broker runs as its own UID on the system bus with a bus
+policy. Next: a Quickshell adapter behind `WindowManager` so the shell
+can use the bridge instead of `mmsg`, then the compositor-side
+restriction.
 
 ## M6 — Material 3 Expressive design system
 

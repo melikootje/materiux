@@ -1,0 +1,74 @@
+Running as unit: mx-bridge.service; invocation ID: 098de30ecf69421b82cc1647da313001
+== reads
+> GetCapabilities
+{"type":"a{sb}","data":[{"events":true,"moveToWorkspace":true,"workspaces":true,"enumerate":true,"activate":true,"layouts":true,"close":true,"desktop":true}]}
+> ListWorkspaces
+{"type":"aa{sv}ub","data":[[{"index":{"type":"u","data":1},"windows":{"type":"u","data":1},"active":{"type":"b","data":false}},{"index":{"type":"u","data":2},"active":{"type":"b","data":false},"windows":{"type":"u","data":0}},{"active":{"type":"b","data":false},"index":{"type":"u","data":3},"windows":{"type":"u","data":0}},{"index":{"type":"u","data":4},"active":{"type":"b","data":false},"windows"
+> ListWindows
+{"type":"aa{sv}","data":[[{"focused":{"type":"b","data":false},"visible":{"type":"b","data":false},"title":{"type":"s","data":"meliko@materiux:~"},"workspace":{"type":"u","data":1},"id":{"type":"s","data":"6"},"appId":{"type":"s","data":"foot"}}]]}
+== start foot
+[(7, 'foot', [9]), (6, 'foot', [1])]
+> ListWindows
+{"type":"aa{sv}","data":[[{"focused":{"type":"b","data":true},"visible":{"type":"b","data":true},"title":{"type":"s","data":"meliko@materiux:~"},"appId":{"type":"s","data":"foot"},"id":{"type":"s","data":"7"},"workspace":{"type":"u","data":9}},{"id":{"type":"s","data":"6"},"workspace":{"type":"u","data":1},"title":{"type":"s","data":"meliko@materiux:~"},"focused":{"type":"b","data":false},"visible
+foot id 7
+== changes
+> Activate s 7
+> MoveToWorkspace su 7 2
+[(7, 'foot', [2]), (6, 'foot', [1])]
+> SwitchWorkspace u 2
+active [2] layout ['M']
+> SetLayout s split
+active [2] layout ['T']
+> SetLayout s focused
+active [2] layout ['M']
+> ShowDesktop
+active [9] layout ['T']
+> ListWorkspaces
+{"type":"aa{sv}ub","data":[[{"windows":{"type":"u","data":1},"index":{"type":"u","data":1},"active":{"type":"b","data":false}},{"index":{"type":"u","data":2},"windows":{"type":"u","data":1},"active":{"type":"b","data":false}},{"active":{"type":"b","data":false},"index":{"type":"u","data":3},"windows":{"type":"u","data":0}},{"index":{"type":"u","data":4},"active":{"type":"b","data":false},"windows"
+> SwitchWorkspace u 1
+active [1] layout ['M']
+== refusals
+> SetLayout s float
+Call failed: float layout is not available on this compositor
+> SetLayout s tile
+Call failed: unknown layout: "tile"
+> SetLayout s focused
+quit
+Call failed: unknown layout: "focused\nquit"
+> SwitchWorkspace u 9
+Call failed: no workspace 9 (1..=4)
+> SwitchWorkspace u 0
+Call failed: no workspace 0 (1..=4)
+> Activate s 1,2
+Call failed: not a window id: "1,2"
+> Activate s 999999
+Call failed: no window 999999
+> Activate s client,7
+Call failed: not a window id: "client,7"
+== close
+> Close s 7
+[(6, 'foot', [1])]
+== caller not allowed
+Running as unit: mx-bridge.service; invocation ID: 4910047032c3463f9194a78e83a48273
+> ListWindows
+Call failed: uid 1000 may not use the compositor bridge
+> ShowDesktop
+Call failed: uid 1000 may not use the compositor bridge
+active [1] layout ['M']
+== usage refusals
+usage: materiux-compositor-bridged [--session|--system] --allow-uid UID... (--lock-session ID | --no-lock-source) [--mango-socket PATH] [--workspaces N] [--desktop-tag N]
+rc 2
+usage: materiux-compositor-bridged [--session|--system] --allow-uid UID... (--lock-session ID | --no-lock-source) [--mango-socket PATH] [--workspaces N] [--desktop-tag N]
+rc 2
+== signals
+      1 Member=CapabilitiesChanged
+     11 Member=WindowsChanged
+      6 Member=WorkspacesChanged
+== log
+compositor-bridge: WARNING no lock source: changes are never refused as locked (development only)
+compositor-bridge: serving org.materiux.Compositor1 on the session bus, uids [1000]
+compositor-bridge: WARNING no lock source: changes are never refused as locked (development only)
+compositor-bridge: serving org.materiux.Compositor1 on the session bus, uids [1001]
+compositor-bridge: refused caller :1.247 (uid 1000)
+compositor-bridge: refused caller :1.248 (uid 1000)
+bat 352
