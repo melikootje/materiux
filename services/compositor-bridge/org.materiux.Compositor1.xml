@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Draft M5 shell-facing contract. No service is installed by this file. -->
+<node name="/org/materiux/Compositor1">
+  <interface name="org.materiux.Compositor1">
+    <!-- Each window: id, appId, title, workspace, focused, visible. -->
+    <method name="ListWindows">
+      <arg name="windows" type="aa{sv}" direction="out"/>
+    </method>
+    <!-- Each workspace: index, windows, active. Index starts at 1. -->
+    <method name="ListWorkspaces">
+      <arg name="workspaces" type="aa{sv}" direction="out"/>
+      <arg name="activeWorkspace" type="u" direction="out"/>
+      <arg name="desktopShown" type="b" direction="out"/>
+    </method>
+    <!-- Keys mirror WindowManager.capabilities; unavailable operations fail. -->
+    <method name="GetCapabilities">
+      <arg name="capabilities" type="a{sb}" direction="out"/>
+    </method>
+    <method name="Activate">
+      <arg name="windowId" type="s" direction="in"/>
+    </method>
+    <method name="Close">
+      <arg name="windowId" type="s" direction="in"/>
+    </method>
+    <method name="ShowDesktop"/>
+    <method name="SwitchWorkspace">
+      <arg name="index" type="u" direction="in"/>
+    </method>
+    <method name="MoveToWorkspace">
+      <arg name="windowId" type="s" direction="in"/>
+      <arg name="index" type="u" direction="in"/>
+    </method>
+    <method name="SetLayout">
+      <arg name="name" type="s" direction="in"/>
+    </method>
+    <!-- Signals are invalidation notices: clients reread a full snapshot. -->
+    <signal name="WindowsChanged"/>
+    <signal name="WorkspacesChanged"/>
+    <signal name="CapabilitiesChanged"/>
+  </interface>
+</node>

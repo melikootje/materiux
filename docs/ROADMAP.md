@@ -193,6 +193,14 @@ files, but `DesktopEntries.applications.values` remained empty after 25
 seconds. The proposed launcher integration was removed from the test
 session, so only its established test and Waydroid entries are shown.
 
+The first M5 compositor-bridge D-Bus contract is drafted in
+`services/compositor-bridge/`. It mirrors the current `WindowManager`
+operations and defines snapshot-based change notices and unsupported
+operation errors. It is an interface draft only: no broker is running,
+no caller authorization is implemented, and the development shell still
+uses MangoWM IPC directly. Implement and qualify those boundaries before
+switching the shell adapter.
+
 ## M6 — Material 3 Expressive design system
 
 Colour (audited Material colour implementation), shapes, motion, type,
