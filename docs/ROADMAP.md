@@ -169,6 +169,11 @@ broker, D-Bus service skeletons and the production status area remain
 open. The adapter change passed QML lint and 45 shell tests on the Linux
 PC; it has not been checked on the phone yet.
 
+A status-data adapter now reads the clock and UPower's display battery,
+leaving battery unknown when no device is present. It passed QML lint and
+the 45 shell tests on the PC. Wiring it into the status area and checking
+it on the phone remain open.
+
 Native app discovery needs a retest after installing the Quickshell
 rebuild: on the phone, Quickshell 0.3.2-1 logged that it found desktop
 files, but `DesktopEntries.applications.values` remained empty after 25
