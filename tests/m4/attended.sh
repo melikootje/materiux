@@ -13,6 +13,8 @@
 # Results: $M/attended/<time>/ (guide.log, suspend.log, the session logs).
 #   attended.sh --follow <dir>: only follow an already running session's
 #   guide (after this script was updated mid-session).
+#   M4_START_WAYDROID=1: include Waydroid for a controlled Android test.
+#   It stays off by default after a high-CPU thermal run on 2026-12-18.
 set -u
 M=/home/meliko/m4; RUN=/run/user/1000
 FOLLOW=; [ "${1:-}" = --follow ] && FOLLOW=$2
@@ -30,7 +32,12 @@ if [ -n "$FOLLOW" ]; then
   say "following the running session in $OUT"
 else
 for u in m4-guide m4-shell m4-osk m4-waydroid m4-mango m4-sway; do systemctl stop $u 2>/dev/null; done
-systemctl start seatd waydroid-container
+systemctl start seatd
+if [ "${M4_START_WAYDROID:-0}" = 1 ]; then
+  systemctl start waydroid-container
+else
+  systemctl stop waydroid-container 2>/dev/null
+fi
 before=$(ls $RUN | grep -E '^wayland-[0-9]+$')
 systemd-run --unit=m4-mango --collect --uid=meliko -E XDG_RUNTIME_DIR=$RUN -E LIBSEAT_BACKEND=seatd \
   -p StandardOutput=append:$OUT/m4-mango.log -p StandardError=append:$OUT/m4-mango.log \
@@ -46,10 +53,10 @@ install -d -o meliko -g meliko /home/meliko/.config/gtk-3.0
 ln -sfn $M/shell/session/osk/gtk.css /home/meliko/.config/gtk-3.0/gtk.css
 chown -h meliko:meliko /home/meliko/.config/gtk-3.0/gtk.css
 U m4-osk squeekboard
-U m4-waydroid waydroid session start
+if [ "${M4_START_WAYDROID:-0}" = 1 ]; then U m4-waydroid waydroid session start; fi
 sleep 3
 U m4-guide qs -p $M/guide/shell.qml
-say "session, keyboard, Waydroid and guide started"
+say "session, keyboard and guide started (Waydroid ${M4_START_WAYDROID:-0})"
 fi
 # Touchscreen (synaptics-tcm on spi0.0): a wake source by default. A phone
 # with its display off should wake on the power key, not on a touch.

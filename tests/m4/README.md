@@ -23,10 +23,13 @@ runs as the owner's user through seatd. Results and the reasoning are in
   through the real input path: `swipe`, `path` (up and back), `tap`, in
   panel pixels.
 - `attended.sh`: the attended session (root, `systemd-run`): MangoWM
-  wl-only, `shell/session`, squeekboard, Waydroid and `guide/shell.qml`,
+  wl-only, `shell/session`, squeekboard and `guide/shell.qml`,
   a card that walks the tester through the checks and records Pass /
   Fail / Skip; does the two root actions it asks for (one checked
-  suspend, the measurement).
+  suspend, the measurement). Waydroid is off by default after a high-CPU
+  thermal run; use `systemd-run -E M4_START_WAYDROID=1 --unit=m4-attended
+  --collect /home/meliko/m4/attended.sh` only for a controlled Android
+  check, and stop Waydroid afterwards.
 - `measure.sh <dir>`, `anim.qml`, `switch.qml`: unplugged comparison of
   MangoWM wl-only and Sway (power, GPU busy, RSS, frame intervals, switch
   latency); method and limits in `docs/M4_COMPOSITOR_QUALIFICATION.md`.

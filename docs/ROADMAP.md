@@ -142,6 +142,12 @@ with the Mali-G710 Mesa patch is qualified; compositor comparison needs
 another full measurement run. Do not select a production compositor until
 the remaining gates are met.
 
+Waydroid's software-rendered test session caused high CPU load and phone
+heat on 2026-12-18 (measurements in the M4 qualification document). It is
+off by default in the attended launcher; enable it only for a controlled
+Android check and investigate the repeated Android Settings processes
+before using it for sustained testing.
+
 ## M5 — Shell foundation
 
 Quickshell session, compositor-bridge service and adapter, design tokens,

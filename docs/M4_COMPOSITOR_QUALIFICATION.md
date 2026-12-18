@@ -1218,3 +1218,17 @@ does not identify the exporting client or prove which import generates
 each message. The installed wlroots library contains
 `WLR_SCENE_DISABLE_DIRECT_SCANOUT`, so the test variable is recognised by
 that build; further tracing is needed to locate the remaining imports.
+
+**Waydroid thermal observation (2026-12-18).** During the M4 attended
+session, the owner reported that the phone was hot. The phone was charging
+at 97%; its battery sensor read 40.7 °C, the big and little CPU thermal
+zones read 82 and 81 °C, and the GPU zone read 78 °C. Android's
+`surfaceflinger` used about 485% CPU and several Android Settings
+processes were active. Stopping the Waydroid session and container
+removed those processes. About 50 seconds later the CPU zones were
+61–62 °C, GPU 61 °C and battery 40.5 °C. This establishes that the
+Waydroid workload drove the observed heat, but not why it spawned several
+Settings processes. No thermal shutdown or throttling event was found in
+the checked kernel-journal window. The M4 launcher now keeps Waydroid
+off by default and enables it only for an explicit Android test. This is
+not a power or thermal qualification result.

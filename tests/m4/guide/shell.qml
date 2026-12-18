@@ -44,7 +44,7 @@ ShellRoot {
           text: "Tap Suspend 15 s. The screen goes off; after about 15 s the phone wakes by itself.\nPass: the picture comes back correctly and touch works straight away.",
           actions: ["suspend"] },
         { id: "android", title: "Android apps",
-          text: "Open Android from the app list. The Android home screen appears (drawn in software for now, so it is slow). Open Settings, scroll, use Android's back button, then switch away with the edge and come back.\nPass: it opens, takes touch and switches like the other apps." },
+          text: "Only test this in a session explicitly started with Waydroid; otherwise mark Skip. Open Android from the app list. The Android home screen appears (drawn in software for now, so it is slow). Open Settings, scroll, use Android's back button, then switch away with the edge and come back.\nPass: it opens, takes touch and switches like the other apps." },
         { id: "measure", title: "Last: power measurement",
           text: "Tap Start measuring: this card and the session close, and a plain test window appears. Unplug the USB cable then. For about 25 minutes the phone switches between two compositors by itself; please do not touch it. Plug it back in afterwards.",
           actions: ["measure"] }
