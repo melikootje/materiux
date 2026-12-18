@@ -1053,3 +1053,18 @@ Test 7 is being redone with the fixes; the guide restarted at test 7
   output.
 - The test helper now keeps the panel on for the attended suspend, with
   touch wake off.
+
+**Attended suspend, third try (08:36): surfaces lost on every resume.**
+- With the panel left on, the suspend was clean: 15 s, success 12 to 13,
+  woken by `pm_wakeup_irq` 109. The display came back, but every layer
+  surface was gone again.
+- wlroots logs `Failed to disable CRTC 37` at each resume. MangoWM then
+  destroys and re-creates the output, which closes all layer surfaces.
+  Windows survive; layer surfaces do not.
+- Fix in the session shell and the guide: every `PanelWindow` is made per
+  screen (`Variants { model: Quickshell.screens }`). It is re-created when
+  the output returns, and the state lives outside the windows.
+- Checked over a real 12 s s2idle: the desktop, edge strip and guide are
+  back after resume.
+- The output re-creation itself (kernel or wlroots on gs-decon) is still
+  open, for the display work.

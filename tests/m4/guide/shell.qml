@@ -6,6 +6,7 @@
 //   m4-guide result <n> <id> <pass|fail|skip>
 //   m4-guide request <suspend|measure>   (attended.sh, as root, acts on these)
 // Run by tests/m4/attended.sh; M4 = the folder holding tests/m4 on the phone.
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -68,101 +69,109 @@ ShellRoot {
     readonly property var labels: ({ rotate: "Rotate", upright: "Upright", lock: "Lock now",
                                      suspend: "Suspend 15 s", measure: "Start measuring" })
 
-    PanelWindow {
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "materiux-m4-guide"
-        exclusiveZone: 0
-        anchors { top: true; left: true; right: true }
-        margins { top: 6; left: 8; right: 8 }
-        implicitHeight: guide.open ? card.implicitHeight : 34
-        color: "transparent"
+    // Every layer surface is made per screen and remade when a screen
+    // (re)appears: after a resume MangoWM tears the output down and
+    // creates it again, which closes all layer surfaces.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "materiux-m4-guide"
+            exclusiveZone: 0
+            anchors { top: true; left: true; right: true }
+            margins { top: 6; left: 8; right: 8 }
+            implicitHeight: guide.open ? card.implicitHeight : 34
+            color: "transparent"
 
-        Rectangle {
-            id: card
-            anchors.fill: parent
-            implicitHeight: body.implicitHeight + 20
-            radius: 16
-            color: "#2b2532"
-            border.color: "#4a4058"
-
-            Text {
-                visible: !guide.open
-                anchors.centerIn: parent
-                color: "#d1baff"; font.pixelSize: 13
-                text: guide.step < guide.steps.length && guide.results.length < guide.steps.length
-                      ? "Test " + (guide.step + 1) + " of " + guide.steps.length + " · tap to show"
-                      : "All tests done · thank you"
-            }
-            MouseArea {
-                visible: !guide.open
+            Rectangle {
+                id: card
                 anchors.fill: parent
-                onClicked: guide.open = true
-            }
+                implicitHeight: body.implicitHeight + 20
+                radius: 16
+                color: "#2b2532"
+                border.color: "#4a4058"
 
-            Column {
-                id: body
-                visible: guide.open
-                x: 12; y: 10; width: parent.width - 24
-                spacing: 8
-                Row {
-                    width: parent.width
-                    Text {
-                        width: parent.width - 60
-                        color: "#d1baff"; font.pixelSize: 12; font.letterSpacing: 1
-                        text: "TEST " + (guide.step + 1) + " OF " + guide.steps.length
-                    }
-                    Text {
-                        width: 60; horizontalAlignment: Text.AlignRight
-                        color: "#cbc3d4"; font.pixelSize: 12
-                        text: "Hide"
-                        MouseArea { anchors.fill: parent; anchors.margins: -10; onClicked: guide.open = false }
-                    }
-                }
                 Text {
-                    width: parent.width
-                    color: "#f0e9f7"; font.pixelSize: 18; font.weight: Font.Medium
-                    text: guide.steps[guide.step].title
+                    visible: !guide.open
+                    anchors.centerIn: parent
+                    color: "#d1baff"; font.pixelSize: 13
+                    text: guide.step < guide.steps.length && guide.results.length < guide.steps.length
+                          ? "Test " + (guide.step + 1) + " of " + guide.steps.length + " · tap to show"
+                          : "All tests done · thank you"
                 }
-                Text {
-                    width: parent.width
-                    color: "#cbc3d4"; font.pixelSize: 14; wrapMode: Text.Wrap; lineHeight: 1.15
-                    text: guide.steps[guide.step].text
+                MouseArea {
+                    visible: !guide.open
+                    anchors.fill: parent
+                    onClicked: guide.open = true
                 }
-                Row {
+
+                Column {
+                    id: body
+                    visible: guide.open
+                    x: 12; y: 10; width: parent.width - 24
                     spacing: 8
-                    visible: (guide.steps[guide.step].actions || []).length > 0
-                    Repeater {
-                        model: guide.steps[guide.step].actions || []
-                        delegate: Rectangle {
-                            id: actionButton
-                            required property string modelData
-                            width: actionLabel.implicitWidth + 28; height: 40; radius: 20
-                            color: "#4f378b"
-                            Text {
-                                id: actionLabel
-                                anchors.centerIn: parent
-                                color: "#eaddff"; font.pixelSize: 14
-                                text: guide.labels[actionButton.modelData]
-                            }
-                            MouseArea { anchors.fill: parent; onClicked: guide.act(actionButton.modelData) }
+                    Row {
+                        width: parent.width
+                        Text {
+                            width: parent.width - 60
+                            color: "#d1baff"; font.pixelSize: 12; font.letterSpacing: 1
+                            text: "TEST " + (guide.step + 1) + " OF " + guide.steps.length
+                        }
+                        Text {
+                            width: 60; horizontalAlignment: Text.AlignRight
+                            color: "#cbc3d4"; font.pixelSize: 12
+                            text: "Hide"
+                            MouseArea { anchors.fill: parent; anchors.margins: -10; onClicked: guide.open = false }
                         }
                     }
-                }
-                Row {
-                    spacing: 8
-                    Repeater {
-                        model: [["pass", "Pass", "#3b6939"], ["fail", "Fail", "#8c1d18"], ["skip", "Skip", "#49454f"]]
-                        delegate: Rectangle {
-                            id: resultButton
-                            required property var modelData
-                            width: 88; height: 40; radius: 20
-                            color: resultButton.modelData[2]
-                            Text {
-                                anchors.centerIn: parent
-                                color: "white"; font.pixelSize: 14
-                                text: resultButton.modelData[1]
+                    Text {
+                        width: parent.width
+                        color: "#f0e9f7"; font.pixelSize: 18; font.weight: Font.Medium
+                        text: guide.steps[guide.step].title
+                    }
+                    Text {
+                        width: parent.width
+                        color: "#cbc3d4"; font.pixelSize: 14; wrapMode: Text.Wrap; lineHeight: 1.15
+                        text: guide.steps[guide.step].text
+                    }
+                    Row {
+                        spacing: 8
+                        visible: (guide.steps[guide.step].actions || []).length > 0
+                        Repeater {
+                            model: guide.steps[guide.step].actions || []
+                            delegate: Rectangle {
+                                id: actionButton
+                                required property string modelData
+                                width: actionLabel.implicitWidth + 28; height: 40; radius: 20
+                                color: "#4f378b"
+                                Text {
+                                    id: actionLabel
+                                    anchors.centerIn: parent
+                                    color: "#eaddff"; font.pixelSize: 14
+                                    text: guide.labels[actionButton.modelData]
+                                }
+                                MouseArea { anchors.fill: parent; onClicked: guide.act(actionButton.modelData) }
                             }
-                            MouseArea { anchors.fill: parent; onClicked: guide.record(resultButton.modelData[0]) }
+                        }
+                    }
+                    Row {
+                        spacing: 8
+                        Repeater {
+                            model: [["pass", "Pass", "#3b6939"], ["fail", "Fail", "#8c1d18"], ["skip", "Skip", "#49454f"]]
+                            delegate: Rectangle {
+                                id: resultButton
+                                required property var modelData
+                                width: 88; height: 40; radius: 20
+                                color: resultButton.modelData[2]
+                                Text {
+                                    anchors.centerIn: parent
+                                    color: "white"; font.pixelSize: 14
+                                    text: resultButton.modelData[1]
+                                }
+                                MouseArea { anchors.fill: parent; onClicked: guide.record(resultButton.modelData[0]) }
+                            }
                         }
                     }
                 }
