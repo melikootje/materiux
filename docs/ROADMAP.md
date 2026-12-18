@@ -218,9 +218,25 @@ Applications drew under the status area (the owner saw it in Foot): the
 bar now reserves its 39 px as a layer-shell exclusive zone, and Foot
 opened at y 39
 ([evidence](evidence/m5-2026-12-18-shade/6-app-below-bar.png)).
-Found doing that: apps started from the launcher run in the shell's
-systemd unit, so restarting the shell closes them. They need their own
-unit or scope.
+Apps started from the launcher ran in the shell's systemd unit, so a
+shell restart closed them (it closed the owner's Foot). Each launch now
+runs in its own transient scope under the user's systemd manager
+(`app-materiux-<id>-<stamp>.scope`); on the phone a Foot opened from the
+launcher survived two shell restarts. Over an application the status
+bar is now a solid surface in the sheets' tone; over the desktop it
+stays see-through ([evidence](evidence/m5-2026-12-18-desktop/solid-bar-over-app.png)).
+
+Desktop widgets (spec §3, prototype): below the calendar, the two-column
+system pair, memory in use and CPU load (read from `/proc` every 3 s,
+only while the desktop is on screen); now playing (MPRIS, only while a
+player exists); and recent notifications from the shell's server. The
+widgets scroll above the dock when they need more room. Weather, the
+spec's first column, stays out until there is a weather service. On the
+phone memory read 1.9 GB of 12 GB and CPU 1 % of 8 cores, matching
+`free` ([evidence](evidence/m5-2026-12-18-desktop/widgets.png)). QML
+lint 67 files, 67 tests. Next: the active-windows cards and the
+desktop search of the prototype, then first-party apps (Calculator;
+Phone and Messages against the modem service, for when a SIM is in).
 QML lint 65 files, 61 tests. Not tested on the phone: the Wi-Fi switch,
 volume and media (no player running).
 

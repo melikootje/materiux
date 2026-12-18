@@ -19,6 +19,9 @@ Item {
     property int battery: -1            // percent; -1 unknown
     property bool controlsEnabled: true
     property bool pullEnabled: true
+    // Over an application the bar is a solid tonal surface (the sheets'
+    // surface tone, flat, no shadow); over the desktop it is see-through.
+    property bool solid: false
     signal controlsRequested()
     signal workspaceSelected(int index)
     signal pullMoved(real distance)      // while the finger is down
@@ -26,6 +29,13 @@ Item {
     signal pullCancelled()
 
     implicitHeight: Space.statusHeight
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.surface
+        opacity: root.solid ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Motion.ms(Motion.expand); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasized } }
+    }
 
     TypeText {
         x: 16

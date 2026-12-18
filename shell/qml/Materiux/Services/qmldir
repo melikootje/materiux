@@ -4,3 +4,5 @@ DesktopApps 1.0 DesktopApps.js
 NetworkStatus 1.0 NetworkStatus.js
 SystemControls 1.0 SystemControls.qml
 Models 1.0 Models.js
+ResourceData 1.0 ResourceData.qml
+Resources 1.0 Resources.js

@@ -266,6 +266,15 @@ Item {
             compare(spy.count, 1)
         }
 
+        function test_status_bar_is_solid_only_over_apps() {
+            const b = createTemporaryObject(statusC, host, { solid: false })
+            const surface = b.children[0]
+            compare(surface.color, Theme.surface)
+            compare(surface.opacity, 0)
+            b.solid = true
+            tryCompare(surface, "opacity", 1)
+        }
+
         function test_status_bar_drag_down_reports_the_pull() {
             const b = createTemporaryObject(statusC, host, { battery: 84, controlsEnabled: true })
             const moved = createTemporaryObject(spyC, host, { target: b, signalName: "pullMoved" })

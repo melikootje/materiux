@@ -73,6 +73,8 @@ ShellRoot {
     MangoBackend { id: wm }
     StatusData { id: statusData }
     SystemControls { id: controls }
+    // Read only while the desktop is what the user sees.
+    ResourceData { id: resourceData; active: wm.desktopShown || !wm.windows.some(w => w.visible) }
 
     // The session's notification server (org.freedesktop.Notifications):
     // the shade lists what it receives, newest first, until dismissed.
@@ -132,15 +134,15 @@ ShellRoot {
         if (wm.desktopShown) wm.switchWorkspace(wm.activeWorkspace)
         if (id.startsWith("desktop:")) {
             const entry = DesktopEntries.byId(id.slice(8))
-            if (entry) Quickshell.execDetached(DesktopApps.launchContext(entry, Quickshell.env("HOME")))
+            if (entry) Quickshell.execDetached(DesktopApps.launchContext(entry, Quickshell.env("HOME"), Date.now()))
             else console.warn("materiux-session: desktop entry disappeared", id)
             sheet = ""
             return
         }
         for (let i = 0; i < launchable.length; i++)
             if (launchable[i].id === id)
-                Quickshell.execDetached(launchable[i].command
-                                        || ["/usr/lib/qt6/bin/qml", appDir + launchable[i].file])
+                Quickshell.execDetached(DesktopApps.scoped(launchable[i].command
+                                        || ["/usr/lib/qt6/bin/qml", appDir + launchable[i].file], launchable[i].id, Date.now()))
         sheet = ""
     }
     function activate(id) { wm.activate(id); sheet = "" }
@@ -222,21 +224,67 @@ ShellRoot {
                 names: wm.workspaces.map(w => "Workspace " + w.index)
                 onSelected: index => wm.switchWorkspace(index + 1)
             }
-            Column {
-                id: widgets
+            // The widgets scroll when they need more room than there is
+            // above the dock.
+            Flickable {
+                id: widgetArea
                 x: 12
                 y: desktopDots.y + desktopDots.height + 8
                 width: parent.width - 24
-                spacing: 6
-                ClockCard { id: clockCard; width: parent.width }
-                CalendarWidget {
-                    id: week
-                    width: parent.width
-                    Timer {
-                        interval: 60000
-                        repeat: true
-                        running: true
-                        onTriggered: week.date = new Date()
+                height: desktopDock.y - y - 8
+                contentHeight: widgets.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Column {
+                    id: widgets
+                    width: widgetArea.width
+                    spacing: 6
+                    ClockCard { id: clockCard; width: parent.width }
+                    CalendarWidget {
+                        id: week
+                        width: parent.width
+                        Timer {
+                            interval: 60000
+                            repeat: true
+                            running: true
+                            onTriggered: week.date = new Date()
+                        }
+                    }
+                    // The spec's two-column system-monitoring pair. Weather
+                    // would take the first column; with no weather service
+                    // it is left out, never invented.
+                    Row {
+                        width: parent.width
+                        spacing: 6
+                        // On the readings, not the children's visibility: a
+                        // child of a hidden row reads as hidden itself.
+                        visible: resourceData.memoryValue !== "" || resourceData.cpuValue !== ""
+                        ResourceWidget {
+                            id: memoryWidget
+                            width: (parent.width - 6) / 2
+                            icon: "cpu"
+                            value: resourceData.memoryValue
+                            fraction: resourceData.memoryFraction
+                            label: resourceData.memoryLabel
+                        }
+                        ResourceWidget {
+                            id: cpuWidget
+                            width: (parent.width - 6) / 2
+                            icon: "layers"
+                            value: resourceData.cpuValue
+                            fraction: resourceData.cpuFraction
+                            label: resourceData.cpuLabel
+                        }
+                    }
+                    MediaWidget {
+                        width: parent.width
+                        media: controls.media
+                        onPlayPauseRequested: controls.playPause()
+                    }
+                    NotificationsWidget {
+                        width: parent.width
+                        notifications: shell.notificationList
                     }
                 }
             }
@@ -278,6 +326,7 @@ ShellRoot {
                 battery: statusData.battery
                 wifi: statusData.wifiConnected
                 desktop: false              // the dots are on the desktop, below the camera hole
+                solid: !wm.desktopShown && wm.windows.some(w => w.visible)
                 controlsEnabled: true
                 onControlsRequested: shell.openShade("controls")
                 onPullMoved: distance => shell.pullShade(distance, statusWindow.modelData.height)

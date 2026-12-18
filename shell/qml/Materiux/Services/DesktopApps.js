@@ -23,9 +23,21 @@ function toLauncher(entries, iconPath, exclude) {
     return out
 }
 
-// What to start for an entry: its parsed command, in its own working
-// directory or else the user's home (not the shell's own, which is /).
-function launchContext(entry, home) {
-    return { command: entry.command,
+// What to start for an entry: its parsed command in its own scope, in
+// its own working directory or else the user's home (not the shell's
+// own, which is /).
+function launchContext(entry, home, stamp) {
+    return { command: scoped(entry.command, entry.id, stamp),
              workingDirectory: entry.workingDirectory || home }
+}
+
+// A command run in its own transient systemd scope under the user's
+// manager (app-materiux-<id>-<stamp>.scope, the freedesktop naming), so
+// an app outlives a restart of the shell that started it. The scope keeps
+// the shell's environment and working directory. Unit names allow
+// [A-Za-z0-9:_.-]; anything else in the id becomes "_".
+function scoped(command, appId, stamp) {
+    const id = String(appId).replace(/[^A-Za-z0-9:_.-]/g, "_").slice(0, 80) || "app"
+    return ["systemd-run", "--user", "--scope", "--collect", "--quiet",
+            "--unit=app-materiux-" + id + "-" + stamp, "--"].concat(command)
 }

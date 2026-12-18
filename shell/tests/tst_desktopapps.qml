@@ -35,10 +35,19 @@ TestCase {
 
     function test_launch_starts_in_home_unless_the_entry_says_otherwise() {
         const cmd = ["foot"]
-        let c = DesktopApps.launchContext({ command: cmd, workingDirectory: "" }, "/home/u")
+        let c = DesktopApps.launchContext({ id: "foot", command: cmd, workingDirectory: "" }, "/home/u", 7)
         compare(c.workingDirectory, "/home/u")
-        compare(c.command, cmd)
-        c = DesktopApps.launchContext({ command: cmd, workingDirectory: "/srv" }, "/home/u")
+        compare(c.command.slice(-2).join(" "), "-- foot")
+        c = DesktopApps.launchContext({ id: "foot", command: cmd, workingDirectory: "/srv" }, "/home/u", 7)
         compare(c.workingDirectory, "/srv")
+    }
+
+    function test_apps_run_in_their_own_scope() {
+        compare(DesktopApps.scoped(["foot", "-e", "top"], "org.codeberg.dnkl.foot", 12).join(" "),
+                "systemd-run --user --scope --collect --quiet --unit=app-materiux-org.codeberg.dnkl.foot-12 -- foot -e top")
+        // ids are reduced to what a unit name allows; arguments are not touched
+        const c = DesktopApps.scoped(["a b"], "x y/z;$(rm)", 1)
+        compare(c[5], "--unit=app-materiux-x_y_z___rm_-1")
+        compare(c[7], "a b")
     }
 }
