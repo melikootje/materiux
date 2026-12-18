@@ -97,14 +97,21 @@ ShellRoot {
     }
 
     // Sheets: modal while open, everywhere except the edge strip, so the
-    // edge gesture keeps working on top of a sheet.
+    // edge gesture keeps working on top of a sheet. While open they take the
+    // keyboard (exclusive), so an app's text field loses focus and the
+    // on-screen keyboard closes. They keep clear of space other surfaces
+    // reserve (the on-screen keyboard), so the launcher's search field
+    // stays above the keyboard it opens.
     PanelWindow {
         id: sheets
         visible: shell.sheet !== ""
-        WlrLayershell.layer: WlrLayer.Overlay
+        // Top, not Overlay: the on-screen keyboard is a top-layer surface,
+        // and MangoWM stacks and arranges overlay surfaces before it, so an
+        // overlay sheet would cover the keyboard and never see its zone.
+        WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "materiux-sheets"
-        WlrLayershell.keyboardFocus: shell.sheet === "launcher" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        exclusionMode: ExclusionMode.Normal
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
         mask: Region { item: inputArea }
@@ -166,11 +173,13 @@ ShellRoot {
         }
     }
 
-    // The bottom-edge strip: input only here, no layout space taken.
+    // The bottom-edge strip: input only here, no layout space taken. It
+    // ignores space other surfaces reserve: with exclusiveZone 0 the
+    // compositor moved it above the on-screen keyboard, away from the edge.
     PanelWindow {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "materiux-edge"
-        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Ignore
         anchors { left: true; right: true; bottom: true }
         implicitHeight: Space.edgeHeight
         color: "transparent"

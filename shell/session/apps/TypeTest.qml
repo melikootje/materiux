@@ -8,10 +8,17 @@ Window {
     visible: true
     title: "Typing test"
     color: "#1f1a24"
+    // Tapping outside the fields ends editing, which closes the on-screen
+    // keyboard (as a phone app would).
+    MouseArea {
+        anchors.fill: parent
+        onClicked: sink.forceActiveFocus()
+    }
+    Item { id: sink }
     Column {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 24 }
         spacing: 16
-        Text { color: "#e8def8"; font.pixelSize: 20; text: "Tap a field and type" }
+        Text { color: "#e8def8"; font.pixelSize: 20; text: "Tap a field and type; tap here to close the keyboard" ; width: parent.width; wrapMode: Text.Wrap }
         Repeater {
             model: 2
             Rectangle {

@@ -13,7 +13,8 @@ import Quickshell.Wayland
 ShellRoot {
     id: guide
     readonly property string m4: Quickshell.env("M4") || "/home/meliko/m4"
-    property int step: 0
+    // M4_GUIDE_START=<n>: begin at test n (to redo a test after a fix).
+    property int step: Math.max(0, (parseInt(Quickshell.env("M4_GUIDE_START")) || 1) - 1)
     property bool open: true
     property var results: []
 

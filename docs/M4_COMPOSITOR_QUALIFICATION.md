@@ -934,3 +934,35 @@ Limits, to be stated with every figure:
 Started from the guide's last step, or `systemd-run --unit=m4-measure
 /home/meliko/m4/measure.sh <dir>` with the USB cable then unplugged.
 No figures yet.
+
+## Attended session, first findings (2026-12-18)
+
+Tester results so far: scrolling, edge activation, the dock/deck/desktop
+stages, cancel and reverse, app switching and workspace switching
+**pass**. Keyboards **fail**:
+- The edge strip had `exclusiveZone 0`. Layer-shell then places it clear
+  of other surfaces' exclusive zones, so with the on-screen keyboard up
+  the strip sat above the keyboard, not at the edge. The edge gesture was
+  unreachable and the tester was stuck in Typing test. Fixed: the strip
+  ignores exclusive zones (`ExclusionMode.Ignore`).
+- Opening the dock or deck left the app's text field focused, so the
+  keyboard stayed up. Fixed: open sheets take the keyboard
+  (`WlrKeyboardFocus.Exclusive`), the app's `text-input-v3` is disabled and
+  squeekboard hides. Checked: with the keyboard up, the edge swipe opens
+  the dock and the keyboard closes.
+- The launcher's search field opened the keyboard underneath the sheet.
+  MangoWM stacks and arranges overlay surfaces before top-layer ones, and
+  squeekboard is top-layer. Fixed: the sheets are on the top layer and
+  respect exclusive zones, so the launcher moves above the keyboard
+  (checked, typing reaches the field). The edge strip, stage preview and
+  test guide stay on the overlay layer.
+- Typing test had no way to end editing. Fixed: a tap outside the fields
+  ends it.
+- The keyboard was light (Adwaita) in a dark session. With
+  `GTK_THEME=Adwaita:dark` it is dark grey with a blue Return key. A
+  Materiux stylesheet was not applied, either as `style.css` or as
+  `themes/Adwaita:dark.css`. A Materiux-styled on-screen keyboard needs
+  its own work: theming squeekboard properly, or our own keyboard.
+
+Test 7 is being redone with the fixes; the guide restarted at test 7
+(`M4_GUIDE_START=7`), and the earlier `fail` stays in `results.txt`.

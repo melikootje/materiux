@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Materiux dark tonal colours for squeekboard (M4 test session only):
+   tried as ~/.local/share/squeekboard/style.css and themes/Adwaita:dark.css;
+   squeekboard 1.43.1 applied neither (2026-12-18). */
+sq_view {
+    background-color: #1d1a22;
+    color: #e6e0e9;
+    font-family: sans-serif;
+    font-size: 16px;
+}
+sq_view sq_button {
+    color: #e6e0e9;
+    background: #36303d;
+    border-color: #36303d;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 10px;
+    margin: 4px 2px 4px 2px;
+}
+sq_button.altline, sq_button.special, sq_button.wide {
+    background: #2b2532;
+    border-color: #2b2532;
+}
+sq_button:active {
+    background: #4f378b;
+    border-color: #4f378b;
+}
+sq_button.locked {
+    background: #d0bcff;
+    border-color: #d0bcff;
+    color: #381e72;
+}
+#Return {
+    background: #d0bcff;
+    border-color: #d0bcff;
+    color: #381e72;
+}
