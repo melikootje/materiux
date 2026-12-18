@@ -213,6 +213,7 @@ ShellRoot {
                 anchors.fill: parent
                 time: statusData.time
                 battery: statusData.battery
+                wifi: statusData.wifiConnected
                 desktop: false
                 controlsEnabled: false
             }

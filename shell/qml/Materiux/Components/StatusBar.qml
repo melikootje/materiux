@@ -48,7 +48,9 @@ Item {
         activeFocusOnTab: root.controlsEnabled
         Accessible.role: root.controlsEnabled ? Accessible.Button : Accessible.StaticText
         Accessible.name: root.controlsEnabled ? "System controls"
-                                             : root.battery >= 0 ? "Battery " + root.battery + " percent" : ""
+                         : [root.wifi ? "Wi-Fi connected" : "",
+                            root.battery >= 0 ? "Battery " + root.battery + " percent" : ""]
+                           .filter(t => t !== "").join(", ")
         Accessible.onPressAction: if (root.controlsEnabled) root.controlsRequested()
         Keys.onReturnPressed: if (root.controlsEnabled) root.controlsRequested()
         Row {

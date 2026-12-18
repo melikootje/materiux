@@ -181,7 +181,18 @@ overlays the area while it is open; it was restored after the capture
 ([evidence](evidence/m5-2026-12-18-status.png)). The current shell passes
 QML lint and 46 tests; the new test checks that unavailable system
 controls do not respond to taps.
-Interactive controls, connectivity data and workspace indicators remain
+Wi-Fi is now real data: `StatusData.wifiConnected` reads Quickshell's
+`Networking` devices (NetworkManager backend; NetworkManager manages
+`wlp1s0` on the phone) and is true only while a Wi-Fi device reports
+connected. A probe showed the device model empty for the first second
+and filled from the second on, so the icon appears about a second after
+the shell starts rather than being assumed. On the phone the icon showed
+while connected, disappeared after `nmcli device disconnect wlp1s0` and
+came back on reconnect ([connected](evidence/m5-2026-12-18-wifi-connected.png),
+[disconnected](evidence/m5-2026-12-18-wifi-disconnected.png); the guide
+was paused for the captures and restarted). Signal strength is not shown
+yet. Cellular stays hidden: there is no modem data source (omamobile-sitd
+reports no SIM). Interactive controls and workspace indicators remain
 open for the production status area.
 
 An earlier native app discovery probe on the phone logged that
@@ -213,10 +224,14 @@ the glyph when the theme has none), and native apps start in the entry's
 own working directory or else the user's home instead of the shell's
 `/`. On the phone the launcher showed the themed icons (CMake, Foot,
 Ardour, the Qt V4L2 tools), and Foot opened from it with its shell in
-`~`. QML lint 62 files, 50 tests. Still open for discovery: hiding
-entries that are not meant for a phone launcher (Foot Server, CMake),
-entries with `Terminal=true` (not run in a terminal yet), a stable order,
-and Android apps as a separate integration. A Qt V4L2 tool opened from
+`~`. Entries are now sorted by name, case folded (QML's JavaScript
+ignores `localeCompare` options), so the order no longer follows the
+directory scan. QML lint 63 files, 54 tests. Still open for discovery:
+hiding entries that are not meant for a phone launcher (Foot Server,
+CMake; none of the installed entries mark this themselves, so it needs a
+policy rather than a hard-coded list), entries with `Terminal=true` (none
+visible on the phone today; not run in a terminal yet), and Android apps
+as a separate integration. A Qt V4L2 tool opened from
 the launcher exited without a window; not investigated.
 
 The first M5 compositor-bridge D-Bus contract is drafted in

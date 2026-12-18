@@ -17,13 +17,20 @@ TestCase {
             { id: "missing", name: "Missing", icon: "no-such-icon" }
         ]
         const items = DesktopApps.toLauncher(entries, icons, ["Waydroid"])
-        compare(items.map(i => i.id).join(),
-                "desktop:org.codeberg.dnkl.foot,desktop:plain,desktop:missing")
+        compare(items.map(i => i.name).join(), "Foot,Missing,Plain")
+        compare(items[0].id, "desktop:org.codeberg.dnkl.foot")
         compare(items[0].source, "image://icon/foot")
         compare(items[0].type, "Linux")
-        compare(items[1].source, "")       // no icon name: the glyph
-        compare(items[2].source, "")       // not in the theme: the glyph
-        compare(items[2].icon, "grid")
+        compare(items[2].source, "")       // no icon name: the glyph
+        compare(items[1].source, "")       // not in the theme: the glyph
+        compare(items[1].icon, "grid")
+    }
+
+    function test_order_is_by_name_whatever_the_scan_order() {
+        const a = [{ id: "z", name: "zeta" }, { id: "b", name: "Beta" }, { id: "a", name: "alpha" }]
+        const names = DesktopApps.toLauncher(a, icons).map(i => i.name).join()
+        compare(names, "alpha,Beta,zeta")
+        compare(DesktopApps.toLauncher(a.slice().reverse(), icons).map(i => i.name).join(), names)
     }
 
     function test_launch_starts_in_home_unless_the_entry_says_otherwise() {

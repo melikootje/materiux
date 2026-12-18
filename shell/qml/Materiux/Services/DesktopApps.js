@@ -7,6 +7,8 @@
 // Launcher items: { id, name, icon, source, type }. `iconPath(name)` gives
 // the themed icon's URL, or "" when the theme has none (the launcher then
 // draws its glyph). Hidden entries and the ids in `exclude` are left out.
+// Sorted by name (case-insensitive), so the order does not follow the
+// order of the asynchronous directory scan.
 function toLauncher(entries, iconPath, exclude) {
     const skip = exclude || []
     const out = []
@@ -16,6 +18,8 @@ function toLauncher(entries, iconPath, exclude) {
         out.push({ id: "desktop:" + e.id, name: e.name, icon: "grid",
                    source: e.icon ? iconPath(e.icon) : "", type: "Linux" })
     }
+    // QML's JavaScript ignores localeCompare's options: fold case first.
+    out.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
     return out
 }
 
