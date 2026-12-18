@@ -1,6 +1,9 @@
-# Materiux visual design, Revision 3.3
+# Materiux visual design, Revision 3.3.1
 
-Status: 2026-12-18. This revision covers visual styling only. Navigation,
+Status: 2026-12-18. Revision 3.3 restored a flat, colourful, organic look.
+Revision 3.3.1 corrects how it was applied: component geometry is now
+consistent within each family, and the Gesture Deck's established
+hierarchy is back (§3, §5, §8). These revisions cover visual styling only. Navigation,
 gestures and behaviour are unchanged from [SHELL_UX_SPEC](SHELL_UX_SPEC.md)
 Revision 3.2, which stays authoritative for them. Revision 3.3 corrects the
 shell's look towards flat Material 3 Expressive.
@@ -8,11 +11,12 @@ shell's look towards flat Material 3 Expressive.
 Reference order, from the owner's correction:
 
 1. The boot splash and branding (`packages/materiux-plymouth-theme`).
-2. The original flat Material 3 Expressive shell idea.
-3. UX Revision 3.2, for behaviour.
-4. The HTML prototype ([design/prototype](../design/prototype/materiux-prototype.html)),
-   for arrangement only.
-5. Material 3 Expressive principles.
+2. The original interactive prototype
+   ([design/prototype](../design/prototype/materiux-prototype.html)), for
+   component placement, relative sizing and visual hierarchy.
+3. UX Revision 3.2, for navigation and behaviour.
+4. Revision 3.3, for flat colour, organic styling and no simulated depth.
+5. Revision 3.3.1, for consistent component geometry and shape meaning.
 
 **Dark is the default and the primary design target.** Light is the
 variant, and both are flat and expressive. An optional subdued theme
@@ -92,51 +96,53 @@ gradients or glass.
 
 ## 3. Shape
 
-### The shape rule
+Shape variation must be deliberate and carry meaning. Each component
+family has one default geometry, padding and type. Where the family has
+states, each state has one geometry too. Equivalent instances never
+differ: shape never depends on an item's index, position, name or colour.
+Colour may differ between instances (each app, each workspace), shape
+may not.
 
-A control's shape follows from what it is, not from where it sits. The
-same kind of thing has the same shape everywhere:
+All corner values live in `Radius.qml` (the Material 3 Expressive scale,
+plus one token per family and state). Sizes live in `Space.qml`.
 
-| Role | Shape | Selected or current | Examples |
+| Family (QML) | Default | States | Used for |
 | --- | --- | --- | --- |
-| **Place**: something you go to | Circle with its label below | Scalloped cookie, with a pill under it | Desktop, Workspaces and every app in the Gesture Deck; apps in the docks, launcher and overview; the dock's launcher and overview |
-| **Action**: something you do | Pill, or a circle when it is icon-only | — (pressed: corners squeeze) | Search, Controls, Layouts, Return to desktop, play/pause |
-| **Toggle or choice** | Rounded square (20 px) | Pill in primary | Quick settings, layouts, stage chip |
-| **Container** | Large corners (28–48 px), small where two meet | Larger corners (current workspace) | Sheets, desktop widgets, workspace cards, docks |
+| `PrimaryNavigationButton` | Rounded rectangle, 24 px corners, 64 px tall, icon and title-size label | Pressed: 16 px corners | Desktop and Workspaces in the Gesture Deck (equal widths), Return to desktop |
+| `SecondaryActionButton` | Capsule, 48 px tall, icon and label | Pressed: 12 px corners | Controls, Layouts |
+| `SearchField` | Full-width capsule, 52 px tall | — | Gesture Deck, launcher |
+| `AppIcon` (ApplicationIcon) | Rounded square, 50 px with 16 px corners (40 px compact), label, running dot | Focused: becomes a circle and its dot a pill. Pressed: 8 px corners | Gesture Deck strip, launcher, overview, contextual dock (compact, no label) |
+| `WorkspaceCard` | Rounded rectangle, 28 px corners, number, name, preview, app indicators | Current: primary colour and a check; shape unchanged | Workspace overview |
+| `Tile` (toggle and choice) | Rounded square, 20 px corners | On: pill in primary. Pressed: 8 px | Quick settings, layouts |
+| `RoundButton` | Circle, icon only | State (playing): rounded square. Pressed: squeezed | Contextual dock's Desktop and deck buttons, play/pause |
+| Dock button | Rounded square, 16 px; the launcher filled, the others icon only | Pressed: tonal fill | Desktop dock |
+| `Sheet` | 32 px corners (compact contextual dock: 48 px) | — | Every sheet |
+| `Block` (ExpressiveWidget) | Large corners, 28–48 px, with a small corner where it meets its neighbour | — | Desktop widgets, which may differ by function |
+| `DecorativeShape` | Organic polar shapes: circle, squircle, cookies, clover, flower, sunny, burst | `kind` changes morph | Non-interactive only: floral clock, album ornament, today in the week |
 
-Colour, not shape, separates places of one kind: Desktop is primary,
-Workspaces tonal, and each app has its own colour. In the Gesture Deck,
-Desktop and Workspaces are the first two places of one row. The running
-apps follow in the sideways strip, at the same size, so Revision 3.2's
-one-tap Desktop and Workspaces stay as they are.
+`DecorativeShape` is never the shape of an interactive control.
 
-### Primitives
+**Shape morphing** is used only for real state changes:
+- a toggle switching on
+- a press and release
+- the focused app
+- the playing state
+- the move from the compact dock to the expanded deck
 
-`Radius.qml` holds the Material 3 Expressive corner scale (4, 8, 12, 16,
-20, 28, 32, 48, full) and its named uses. Components:
+Each family morphs the same way for every instance. Morphs use a 320 ms
+spring and are turned off with reduced motion.
 
-- **`MorphShape`.** Organic polar shapes: circle, squircle, cookies with
-  4/6/9/12 scallops, four-leaf clover, flower, sunny and burst. A change of
-  `kind` morphs with a short spring. These carry selection: the focused
-  app's circle becomes a scalloped cookie, today in the week widget is a
-  cookie, and the playing control turns from a circle to a six-scallop
-  cookie.
-- **`Block`.** A flat colour block with large corners. `tight` corners
-  meet a neighbour, so blocks group by shape, not by a frame. The weather
-  and memory pair is an example.
-- **`ActionPill`.** The action shape: a tonal pill, primary for a
-  sheet's one main action.
-- **`ButtonGroup`.** Connected toggle buttons with pill outer ends and
-  8 px inner corners. It is available for choices of one, but nothing uses
-  it at the moment.
-- **`Tile`.** A tonal button with 20 px corners. Selected, it becomes a
-  pill in primary; pressed, it gets 8 px corners. Used for quick settings
-  and layouts.
-- **Pills and circles.** The dock, the search field, round buttons and
-  running pills.
+**Expressiveness** comes from:
+- the floral clock
+- the widgets' different proportions and the dashboard's asymmetric
+  composition
+- large type
+- pastel tonal colour
+- the organic wallpaper
+- fluid transitions
 
-Nesting is at most two levels: a sheet, then a block or shape. No icon
-sits in a container inside a card inside a sheet.
+It does not come from equivalent buttons or cards having different
+silhouettes.
 
 ## 4. Type
 
@@ -171,19 +177,27 @@ it in one place.
     which need only the clock; the others join with their services.
 - **Wallpaper.** A flat canvas with solid organic shapes at the corners,
   after the splash. There is no gradient. A user image replaces it.
-- **Dock.** A flat capsule of places: the launcher a primary circle,
-  pinned apps circles in their colours with running dots, and the overview
-  a tonal circle. The focused app in the contextual dock is a cookie with
-  a pill.
-- **Gesture Deck.** One flat surface with one row of places: Desktop
-  (primary circle), Workspaces (tonal circle), then the running apps
-  (circles in their own colours, the focused one a cookie). After the row
-  come the actions: the search pill and the Controls and Layouts pills.
-  All Revision 3.2 functions and geometry are unchanged.
-- **Workspace overview.** Flat cards, each workspace in its own colour.
-  The current one is primary with 48 px corners, a shape change and not a
-  frame. A real compositor preview shows when one exists; otherwise the
-  card shows the apps' icons.
+- **Dock.** As in the prototype: a flat tonal capsule. The launcher is a
+  filled primary rounded square. Pinned apps and the overview are their
+  icon, apps in their own colour, with running dots.
+- **Compact contextual dock.** A deliberately condensed, icon-only
+  surface. Desktop and the deck are round buttons; apps are compact
+  ApplicationIcons. It is not the expanded deck made smaller.
+- **Gesture Deck.** The prototype's arrangement, on one flat surface:
+  - A: header, with handle, label and dismiss.
+  - B: Desktop (primary) and Workspaces (primary container), two equal
+    PrimaryNavigationButtons side by side.
+  - C: a separate Running applications section, with its label and the
+    sideways strip of ApplicationIcons. It looks the same with one app as
+    with many, and never contains Desktop or Workspaces.
+  - D: the search capsule.
+  - E: Controls and Layouts as SecondaryActionButtons. Layouts is hidden
+    when the compositor offers no layouts.
+- **Workspace overview.** Every workspace is the same WorkspaceCard;
+  colours cycle through the accent families. The current one is primary
+  with a check. The preview area shows the compositor's image when one
+  exists, otherwise the last app's icon or "Empty". Return to desktop is
+  a full-width PrimaryNavigationButton.
 - **Quick settings.** Tonal tiles that morph to primary pills. Sliders
   are thick and flat: a 16 px pill track, a gap, and a 4 px handle. Now
   playing is a row of shapes on the sheet, not a card.
@@ -212,7 +226,7 @@ layouts.
 | After | ![](evidence/visual-rev3.3/after-dark.png) | ![](evidence/visual-rev3.3/after-light.png) |
 
 **On the Pixel 7 Pro** (2026-12-18, MangoWM wl-only, real time and date,
-`grim`), after the shape rule:
+`grim`), after the shape rule (superseded by Revision 3.3.1, §8):
 - [Desktop](evidence/visual-rev3.3/phone-dark-desktop.png).
 - [Gesture Deck](evidence/visual-rev3.3/phone-dark-deck.png) over Scroll
   test. Layouts is hidden because MangoWM's bridge reports no layouts.
@@ -231,3 +245,51 @@ subdued theme were not checked on the phone.
 
 The HTML prototype has a Revision 3.3 stylesheet with the same role
 values. Its markup and behaviour are unchanged; dark is its default again.
+
+## 8. Revision 3.3.1 correction record
+
+What went wrong, and in which commits:
+
+- **`cd690e4`** applied a "shape by role" rule that I invented. It turned
+  Desktop and Workspaces into circular app-style shortcuts, merged them
+  into the running-apps row, and made the dock buttons circles. These
+  were component and layout changes made in response to a complaint
+  about shape consistency. Revision 3.3.1 reverts them.
+- **`36acbaa`** introduced the following, all now removed:
+  - workspace cards whose inner corners depended on their column
+    (`index % 2`), with the current card at 48 px corners
+  - interactive controls (app icons, contextual dock apps, the play
+    button) drawn with the decorative shape generator
+  - a connected button group with different inner and outer corners for
+    Desktop and Workspaces
+
+The dark neutral roles also lost some saturation (surface and tonal
+levels), because the shell looked heavily blue or purple on the phone.
+The photos also suggest the panel shows colours more saturated than the
+sRGB renders: Materiux does not set the display's colour mode yet. That
+is not checked and is recorded here as an open item.
+
+Evidence (`tools/shell-check --render`, before = `940f440`). Each sheet
+shows desktop, compact dock, Gesture Deck with five apps, Gesture Deck
+with one app, workspace overview, launcher, controls and layouts:
+
+| | Dark | Light |
+| --- | --- | --- |
+| Before | ![](evidence/visual-rev3.3.1/before-dark.png) | ![](evidence/visual-rev3.3.1/before-light.png) |
+| After | ![](evidence/visual-rev3.3.1/after-dark.png) | ![](evidence/visual-rev3.3.1/after-light.png) |
+
+[On the Pixel 7 Pro](evidence/visual-rev3.3.1/phone-dark.png), MangoWM
+wl-only, 2026-12-18: desktop, compact dock, expanded deck with one
+running app (no Layouts: MangoWM's bridge reports none) and the workspace
+overview. The shell started without QML warnings.
+
+New tests check the following. All 37 pass.
+- All workspace cards share one radius on every corner, and one size.
+- The deck has exactly two equal PrimaryNavigationButtons above a
+  separate strip.
+- The strip never contains Desktop or Workspaces.
+- Controls and Layouts are SecondaryActionButtons and follow the
+  capability rule.
+
+Revision 3.2 behaviour, application geometry and gesture handling are
+unchanged. No gesture, input or compositor code was touched.

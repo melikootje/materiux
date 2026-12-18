@@ -35,14 +35,14 @@
 .music-card{background:var(--sage);color:var(--sage-on);border-radius:48px;padding:14px;margin-top:6px}
 .album{width:60px;height:60px;border-radius:0;background:var(--pink);color:var(--pink-on);clip-path:polygon(50.0% 0.0%,54.3% 0.6%,58.4% 2.2%,62.2% 4.5%,65.6% 7.0%,69.9% 7.3%,74.3% 8.0%,78.5% 9.4%,82.1% 11.7%,85.1% 14.9%,87.2% 18.8%,88.6% 23.0%,89.6% 27.1%,92.7% 30.1%,95.6% 33.4%,97.9% 37.2%,99.2% 41.3%,99.4% 45.7%,98.6% 50.0%,96.9% 54.1%,95.1% 57.9%,95.5% 62.2%,95.6% 66.6%,95.0% 71.0%,93.3% 75.0%,90.6% 78.5%,87.2% 81.2%,83.3% 83.3%,79.4% 85.0%,77.0% 88.6%,74.3% 92.0%,71.0% 95.0%,67.1% 97.0%,62.8% 97.9%,58.4% 97.8%,54.1% 96.9%,50.0% 95.8%,45.9% 96.9%,41.6% 97.8%,37.2% 97.9%,32.9% 97.0%,29.0% 95.0%,25.7% 92.0%,23.0% 88.6%,20.6% 85.0%,16.7% 83.3%,12.8% 81.2%,9.4% 78.5%,6.7% 75.0%,5.0% 71.0%,4.4% 66.6%,4.5% 62.2%,4.9% 57.9%,3.1% 54.1%,1.4% 50.0%,0.6% 45.7%,0.8% 41.3%,2.1% 37.2%,4.4% 33.4%,7.3% 30.1%,10.4% 27.1%,11.4% 23.0%,12.8% 18.8%,14.9% 14.9%,17.9% 11.7%,21.5% 9.4%,25.7% 8.0%,30.1% 7.3%,34.4% 7.0%,37.8% 4.5%,41.6% 2.2%,45.7% 0.6%)}
 .music-card .round{width:56px;height:56px}
-.round{width:44px;height:44px;background:var(--tonal)}
+.round{width:44px;height:44px;background:var(--tonal);transition:border-radius .32s}
 .section .eyebrow{text-transform:none}
 .windows{gap:6px}
 .window-card{background:var(--tone,var(--lavender));color:var(--tone-on,var(--lavender-on));border-radius:28px;padding:14px;min-height:104px;display:flex;flex-direction:column;justify-content:flex-end}
 .window-card .preview{display:none}.window-card svg{stroke:currentColor;width:30px;height:30px}.window-card .row{flex-direction:column;align-items:flex-start;gap:16px}.window-card .row span{font-size:16px!important;font-weight:600}
 .search{background:var(--tonal);border-radius:999px;padding:15px 18px;font-size:14px;color:var(--muted)}.search svg{stroke:var(--ink)}
 .dock{background:var(--tonal);border:0;border-radius:999px;box-shadow:none;padding:8px}
-.dock button{width:46px;min-width:46px;border-radius:50%;padding:5px}.dock button svg{stroke:color-mix(in srgb,var(--tone,var(--ink)) 45%,var(--ink))}.dock .accent svg{stroke:var(--on)}
+.dock button{border-radius:16px}.dock button svg{stroke:color-mix(in srgb,var(--tone,var(--ink)) 45%,var(--ink))}.dock .accent svg{stroke:var(--on)}
 .phone:not(.light) .dock button svg{stroke:var(--tone,var(--ink))}
 .dot{width:5px;height:5px}.dot.focused{width:18px}
 .edge.active i{background:var(--primary)}
@@ -53,25 +53,29 @@
 .tile{background:var(--tonal);color:var(--ink);border-radius:20px;padding:12px 14px;font-size:13px;font-weight:600;min-height:56px;overflow-wrap:normal;transition:border-radius .32s cubic-bezier(.34,1.56,.64,1),background .15s}
 .tile.active{background:var(--primary);color:var(--on);border-radius:999px}
 .tile:active{border-radius:8px}
-/* Shape rule (docs/VISUAL_DESIGN.md §3): places are circles with a label,
-   actions are pills, toggles are rounded squares that become pills. */
-.actions:has(>[data-act="desktop"]){display:flex;gap:4px}
-.actions>[data-act="desktop"],.actions>[data-act="spaces"]{flex:0 0 23%;overflow:visible;white-space:nowrap;letter-spacing:-.2px;flex-direction:column;justify-content:flex-start;background:none!important;color:var(--ink)!important;padding:2px 0;min-height:0;gap:6px;font-size:11.5px;font-weight:400;border-radius:0!important}
-.actions>[data-act="desktop"] svg,.actions>[data-act="spaces"] svg{box-sizing:content-box;padding:13px;border-radius:50%;background:var(--tonal);stroke:var(--ink)}
-.actions>[data-act="desktop"] svg{background:var(--primary);stroke:var(--on)}
-.actions>[data-act="controls"],.actions>[data-act="layouts"]{border-radius:999px!important;justify-content:center}
+/* Revision 3.3.1 component families (docs/VISUAL_DESIGN.md §3): one
+   geometry per family, never per item. Primary navigation (Desktop,
+   Workspaces): equal 64 px rounded rectangles. Secondary actions
+   (Controls, Layouts): 48 px capsules. */
+.actions>[data-act="desktop"],.actions>[data-act="spaces"]{min-height:64px;border-radius:24px!important;font-size:16px;font-weight:600;padding:0 14px;gap:8px}
+.actions>[data-act="desktop"]{background:var(--primary);color:var(--on)}
+.actions>[data-act="spaces"]{background:var(--container);color:var(--ink)}
+.phone.light .actions>[data-act="spaces"]{color:var(--lavender-on)}
+.actions>[data-act="desktop"] svg,.actions>[data-act="spaces"] svg{width:24px;height:24px;flex-shrink:0}.actions>[data-act="desktop"],.actions>[data-act="spaces"]{font-size:min(16px,4.3cqw);white-space:nowrap;overflow:hidden}
+.actions>[data-act="controls"],.actions>[data-act="layouts"]{min-height:48px;border-radius:999px!important;justify-content:center}
+.actions>[data-act="controls"]:active,.actions>[data-act="layouts"]:active{border-radius:12px!important}
 .app-grid{gap:14px 4px}
 .app-icon{width:50px;height:50px;border-radius:0;background:none;isolation:isolate}
-.app-icon:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--tone,var(--lavender));border-radius:50%;transition:clip-path .32s}
-.app-icon.focused{outline:0}.app-icon.focused:before{border-radius:0;clip-path:polygon(50.0% 0.0%,54.3% 0.6%,58.4% 2.2%,62.2% 4.5%,65.6% 7.0%,69.9% 7.3%,74.3% 8.0%,78.5% 9.4%,82.1% 11.7%,85.1% 14.9%,87.2% 18.8%,88.6% 23.0%,89.6% 27.1%,92.7% 30.1%,95.6% 33.4%,97.9% 37.2%,99.2% 41.3%,99.4% 45.7%,98.6% 50.0%,96.9% 54.1%,95.1% 57.9%,95.5% 62.2%,95.6% 66.6%,95.0% 71.0%,93.3% 75.0%,90.6% 78.5%,87.2% 81.2%,83.3% 83.3%,79.4% 85.0%,77.0% 88.6%,74.3% 92.0%,71.0% 95.0%,67.1% 97.0%,62.8% 97.9%,58.4% 97.8%,54.1% 96.9%,50.0% 95.8%,45.9% 96.9%,41.6% 97.8%,37.2% 97.9%,32.9% 97.0%,29.0% 95.0%,25.7% 92.0%,23.0% 88.6%,20.6% 85.0%,16.7% 83.3%,12.8% 81.2%,9.4% 78.5%,6.7% 75.0%,5.0% 71.0%,4.4% 66.6%,4.5% 62.2%,4.9% 57.9%,3.1% 54.1%,1.4% 50.0%,0.6% 45.7%,0.8% 41.3%,2.1% 37.2%,4.4% 33.4%,7.3% 30.1%,10.4% 27.1%,11.4% 23.0%,12.8% 18.8%,14.9% 14.9%,17.9% 11.7%,21.5% 9.4%,25.7% 8.0%,30.1% 7.3%,34.4% 7.0%,37.8% 4.5%,41.6% 2.2%,45.7% 0.6%)}
+.app-icon:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--tone,var(--lavender));border-radius:16px;transition:border-radius .32s cubic-bezier(.34,1.56,.64,1)}
+.app-icon.focused{outline:0}.app-icon.focused:before{border-radius:50%}
 .app-icon svg{stroke:var(--tone-on,var(--lavender-on))}
 .app-icon.android:after{background:var(--sage);color:var(--sage-on);width:17px;height:17px;border-radius:50%;font-size:10px}
 [data-act="open:files"]{--tone:var(--lavender);--tone-on:var(--lavender-on)}[data-act="open:terminal"]{--tone:var(--sage);--tone-on:var(--sage-on)}[data-act="open:browser"]{--tone:var(--periwinkle);--tone-on:var(--periwinkle-on)}[data-act="open:signal"]{--tone:var(--periwinkle);--tone-on:var(--periwinkle-on)}[data-act="open:notes"]{--tone:var(--pink);--tone-on:var(--pink-on)}[data-act="open:music"]{--tone:var(--peach);--tone-on:var(--peach-on)}[data-act="open:settings"]{--tone:var(--lavender);--tone-on:var(--lavender-on)}[data-act="open:camera"]{--tone:var(--sage);--tone-on:var(--sage-on)}
 .spaces-grid{gap:6px}
 .space-card{border:0;border-radius:28px;padding:16px;background:var(--lavender);color:var(--lavender-on)}
 .space-card:nth-child(2){background:var(--periwinkle);color:var(--periwinkle-on)}.space-card:nth-child(3){background:var(--sage);color:var(--sage-on)}.space-card:nth-child(4){background:var(--peach);color:var(--peach-on)}
-.space-card.active{background:var(--primary)!important;color:var(--on)!important;border-radius:48px}
-.space-card svg{stroke:currentColor}.space-preview{display:none}
+.space-card.active{background:var(--primary)!important;color:var(--on)!important}
+.space-card svg{stroke:currentColor}.space-preview{background:color-mix(in srgb,currentColor 14%,transparent);border-radius:12px;height:64px}.space-preview .mini-app{background:color-mix(in srgb,currentColor 16%,transparent)}.space-preview .mini-line{background:currentColor}
 .split-pane{border:0;background:var(--tonal)}.float-scene{background:var(--container)}.floating{border:0;box-shadow:none;background:var(--surface)}
 .stage{border:0;box-shadow:none;background:var(--surface)}.stage span{background:var(--tonal);color:var(--ink);border-radius:8px;padding:6px 12px}.stage span.on{background:var(--primary);color:var(--on);border-radius:999px}
 .article{background:var(--tonal);border-radius:28px}.file{background:var(--tonal);border-radius:20px}
