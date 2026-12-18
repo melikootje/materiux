@@ -51,7 +51,11 @@ Rectangle {
             Icon {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.current
+                visible: scale > 0.01
+                scale: root.current ? 1 : 0
+                rotation: root.current ? 0 : -90
+                Behavior on scale { NumberAnimation { duration: Motion.ms(Motion.pop); easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot } }
+                Behavior on rotation { NumberAnimation { duration: Motion.ms(Motion.pop); easing.type: Easing.OutCubic } }
                 name: "check"
                 size: 20
                 color: root.family.content
@@ -99,9 +103,11 @@ Rectangle {
             spacing: 6
             Repeater {
                 model: root.apps.slice(0, 4)
+                // Placed by y, not anchors: a delegate briefly has no parent
+                // while the list changes.
                 delegate: Icon {
                     required property var modelData
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: 1
                     name: modelData.icon || "grid"
                     size: 16
                     color: root.family.content

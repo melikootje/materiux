@@ -213,6 +213,29 @@ Shape and corner changes use a 320 ms spring (`Easing.OutBack`, overshoot
 `Motion.ms()`, so reduced motion turns all of it off. Everything is QML,
 with no compositor effects, so it is the same on MangoWM wl-only and Sway.
 
+Every animation follows a real change of state; nothing moves while the
+shell is idle (UX spec §16: no cost to battery or input). Tokens are in
+`Motion.qml`.
+
+| Change | Motion |
+| --- | --- |
+| A sheet opens | It rises 25 px and fades in (200 ms, emphasized). Its rows then fade and lift 10 px into place one after another, 28 ms apart (`Stagger`). This replays on every open. |
+| The compact dock becomes the Gesture Deck | The deck grows from the dock's height and 48 px corners to its own, anchored at the bottom (340 ms). The scrim deepens with it. |
+| A sheet is dismissed | The sheet falls 24 px while it and the scrim fade (140 ms, emphasized accelerate). |
+| The desktop comes back | The widgets and the dock rise in one after another. The floral clock blooms (its petals open from a turned bud) and today's calendar marker unfolds from a circle into its scalloped shape. |
+| The minute changes | Only the clock digits that changed roll: the old one slides up and out, the new one springs in from below. The clock's hands spring forward, the short way round. |
+| Press | Corners squeeze (every family, §3); an app icon's glyph dips. |
+| A toggle switches | The tile morphs to a pill, its colours cross-fade and its glyph gives a small turn. |
+| The current workspace changes | The card's colour changes and its check pops in with a spring. |
+| The stage chip appears | It pops in (scale 0.85 to 1). |
+| A side-edge gesture (UX §7c) | The back/forward indicator slides out with the finger. When a release would commit, it fills and springs larger. |
+
+Static renders use reduced motion, so they show the end state. Tests run
+with motion on and check that every animation ends exactly at rest
+(opacity, transforms, corners). On the phone, `grim` takes about a second
+per capture, so only resting states were checked there. Mid-animation
+frames have not been measured on the device.
+
 ## 7. Evidence
 
 The renders are from `tools/shell-check --render`: Qt 6.12.1, off-screen,

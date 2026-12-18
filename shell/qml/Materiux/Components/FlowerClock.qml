@@ -47,6 +47,41 @@ Item {
     }
     readonly property string petalPath: petals()
 
+    // Hands follow the time with a spring (the displayed angles chase the
+    // real ones); bloom() opens the petals from a turned, smaller bud.
+    // They always move forward the short way (59 → 00 keeps turning).
+    property real shownMinute: minuteAngle
+    property real shownHour: hourAngle
+    function ahead(shown, target) { return shown + ((((target - shown) % 360) + 540) % 360 - 180) }
+    onMinuteAngleChanged: shownMinute = ahead(shownMinute, minuteAngle)
+    onHourAngleChanged: shownHour = ahead(shownHour, hourAngle)
+    Behavior on shownMinute { NumberAnimation { duration: Motion.ms(Motion.shapeMorph); easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot } }
+    Behavior on shownHour { NumberAnimation { duration: Motion.ms(Motion.shapeMorph); easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot } }
+    property real petalTurn: 0
+    property real petalScale: 1
+    function bloom() { if (!Motion.reduced) bloomAnim.restart() }
+    ParallelAnimation {
+        id: bloomAnim
+        NumberAnimation { target: root; property: "petalTurn"; from: -45; to: 0; duration: Motion.bloom; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+        NumberAnimation { target: root; property: "petalScale"; from: 0.7; to: 1; duration: Motion.bloom; easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot }
+    }
+
+    Shape {
+        width: 100
+        height: 100
+        scale: root.width / 100
+        transformOrigin: Item.TopLeft
+        preferredRendererType: Shape.CurveRenderer
+        transform: [
+            Rotation { origin.x: 50; origin.y: 50; angle: root.petalTurn },
+            Scale { origin.x: 50; origin.y: 50; xScale: root.petalScale; yScale: root.petalScale }
+        ]
+        ShapePath {
+            strokeColor: "transparent"
+            fillColor: root.petalColor
+            PathSvg { path: root.petalPath }
+        }
+    }
     Shape {
         width: 100
         height: 100
@@ -54,11 +89,6 @@ Item {
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
 
-        ShapePath {
-            strokeColor: "transparent"
-            fillColor: root.petalColor
-            PathSvg { path: root.petalPath }
-        }
         ShapePath {
             strokeColor: "transparent"
             fillColor: root.discColor
@@ -69,7 +99,7 @@ Item {
             strokeWidth: 3.5
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
-            PathSvg { path: root.hand(root.minuteAngle, 17) + root.hand(root.hourAngle, 12) }
+            PathSvg { path: root.hand(root.shownMinute, 17) + root.hand(root.shownHour, 12) }
         }
         ShapePath {
             strokeColor: "transparent"

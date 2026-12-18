@@ -22,6 +22,7 @@ Item {
     signal cancelled()
     signal dismissRequested()
     signal toggleRequested()             // keyboard: Enter or Space
+    signal appSwitchRequested(int step)  // sideways along the edge: +1 next, -1 previous
 
     implicitHeight: Space.edgeHeight
     activeFocusOnTab: true
@@ -72,7 +73,10 @@ Item {
             if (!r) return
             if (r.commit !== "") root.committed(r.commit)
             else if (r.dismiss) root.dismissRequested()
-            else root.cancelled()
+            else {
+                root.cancelled()
+                if (r.switchApp !== 0 && !root.sheetOpen) root.appSwitchRequested(r.switchApp)
+            }
         }
         onCanceled: {
             root.tracker.cancel()

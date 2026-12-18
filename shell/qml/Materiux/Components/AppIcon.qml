@@ -64,6 +64,8 @@ Item {
                 size: root.compact ? 21 : 24
                 color: root.family.content
                 visible: root.source.toString() === ""
+                scale: tap.pressed ? 0.86 : 1
+                Behavior on scale { NumberAnimation { duration: Motion.ms(Motion.shapeMorph); easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot } }
             }
             Rectangle {
                 visible: root.android

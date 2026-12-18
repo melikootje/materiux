@@ -24,6 +24,8 @@ var icons = {
     play: { fill: "M8 4l13 8-13 8Z" },
     pause: { heavy: "M8 5v14m8-14v14" },
     arrow: { stroke: "M6 18 18 6M8 6h10v10" },
+    back: { stroke: "M15 5l-7 7 7 7" },
+    forward: { stroke: "M9 5l7 7-7 7" },
     close: { stroke: "M6 6l12 12M6 18 18 6" },
     bluetooth: { stroke: "M7 7l11 10-6 5V2l6 5L7 17" },
     moon: { stroke: "M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z" },

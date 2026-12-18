@@ -2,6 +2,7 @@ module Materiux.Components
 AppGrid 1.0 AppGrid.qml
 AppIcon 1.0 AppIcon.qml
 AppStrip 1.0 AppStrip.qml
+BackIndicator 1.0 BackIndicator.qml
 Block 1.0 Block.qml
 CalendarWidget 1.0 CalendarWidget.qml
 ClockCard 1.0 ClockCard.qml
@@ -20,6 +21,7 @@ Meter 1.0 Meter.qml
 NotificationsWidget 1.0 NotificationsWidget.qml
 PrimaryNavigationButton 1.0 PrimaryNavigationButton.qml
 ResourceWidget 1.0 ResourceWidget.qml
+RollingText 1.0 RollingText.qml
 RoundButton 1.0 RoundButton.qml
 RunningDot 1.0 RunningDot.qml
 Scrim 1.0 Scrim.qml
@@ -28,8 +30,10 @@ SecondaryActionButton 1.0 SecondaryActionButton.qml
 Sheet 1.0 Sheet.qml
 SheetHandle 1.0 SheetHandle.qml
 SheetHeader 1.0 SheetHeader.qml
+SideEdge 1.0 SideEdge.qml
 Slider 1.0 Slider.qml
 StageChip 1.0 StageChip.qml
+Stagger 1.0 Stagger.qml
 StatusBar 1.0 StatusBar.qml
 SystemPanel 1.0 SystemPanel.qml
 Tile 1.0 Tile.qml

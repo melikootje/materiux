@@ -18,6 +18,13 @@ Item {
     Component { id: clockC; FlowerClock { live: false } }
     Component { id: statusC; StatusBar { width: 380 } }
     Component { id: shapeC; DecorativeShape { width: 100; height: 100 } }
+    Component { id: rowsSheetC; Sheet {
+        width: 300
+        Rectangle { width: 10; height: 20 }
+        Rectangle { width: 10; height: 20; transform: Translate { x: 3 } }
+        Rectangle { width: 10; height: 20 }
+    } }
+    Component { id: rollC; RollingText { text: "14:29" } }
 
     TestCase {
         name: "Components"
@@ -105,7 +112,7 @@ Item {
         }
 
         function test_icons_all_drawable() {
-            compare(Icons.names.length, 31)
+            compare(Icons.names.length, 33)
             for (const n of Icons.names) {
                 const p = Icons.icons[n]
                 verify(p.stroke || p.heavy || p.dashed || p.fill || p.surface, n)
@@ -195,6 +202,52 @@ Item {
             c.time = new Date(2026, 11, 17, 9, 30)
             compare(c.hourAngle, 285)
             compare(c.minuteAngle, 180)
+        }
+
+        // Revision 3.3.1 motion: every animation ends exactly at rest, and
+        // reduced motion skips it. These run with motion on.
+        function test_sheet_reveal_ends_at_rest() {
+            Motion.reduced = false
+            const sh = createTemporaryObject(rowsSheetC, host)
+            wait(Motion.stagger * 5 + Motion.staggerItem + 120)
+            const rows = sh.content
+            for (let i = 0; i < rows.length; i++) {
+                compare(rows[i].opacity, 1)
+            }
+            compare(rows[1].transform.length, 1)       // its own Translate kept, the reveal's removed
+            compare(rows[0].transform.length, 0)
+            Motion.reduced = true
+        }
+
+        function test_sheet_grows_from_the_compact_dock() {
+            Motion.reduced = false
+            const sh = createTemporaryObject(rowsSheetC, host)
+            sh.visible = false
+            sh.enterFrom = { height: 40, radius: Radius.compactDock }
+            sh.visible = true
+            wait(30)
+            verify(sh.radius > Radius.sheet)           // still on its way from the dock's corners
+            wait(Motion.expand + 100)
+            compare(sh.radius, Radius.sheet)
+            compare(sh.enterFrom, null)
+            Motion.reduced = true
+        }
+
+        function test_rolling_text_settles_on_the_new_value() {
+            Motion.reduced = false
+            const r = createTemporaryObject(rollC, host)
+            r.text = "14:30"
+            wait(Motion.digitRoll + 80)
+            compare(r.Accessible.name, "14:30")
+            verify(r.width > 0)
+            Motion.reduced = true
+        }
+
+        function test_clock_hands_turn_forward_over_the_hour() {
+            const c = createTemporaryObject(clockC, host, { time: new Date(2026, 11, 17, 15, 59) })
+            const before = c.shownMinute
+            c.time = new Date(2026, 11, 17, 16, 0)
+            compare(c.shownMinute, before + 6)         // forward 6°, not back 354°
         }
 
         function test_status_bar_leaves_out_unknown_values() {

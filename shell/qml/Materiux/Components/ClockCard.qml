@@ -24,10 +24,8 @@ Block {
         text: Qt.formatDate(root.time, "dddd d MMMM")
         color: root.contentColor
     }
-    TypeText {
-        width: parent.width
+    RollingText {
         role: "display"
-        elide: Text.ElideNone
         text: Qt.formatTime(root.time, "hh:mm")
         color: root.contentColor
     }
@@ -57,6 +55,9 @@ Block {
             handColor: root.color
         }
     }
+
+    // The desktop arriving: the floral clock blooms.
+    function bloom() { clock.bloom() }
 
     Timer {
         interval: 30000

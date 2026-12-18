@@ -10,6 +10,13 @@ Rectangle {
     property string stage: ""
     readonly property var stages: [["dock", "Dock"], ["deck", "Deck"], ["desktop", "Desktop"]]
 
+    function appear() { popIn.restart() }
+    ParallelAnimation {
+        id: popIn
+        NumberAnimation { target: root; property: "scale"; from: Motion.reduced ? 1 : 0.85; to: 1; duration: Motion.ms(Motion.pop); easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot }
+        NumberAnimation { target: root; property: "opacity"; from: Motion.reduced ? 1 : 0; to: 1; duration: Motion.ms(Motion.stage) }
+    }
+
     implicitWidth: row.implicitWidth + 8
     implicitHeight: row.implicitHeight + 8
     radius: height / 2

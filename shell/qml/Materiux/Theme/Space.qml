@@ -12,6 +12,7 @@ QtObject {
     readonly property real sheetInsetBottom: 4
     readonly property real statusHeight: 39
     readonly property real edgeHeight: 15      // the prototype's strip; production 8-16, measured (spec §8)
+    readonly property real sideEdgeWidth: 14    // side back/forward strips (2026-12-18 amendment)
     readonly property real edgePillWidth: 72
     readonly property real edgePillActiveWidth: 96
     readonly property real pillHeight: 4

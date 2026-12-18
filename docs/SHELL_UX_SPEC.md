@@ -400,6 +400,8 @@ custom system image for the first version (Revision 3.2).
 
 ### Horizontal application switching
 
+(Superseded in part by §7c, 2026-12-18, at the owner's request.)
+
 Disable direct horizontal bottom-edge application switching by default
 until proven compatible. Instead, support horizontal application
 navigation within the already summoned contextual dock or Gesture Deck.
@@ -465,6 +467,8 @@ activation region (§8).
 
 ### Side edges
 
+(Superseded in part by §7c, 2026-12-18, at the owner's request.)
+
 Do not reserve the physical side edges for general Materiux navigation.
 They stay with applications and with Android's own Back.
 
@@ -529,6 +533,82 @@ seamless navigation is unavailable.
 
 Preserve the desktop dashboard, Material 3 Expressive styling, contextual
 dock, Gesture Deck and workspace functionality from the prototype.
+
+## 7c. Edge gestures (amendment, 2026-12-18, owner request)
+
+The owner asked for Android-style swipe gestures to go back and forward
+in applications and between pages in a browser, and to move between
+applications. This amendment adds them and supersedes, where they
+conflict:
+- §7a "Horizontal application switching": switching is off by default;
+- §7b "Side edges": the edges stay with applications;
+- §7b: no global horizontal edge switching;
+- §13: no global side-edge gesture, and no universal Back by injecting
+  keys.
+
+Everything else in §7, §7a and §7b stands. The progressive bottom-edge
+swipe (dock, deck, desktop) is unchanged and still wins whenever the
+finger rises. Touch-sequence ownership is unchanged: a touch belongs to
+the surface it started on, so one gesture never triggers both Android
+and Materiux navigation.
+
+### Side edges: back and forward
+
+- A swipe inward from the **left** edge goes **back**; from the
+  **right** edge it goes **forward**.
+- The strips are narrow: 14 logical px. They take input only there and
+  end above the bottom-edge strip. They keep clear of space other
+  surfaces reserve, so they stop above the on-screen keyboard and never
+  take its edge keys.
+- The swipe commits on release once it has travelled 48 px inward. A
+  drag that is mostly vertical never arms, so scrolling near an edge is
+  safe.
+- A flat indicator slides out with the finger: a tonal circle with a
+  chevron. When a release would commit, it fills with the primary
+  colour and springs larger.
+- With a sheet open, back closes the sheet. On the desktop the gesture
+  does nothing.
+- Otherwise the focused application receives the dedicated Back or
+  Forward key (`XF86Back` / `XF86Forward`, evdev `KEY_BACK` /
+  `KEY_FORWARD`), sent through the virtual-keyboard protocol (`wtype`).
+  These are the keys of a keyboard's or mouse's Back button, not
+  shortcuts such as Alt+Left. Browsers take them as history back and
+  forward. Waydroid takes `KEY_BACK` as Android Back. An application that
+  does not handle them ignores them.
+- Switching between tabs is an application's own shortcut. It is not
+  sent, because no key means "next tab" in every application.
+
+### Bottom edge: previous and next application
+
+A sideways swipe along the bottom edge switches applications, as on
+Android:
+- moving right switches to the previous application of the workspace,
+  moving left to the next, in the compositor's order;
+- nothing happens past either end, on the desktop, or while a sheet is
+  open;
+- it needs at least 56 px of sideways travel, and twice as much sideways
+  as upward travel. A swipe that rises far enough is a stage of the
+  progressive swipe instead.
+
+### Settings and qualification
+
+`sideEdgeGestures` and `bottomEdgeSwitching` in `shell/session/shell.qml`
+turn each gesture off. They are on by default, at the owner's request.
+They become user settings with the settings application.
+
+The §7a testing list still applies. To check with these gestures:
+- applications that use horizontal edge swipes themselves;
+- Android Back through Waydroid, against Android's own side-edge Back;
+- immersive games.
+
+Measured on the phone (2026-12-18, MangoWM wl-only):
+- switching from Typing test to Scroll test and back;
+- back from the left edge closing the Gesture Deck;
+- the indicator on both edges;
+- the shell logging `edge left` and `edge right` and running `wtype`.
+
+The keys reaching a browser or an Android app are not tested yet: no
+browser is installed, and Waydroid was not running.
 
 ## 8. Input ownership and scrolling isolation
 
@@ -787,6 +867,8 @@ Qualify actual Waydroid focus, keyboard, touch and resizing behaviour on
 the target hardware.
 
 ## 13. Application back navigation
+
+(Superseded in part by §7c, 2026-12-18, at the owner's request.)
 
 Keep application-level back navigation separate from global Materiux
 navigation.

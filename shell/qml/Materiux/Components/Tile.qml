@@ -18,8 +18,9 @@ Rectangle {
     property string tone: ""
     signal clicked()
 
-    readonly property color contentColor: active ? Theme.primaryContent
-                                        : tone !== "" ? Theme.accent(tone).content : Theme.tonalContent
+    property color contentColor: active ? Theme.primaryContent
+                               : tone !== "" ? Theme.accent(tone).content : Theme.tonalContent
+    Behavior on contentColor { ColorAnimation { duration: Motion.ms(Motion.morph) } }
     implicitHeight: Math.max(56, column.implicitHeight + 28)
     implicitWidth: row.implicitWidth + 32
     radius: tap.pressed ? Radius.s : active ? height / 2 : Radius.tile
@@ -41,6 +42,7 @@ Rectangle {
         }
     }
     Behavior on color { ColorAnimation { duration: Motion.ms(Motion.morph) } }
+    onActiveChanged: if (!Motion.reduced) turn.restart()
 
     Row {
         id: row
@@ -50,6 +52,14 @@ Rectangle {
         Icon {
             id: glyph
             anchors.verticalCenter: parent.verticalCenter
+            // Switching gives the glyph a small spring turn; it rests upright.
+            NumberAnimation on rotation {
+                id: turn
+                running: false
+                from: -24; to: 0
+                duration: Motion.ms(Motion.shapeMorph)
+                easing.type: Easing.OutBack; easing.overshoot: Motion.springOvershoot
+            }
             visible: root.icon !== ""
             name: root.icon
             size: root.iconSize

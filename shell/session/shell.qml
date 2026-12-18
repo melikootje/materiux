@@ -28,6 +28,35 @@ ShellRoot {
     ]
     property string sheet: ""          // "", dock, deck, overview, launcher
     property string preview: ""        // the stage a release would commit
+    // Edge gestures of the 2026-12-18 amendment (SHELL_UX_SPEC §7c), on by
+    // the owner's request; either can be turned off here.
+    property bool sideEdgeGestures: true      // left: back, right: forward
+    property bool bottomEdgeSwitching: true   // sideways along the bottom edge: previous/next app
+    // The side-edge gesture in progress (for its indicator).
+    property string sideActive: ""     // "", left, right
+    property real sideProgress: 0
+    property bool sideArmed: false
+    property real sideY: 0
+    // The sheet on screen: it stays a moment after `sheet` clears, while
+    // it leaves (falls and fades, Motion.sheetLeave).
+    property string shownSheet: ""
+    property bool leaving: false
+    signal expandFromDock()            // the compact dock is becoming the deck
+
+    function show(next) {
+        if (next === "deck" && sheet === "dock") expandFromDock()
+        sheet = next
+    }
+    onSheetChanged: {
+        if (sheet !== "") { leaveTimer.stop(); leaving = false; shownSheet = sheet }
+        else if (shownSheet !== "" && !Motion.reduced) { leaving = true; leaveTimer.restart() }
+        else shownSheet = ""
+    }
+    Timer {
+        id: leaveTimer
+        interval: Motion.sheetLeave
+        onTriggered: { shell.leaving = false; shell.shownSheet = "" }
+    }
 
     MangoBackend { id: wm }
 
@@ -54,10 +83,33 @@ ShellRoot {
         sheet = ""
     }
     function activate(id) { wm.activate(id); sheet = "" }
+
+    // Side edges (2026-12-18 amendment): left goes back, right forward. An
+    // open sheet is closed by back; otherwise the focused app gets the
+    // Back or Forward key (XF86Back/XF86Forward: browsers, Waydroid and
+    // Qt apps go back or forward) through the virtual-keyboard protocol.
+    function edgeNavigate(side) {
+        if (sheet !== "") { if (side === "left") sheet = ""; return }
+        if (wm.desktopShown || !wm.windows.some(w => w.focused)) return
+        console.log("materiux-session edge", side)
+        Quickshell.execDetached(["wtype", "-k", side === "left" ? "XF86Back" : "XF86Forward"])
+    }
+    // Sideways along the bottom edge: the previous or next app of this
+    // workspace, in the compositor's order; nothing past either end.
+    function switchApp(step) {
+        if (!bottomEdgeSwitching) return
+        const list = wm.windows.filter(w => w.workspace === wm.activeWorkspace)
+        let i = list.findIndex(w => w.focused)
+        if (wm.desktopShown || i < 0) return
+        i += step
+        if (i < 0 || i >= list.length) return
+        console.log("materiux-session switch", step)
+        wm.activate(list[i].id)
+    }
     function commit(stage) {
         console.log("materiux-session commit", stage)
         if (stage === "desktop") { wm.showDesktop(); sheet = "" }
-        else sheet = stage
+        else show(stage)
     }
 
     // The desktop: beneath every window, so it shows when no window covers
@@ -70,6 +122,7 @@ ShellRoot {
         PanelWindow {
             required property var modelData
             screen: modelData
+            id: desktopWindow
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "materiux-desktop"
             exclusionMode: ExclusionMode.Ignore
@@ -78,12 +131,28 @@ ShellRoot {
             Wallpaper { anchors.fill: parent }
             // Desktop widgets that need no service beyond the clock
             // (Revision 3.3); weather, resources and media join with theirs.
+            // Arriving on the desktop (Revision 3.3.1 §6): the widgets and
+            // the dock rise in one after another, the floral clock blooms and
+            // today's marker unfolds. Only when the desktop is shown, never
+            // while an app covers it.
+            function arrive() {
+                arrival.play(arrival.children(widgets).concat([desktopDock]))
+                clockCard.bloom()
+                week.bloom()
+            }
+            Stagger { id: arrival; initialDelay: 40; interval: 50; duration: Motion.bloom; distance: 18 }
+            Connections {
+                target: wm
+                function onDesktopShownChanged() { if (wm.desktopShown) desktopWindow.arrive() }
+            }
+            Component.onCompleted: arrive()
             Column {
+                id: widgets
                 x: 12
                 y: 48
                 width: parent.width - 24
                 spacing: 6
-                ClockCard { width: parent.width }
+                ClockCard { id: clockCard; width: parent.width }
                 CalendarWidget {
                     id: week
                     width: parent.width
@@ -96,6 +165,7 @@ ShellRoot {
                 }
             }
             DesktopDock {
+                id: desktopDock
                 x: 10
                 width: parent.width - 20
                 y: parent.height - 20 - height
@@ -114,14 +184,24 @@ ShellRoot {
         PanelWindow {
             required property var modelData
             screen: modelData
-            visible: shell.preview !== ""
+            visible: shell.preview !== "" || shell.sideActive !== ""
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "materiux-preview"
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             color: "transparent"
             mask: Region {}
+            onVisibleChanged: if (visible) chip.appear()
+            BackIndicator {
+                side: shell.sideActive === "" ? "left" : shell.sideActive
+                active: shell.sideActive !== ""
+                progress: shell.sideProgress
+                armed: shell.sideArmed
+                fingerY: shell.sideY
+            }
             StageChip {
+                id: chip
+                visible: shell.preview !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: parent.height * 0.4
                 stage: shell.preview
@@ -141,7 +221,7 @@ ShellRoot {
             required property var modelData
             screen: modelData
             id: sheets
-            visible: shell.sheet !== ""
+            visible: shell.shownSheet !== ""
             // Top, not Overlay: the on-screen keyboard is a top-layer surface,
             // and MangoWM stacks and arranges overlay surfaces before it, so an
             // overlay sheet would cover the keyboard and never see its zone.
@@ -156,57 +236,89 @@ ShellRoot {
                 id: inputArea
                 anchors { fill: parent; bottomMargin: Space.edgeHeight }
             }
-            Scrim {
+            onVisibleChanged: if (visible) scrim.appear()
+            Connections {
+                target: shell
+                function onExpandFromDock() { deck.enterFrom = { height: dock.height, radius: dock.radius } }
+            }
+            // Everything on the sheet layer leaves together: the scrim and
+            // the sheet fade while the sheet falls (no animation on return).
+            Item {
+                id: stack
                 anchors.fill: parent
-                strength: shell.sheet === "dock" ? Theme.scrimDockOpacity : 1
-                onDismissRequested: shell.sheet = ""
-            }
-            ContextualDock {
-                visible: shell.sheet === "dock"
-                x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
-                y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
-                apps: shell.workspaceApps
-                onDesktopRequested: shell.commit("desktop")
-                onDeckRequested: shell.sheet = "deck"
-                onAppActivated: appId => shell.activate(appId)
-                onDismissRequested: shell.sheet = ""
-            }
-            GestureDeck {
-                visible: shell.sheet === "deck"
-                x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
-                y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
-                workspaceName: wm.desktopShown ? "Desktop" : "Workspace " + wm.activeWorkspace
-                apps: shell.allApps
-                layoutsAvailable: false        // layouts come with M5 (spec §11)
-                onDesktopRequested: shell.commit("desktop")
-                onOverviewRequested: shell.sheet = "overview"
-                onLauncherRequested: shell.sheet = "launcher"
-                onControlsRequested: console.warn("materiux-session: controls not in this session")
-                onAppActivated: appId => shell.activate(appId)
-                onDismissRequested: shell.sheet = ""
-            }
-            WorkspaceOverview {
-                visible: shell.sheet === "overview"
-                x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
-                y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
-                workspaces: wm.workspaces.map(w => {
-                    var apps = shell.appsOf(wm.windows.filter(x => x.workspace === w.index))
-                    return { name: "Workspace " + w.index, lastIcon: apps.length ? apps[0].icon : "grid", apps: apps }
-                })
-                current: wm.activeWorkspace - 1
-                apps: shell.workspaceApps
-                onWorkspaceSelected: index => { wm.switchWorkspace(index + 1); shell.sheet = "" }
-                onDesktopRequested: shell.commit("desktop")
-                onAppActivated: appId => shell.activate(appId)
-                onDismissRequested: shell.sheet = ""
-            }
-            Launcher {
-                visible: shell.sheet === "launcher"
-                x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
-                y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
-                apps: shell.launchable
-                onAppActivated: appId => shell.launch(appId)
-                onDismissRequested: shell.sheet = ""
+                property real drop: 0          // the sheets fall; the scrim only fades
+                states: State {
+                    name: "leaving"
+                    when: shell.leaving
+                    PropertyChanges { stack.opacity: 0; stack.drop: Motion.sheetLeaveDistance }
+                }
+                transitions: Transition {
+                    to: "leaving"
+                    NumberAnimation {
+                        properties: "opacity,drop"
+                        duration: Motion.ms(Motion.sheetLeave)
+                        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedAccelerate
+                    }
+                }
+                Scrim {
+                    id: scrim
+                    anchors.fill: parent
+                    strength: shell.shownSheet === "dock" ? Theme.scrimDockOpacity : 1
+                    onDismissRequested: shell.sheet = ""
+                }
+                ContextualDock {
+                    id: dock
+                    visible: shell.shownSheet === "dock"
+                    rise: stack.drop
+                    x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+                    y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
+                    apps: shell.workspaceApps
+                    onDesktopRequested: shell.commit("desktop")
+                    onDeckRequested: shell.show("deck")
+                    onAppActivated: appId => shell.activate(appId)
+                    onDismissRequested: shell.sheet = ""
+                }
+                GestureDeck {
+                    id: deck
+                    visible: shell.shownSheet === "deck"
+                    rise: stack.drop
+                    x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+                    y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
+                    workspaceName: wm.desktopShown ? "Desktop" : "Workspace " + wm.activeWorkspace
+                    apps: shell.allApps
+                    layoutsAvailable: false        // layouts come with M5 (spec §11)
+                    onDesktopRequested: shell.commit("desktop")
+                    onOverviewRequested: shell.sheet = "overview"
+                    onLauncherRequested: shell.sheet = "launcher"
+                    onControlsRequested: console.warn("materiux-session: controls not in this session")
+                    onAppActivated: appId => shell.activate(appId)
+                    onDismissRequested: shell.sheet = ""
+                }
+                WorkspaceOverview {
+                    visible: shell.shownSheet === "overview"
+                    rise: stack.drop
+                    x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+                    y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
+                    workspaces: wm.workspaces.map(w => {
+                        var apps = shell.appsOf(wm.windows.filter(x => x.workspace === w.index))
+                        return { name: "Workspace " + w.index, lastIcon: apps.length ? apps[0].icon : "grid", apps: apps }
+                    })
+                    current: wm.activeWorkspace - 1
+                    apps: shell.workspaceApps
+                    onWorkspaceSelected: index => { wm.switchWorkspace(index + 1); shell.sheet = "" }
+                    onDesktopRequested: shell.commit("desktop")
+                    onAppActivated: appId => shell.activate(appId)
+                    onDismissRequested: shell.sheet = ""
+                }
+                Launcher {
+                    visible: shell.shownSheet === "launcher"
+                    rise: stack.drop
+                    x: Space.sheetInset; width: parent.width - 2 * Space.sheetInset
+                    y: parent.height - Space.edgeHeight - Space.sheetInsetBottom - height
+                    apps: shell.launchable
+                    onAppActivated: appId => shell.launch(appId)
+                    onDismissRequested: shell.sheet = ""
+                }
             }
         }
     }
@@ -233,6 +345,43 @@ ShellRoot {
                 onCommitted: stage => { shell.preview = ""; shell.commit(stage) }
                 onCancelled: { shell.preview = ""; console.log("materiux-session cancelled") }
                 onDismissRequested: { shell.preview = ""; shell.sheet = "" }
+                onAppSwitchRequested: step => shell.switchApp(step)
+            }
+        }
+    }
+
+    // The side edges: narrow strips that take input only there. They keep
+    // clear of space other surfaces reserve, so they stop above the
+    // on-screen keyboard and never take its edge keys, and they end above
+    // the bottom-edge strip.
+    Variants {
+        model: {
+            const list = []
+            for (let i = 0; i < Quickshell.screens.length; i++)
+                for (const side of ["left", "right"]) list.push({ screen: Quickshell.screens[i], side: side })
+            return list
+        }
+        PanelWindow {
+            id: sideWindow
+            required property var modelData
+            visible: shell.sideEdgeGestures
+            screen: modelData.screen
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "materiux-side-" + modelData.side
+            exclusionMode: ExclusionMode.Normal
+            anchors { top: true; bottom: true; left: modelData.side === "left"; right: modelData.side === "right" }
+            implicitWidth: Space.sideEdgeWidth
+            color: "transparent"
+            mask: Region { item: sideStrip }
+            SideEdge {
+                id: sideStrip
+                anchors { fill: parent; bottomMargin: Space.edgeHeight }
+                side: sideWindow.modelData.side
+                onProgressed: (progress, armed, y) => {
+                    shell.sideActive = side; shell.sideProgress = progress; shell.sideArmed = armed; shell.sideY = y
+                }
+                onCommitted: { shell.sideActive = ""; shell.edgeNavigate(side) }
+                onCancelled: shell.sideActive = ""
             }
         }
     }

@@ -18,7 +18,8 @@ TestCase {
     }
 
     function test_no_horizontal_outcome() {
-        // Sideways along the edge does nothing, in either direction (spec §7b).
+        // Sideways along the edge offers no stage (spec §7b); since the
+        // 2026-12-18 amendment it switches app on release instead.
         compare(EdgeGesture.classify(300, 10, h), "")
         compare(EdgeGesture.classify(-300, 10, h), "")
         compare(EdgeGesture.classify(200, 100, h), "")          // too sideways: 100 < 0.8 * 200
@@ -88,5 +89,41 @@ TestCase {
     function test_parameters_override() {
         compare(EdgeGesture.classify(0, 30, h, { minUp: 40 }), "")
         compare(EdgeGesture.classify(0, 300, h, { deckFraction: 0.5 }), "dock")
+    }
+
+    // 2026-12-18 amendment: sideways along the bottom edge switches app.
+    function test_sideways_switches_app_on_release() {
+        const t = EdgeGesture.tracker(h)
+        t.begin(0, 300, 790, true)
+        compare(t.move(0, 200, 788).stage, "")
+        const r = t.end(0, 200, 788, false)
+        compare(r.commit, "")
+        compare(r.switchApp, 1)                                  // moved left: next app
+        t.begin(0, 100, 790, true)
+        compare(t.end(0, 200, 790, false).switchApp, -1)         // moved right: previous
+        t.begin(0, 100, 790, true)
+        compare(t.end(0, 140, 790, false).switchApp, 0)          // too short
+        t.begin(0, 100, 790, true)
+        compare(t.end(0, 300, 640, false).switchApp, 0)          // too much upward travel (150 > 200 / 2)
+        t.begin(0, 100, 790, true)
+        const up = t.end(0, 110, 500, false)
+        compare(up.commit, "deck")                              // upward still wins
+        compare(up.switchApp, 0)
+    }
+
+    function test_side_edge_back() {
+        const t = EdgeGesture.sideTracker()
+        t.begin(2, 400)
+        compare(t.move(30, 5).armed, false)
+        fuzzyCompare(t.move(24, 5).progress, 0.5, 0.001)
+        compare(t.move(70, 10).armed, true)
+        compare(t.end(70, 10).commit, true)
+        t.begin(2, 400)
+        compare(t.end(40, 0).commit, false)                      // not far enough
+        t.begin(2, 400)
+        compare(t.move(70, 200).armed, false)                    // a vertical drag never arms
+        compare(t.end(70, 200).commit, false)
+        t.begin(2, 400)
+        compare(t.end(-20, 0).commit, false)                     // outward
     }
 }

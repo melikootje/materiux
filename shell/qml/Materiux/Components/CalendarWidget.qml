@@ -21,6 +21,18 @@ Block {
         d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
         return d
     }
+    // The desktop arriving: today's marker unfolds from a circle into its
+    // scalloped shape with a small turn.
+    property string todayKind: "cookie9"
+    property real todaySpin: 0
+    function bloom() {
+        if (Motion.reduced) return
+        todayKind = "circle"
+        todayKind = "cookie9"
+        spinIn.restart()
+    }
+    NumberAnimation { id: spinIn; target: root; property: "todaySpin"; from: -40; to: 0; duration: Motion.bloom; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+
     TypeText { role: "title"; text: Qt.formatDate(root.date, "MMMM"); color: root.contentColor }
     Item { width: 1; height: 10 }
     Row {
@@ -44,7 +56,7 @@ Block {
                 Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 36; height: 36
-                    DecorativeShape { anchors.fill: parent; visible: day.today; kind: "cookie9"; color: Theme.primary }
+                    DecorativeShape { anchors.fill: parent; visible: day.today; kind: root.todayKind; spin: root.todaySpin; color: Theme.primary }
                     Text {
                         anchors.centerIn: parent
                         text: day.d.getDate()
