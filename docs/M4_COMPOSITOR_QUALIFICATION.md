@@ -1058,6 +1058,14 @@ Test 7 is being redone with the fixes; the guide restarted at test 7
   restarted. The production shell must create its windows per screen
   (`Variants` over `Quickshell.screens`) so they come back with the
   output.
+- **Re-checked with the current shell (2026-12-18).** The shell now
+  creates every window per screen. `wlr-randr --output DSI-1 --off`, then
+  `--on` (MangoWM destroys and re-creates the output, as after the failed
+  resume): Quickshell logged the placeholder screen, then brought back the
+  wallpaper, widgets and desktop dock. The bottom-edge strip opened the
+  deck, the left-edge strip closed it (back), and squeekboard opened in
+  Typing test. This was an output off/on, not a suspend: the resume path
+  itself (`Failed to disable CRTC 37`) is still the kernel item above.
 - The test helper now keeps the panel on for the attended suspend, with
   touch wake off.
 
