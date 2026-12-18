@@ -40,6 +40,11 @@ WD=$(comm -13 <(echo "$before") <(ls $RUN | grep -E '^wayland-[0-9]+$') | head -
 SIG=$(ls -t $RUN/mango-*.sock | head -1)
 say "mango wl-only on $WD ($SIG)"
 U m4-shell qs -p $M/shell/session/shell.qml
+# The keyboard in the shell's theme: squeekboard is GTK 3, and the user's
+# gtk.css overrides its built-in style (shell/session/osk/gtk.css).
+install -d -o meliko -g meliko /home/meliko/.config/gtk-3.0
+ln -sfn $M/shell/session/osk/gtk.css /home/meliko/.config/gtk-3.0/gtk.css
+chown -h meliko:meliko /home/meliko/.config/gtk-3.0/gtk.css
 U m4-osk squeekboard
 U m4-waydroid waydroid session start
 sleep 3

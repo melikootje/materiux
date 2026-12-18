@@ -1,0 +1,89 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The on-screen keyboard (squeekboard 1.43) in the shell's dark theme.
+ * Squeekboard has no user style file of its own; it is a GTK 3 app, so the
+ * user's gtk.css, which GTK applies above an application's own styles,
+ * overrides its built-in Adwaita-dark sheet. Install as
+ * ~/.config/gtk-3.0/gtk.css (the M4 session links it there).
+ * Every rule is scoped to squeekboard's own nodes (sq_view, sq_button).
+ *
+ * Colours are the shell's dark tokens (Theme.qml), resolved to hex:
+ *   background #15111a  surface #201c27  tonal #352848
+ *   surfaceContent #ebe4f6  surfaceContentMuted #bfb2d1
+ *   primary #dcc8fa  primaryContent #38234e
+ *   primaryContainer #52416c  primaryContainerContent #ede3fc
+ * Flat (Revision 3.3): no borders, shadows or gradients. Keys use the
+ * shell's small-control radius.
+ */
+
+sq_view {
+    background-color: #15111a;
+    color: #ebe4f6;
+    font-family: sans-serif;
+}
+
+/* Letter keys: tonal blocks */
+sq_view sq_button {
+    color: #ebe4f6;
+    background: #352848;
+    border-radius: 8px;
+    box-shadow: none;
+}
+sq_view sq_button:active {
+    background: #52416c;
+}
+
+/* Shift, delete, view switches, space row: the quieter surface tone */
+sq_view sq_button.altline,
+sq_view sq_button.special,
+sq_view sq_button.special-2,
+sq_view sq_button.special-3,
+sq_view sq_button.wide,
+sq_view sq_button.change-view,
+sq_view sq_button.change-view-2,
+sq_view sq_button.change-view-3,
+sq_view sq_button.subtle-highlight,
+sq_view sq_button.subtle-highlight-2,
+sq_view sq_button.emoji-group,
+sq_view sq_button.character-group {
+    color: #bfb2d1;
+    background: #201c27;
+    border: none;
+}
+sq_view sq_button.altline:active,
+sq_view sq_button.special:active,
+sq_view sq_button.special-2:active,
+sq_view sq_button.special-3:active,
+sq_view sq_button.wide:active,
+sq_view sq_button.change-view:active,
+sq_view sq_button.change-view-2:active,
+sq_view sq_button.change-view-3:active,
+sq_view sq_button.subtle-highlight:active,
+sq_view sq_button.subtle-highlight-2:active,
+sq_view sq_button.emoji-group:active,
+sq_view sq_button.character-group:active {
+    background: #352848;
+    border: none;
+}
+
+sq_view sq_button.placeholder,
+sq_view sq_button.placeholder-2 {
+    background: transparent;
+}
+
+/* Shift latched or locked: the primary container */
+sq_view sq_button.latched,
+sq_view sq_button.locked {
+    color: #ede3fc;
+    background: #52416c;
+}
+
+/* Enter: the one accent, primary (lavender), not Adwaita's blue */
+sq_view #Return {
+    color: #38234e;
+    background: #dcc8fa;
+}
+sq_view #Return:active {
+    color: #38234e;
+    background: #c9abf7;
+}
