@@ -167,7 +167,10 @@ window/workspace state when an IPC watcher exits. The launcher offers
 test apps and Waydroid; real app discovery, the privileged compositor
 broker, D-Bus service skeletons and the full production status area remain
 open. The adapter change passed QML lint and 45 shell tests on the Linux
-PC; it has not been checked on the phone yet.
+PC. On the phone, terminating the `mmsg watch all-clients` process caused
+the adapter to start a new watcher within three seconds while the shell
+and MangoWM stayed active; this checks reconnection, not a full state
+reconciliation test.
 
 A status-data adapter now reads the clock and UPower's display battery,
 leaving battery unknown when no device is present. It passed QML lint and
