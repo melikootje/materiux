@@ -153,6 +153,16 @@ prototype (`design/prototype/`, translated per
 (desktop dashboard, floating dock, unified launcher, focused launching,
 minimal status area).
 
+Progress (2026-12-18): the Quickshell development session runs on the
+phone with the dock, deck, overview, launcher and edge gestures. Design
+tokens and a capability-aware `WindowManager` interface exist. Its
+MangoWM adapter uses `mmsg` directly for M4 testing and now clears stale
+window/workspace state when an IPC watcher exits. The launcher offers
+test apps and Waydroid; real app discovery, the privileged compositor
+broker, D-Bus service skeletons and the production status area remain
+open. The adapter change passed QML lint and 45 shell tests on the Linux
+PC; it has not been checked on the phone yet.
+
 ## M6 — Material 3 Expressive design system
 
 Colour (audited Material colour implementation), shapes, motion, type,

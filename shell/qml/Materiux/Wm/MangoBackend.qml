@@ -68,13 +68,21 @@ WindowManager {
         command: ["mmsg", "watch", "all-clients"]
         running: true
         stdout: SplitParser { onRead: line => root.readClients(line) }
-        onExited: root.restart.start()
+        onExited: {
+            root.windows = []
+            root.restart.start()
+        }
     }
     property Process tagWatch: Process {
         command: ["mmsg", "watch", "all-tags"]
         running: true
         stdout: SplitParser { onRead: line => root.readTags(line) }
-        onExited: root.restart.start()
+        onExited: {
+            root.workspaces = []
+            root.activeWorkspace = 0
+            root.desktopShown = false
+            root.restart.start()
+        }
     }
     // A watcher ends if mango restarts; try again rather than show stale state.
     property Timer restart: Timer {

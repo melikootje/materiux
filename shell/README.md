@@ -2,15 +2,16 @@
 
 The shell's QML, translated from the interactive prototype
 ([`design/prototype/`](../design/prototype/)) per
-[SHELL_UX_SPEC](../docs/SHELL_UX_SPEC.md) (Revision 3.2) and
+[SHELL_UX_SPEC](../docs/SHELL_UX_SPEC.md) (Revision 3.3.1) and
 [SHELL_PROTOTYPE_REFERENCE](../docs/SHELL_PROTOTYPE_REFERENCE.md).
 Native QML on Qt 6 and Quickshell, never the HTML in a WebView.
 
-**State (2026-12-17):** design tokens, the edge-gesture logic and the
-components of every prototype surface: desktop pieces, both docks, the
-Gesture Deck, launcher, workspace overview, system panel and layout picker. Off the phone only: nothing runs under a compositor or on the
-device yet, and nothing here is bound to a system service. The surfaces,
-the compositor bridge and the Quickshell entry point come with M4/M5.
+**State (2026-12-18):** design tokens, edge-gesture logic and components
+for the prototype surfaces. The M4 development session runs on the phone
+under MangoWM with the desktop, dock, deck, overview and launcher. It uses
+the compositor's `mmsg` IPC directly and offers test apps and Waydroid.
+The production compositor broker, service bindings, real app discovery,
+status area and lock screen remain M5 and later work.
 
 ## Layout
 
