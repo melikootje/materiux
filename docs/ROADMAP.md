@@ -163,6 +163,12 @@ broker, D-Bus service skeletons and the production status area remain
 open. The adapter change passed QML lint and 45 shell tests on the Linux
 PC; it has not been checked on the phone yet.
 
+Native app discovery needs a retest after installing the Quickshell
+rebuild: on the phone, Quickshell 0.3.2-1 logged that it found desktop
+files, but `DesktopEntries.applications.values` remained empty after 25
+seconds. The proposed launcher integration was removed from the test
+session, so only its established test and Waydroid entries are shown.
+
 ## M6 — Material 3 Expressive design system
 
 Colour (audited Material colour implementation), shapes, motion, type,
