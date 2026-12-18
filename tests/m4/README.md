@@ -32,3 +32,6 @@ runs as the owner's user through seatd. Results and the reasoning are in
   latency); method and limits in `docs/M4_COMPOSITOR_QUALIFICATION.md`.
 - `../suspend/cycle.sh <cycles> <seconds> <log>`: s2idle cycles, each
   checked for entry, exit, the success counter, brcmfmac errors and Wi-Fi.
+- `resize-capture.sh <dir>`: evidence for the keyboard flicker: every
+  composited frame (`wf-recorder`) plus Typing test's `WAYLAND_DEBUG`
+  while the keyboard opens and closes three times.

@@ -967,36 +967,43 @@ stages, cancel and reverse, app switching and workspace switching
 Test 7 is being redone with the fixes; the guide restarted at test 7
 (`M4_GUIDE_START=7`), and the earlier `fail` stays in `results.txt`.
 
-**Flicker when the on-screen keyboard opens or closes (MangoWM finding).**
+**Flicker when the on-screen keyboard opens or closes (cause open).**
 - The tester filmed it (phone camera, 30 fps, 7.4 s). Frame-by-frame
   brightness and contact sheets show the transient frames.
 - As the keyboard opens, one or two frames show the app squashed
   vertically before it settles at its new size. As the keyboard closes,
   or opens again, a frame shows the app's content misplaced.
-- Cause, from the pinned source (`a9ee2fb8`, `src/animation/client.c`):
-  - When a window's size changes, MangoWM scales the client's current
-    buffer to the new size (`client_wayland_scale_data`:
-    `scale_x = view.width / geometry.width`, `scale_y = view.height /
-    geometry.height`). It keeps doing so until the client commits a
-    buffer of the new size.
-  - With `animations=0` this applies at once on every resize. The
-    keyboard resizes the window from 891 to 681 points, so its old
-    buffer is drawn at 681/891 (≈ 0.76) of its height until Qt redraws.
-  - No configuration option turns it off.
+- Cause: **not established.** An earlier version of this section
+  blamed MangoWM's resize scaling. That is withdrawn:
+  - MangoWM can draw a client's old buffer scaled to a new size
+    (`client_wayland_scale_data`, `scale_y = view.height /
+    geometry.height`), but only when `client_animation_needs_scale()` is
+    true.
+  - With `animations=0` the no-animation paths (`client_set_clip`, and
+    `resize` for a grabbed client) first set `animainit_geom = geom`,
+    which makes that check false. By the source, the scaling path should
+    not run in our configuration.
+  - The remaining candidates:
+    - the client (Qt) committing a frame of the wrong size or content
+      while it resizes;
+    - MangoWM presenting the new layout before the client's matching
+      commit (it counts `resizing_count_pending`, whose use is not yet
+      read);
+    - the display path (gs-decon; see the swiotlb errors).
+  - Next: capture every frame MangoWM composites during a keyboard
+    show/hide (`wf-recorder`, screencopy) together with the client's
+    `WAYLAND_DEBUG` (configure, ack, buffer sizes). This is
+    `tests/m4/resize-capture.sh`; no patch before that evidence.
 - Sway, from its design: a layout change is a transaction that waits (up
   to 200 ms) for the clients to commit the new size and then shows them
-  together, so it should not show a stretched buffer. That is not
-  measured yet; it needs the same filmed check on Sway.
-- It does not depend on the keyboard. Any resize (rotation, a layer with
-  an exclusive zone) goes through the same path.
-- Options, none taken:
-  - a MangoWM change that clips instead of scaling when animations are
-    off (a patch, so it falls under "no permanent fork before comparative
-    qualification");
-  - asking upstream for an option;
-  - an on-screen keyboard without an exclusive zone, which covers the app
-    instead of resizing it. That changes the UX and is not proposed.
-- It counts against MangoWM in the comparison, as a visual-quality item.
+  together, so it should not show a mismatched frame. That is not
+  measured yet; it needs the same capture on Sway.
+- If MangoWM is the cause, any resize (rotation, a layer with an
+  exclusive zone) would show it too.
+- The fix depends on the cause. The owner approved a MangoWM patch
+  (2026-12-18) if MangoWM is at fault; it waits for the capture.
+- It is an open visual-quality item in the comparison. It is not counted
+  against either compositor until the cause is known.
 
 **Attended suspend, first try (2026-12-18 08:28).**
 - The suspend was real: kernel entry at 08:28:09, exit at 08:28:12, and
