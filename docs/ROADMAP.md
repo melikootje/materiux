@@ -171,8 +171,9 @@ PC; it has not been checked on the phone yet.
 
 A status-data adapter now reads the clock and UPower's display battery,
 leaving battery unknown when no device is present. It passed QML lint and
-the 45 shell tests on the PC. Wiring it into the status area and checking
-it on the phone remain open.
+the 45 shell tests on the PC. A short runtime check on the phone showed
+the clock and a 100% UPower battery reading; wiring it into the visible
+status area remains open.
 
 Native app discovery needs a retest after installing the Quickshell
 rebuild: on the phone, Quickshell 0.3.2-1 logged that it found desktop
