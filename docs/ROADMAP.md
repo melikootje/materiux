@@ -165,15 +165,24 @@ tokens and a capability-aware `WindowManager` interface exist. Its
 MangoWM adapter uses `mmsg` directly for M4 testing and now clears stale
 window/workspace state when an IPC watcher exits. The launcher offers
 test apps and Waydroid; real app discovery, the privileged compositor
-broker, D-Bus service skeletons and the production status area remain
+broker, D-Bus service skeletons and the full production status area remain
 open. The adapter change passed QML lint and 45 shell tests on the Linux
 PC; it has not been checked on the phone yet.
 
 A status-data adapter now reads the clock and UPower's display battery,
 leaving battery unknown when no device is present. It passed QML lint and
 the 45 shell tests on the PC. A short runtime check on the phone showed
-the clock and a 100% UPower battery reading; wiring it into the visible
-status area remains open.
+the clock and a 100% UPower battery reading.
+
+The M4 development shell now displays that time and battery data in a
+minimal top status layer. A phone capture confirmed both values sit at
+opposite edges, leaving the central camera cutout clear. The M4 guide
+overlays the area while it is open; it was restored after the capture
+([evidence](evidence/m5-2026-12-18-status.png)). The current shell passes
+QML lint and 46 tests; the new test checks that unavailable system
+controls do not respond to taps.
+Interactive controls, connectivity data and workspace indicators remain
+open for the production status area.
 
 Native app discovery needs a retest after installing the Quickshell
 rebuild: on the phone, Quickshell 0.3.2-1 logged that it found desktop

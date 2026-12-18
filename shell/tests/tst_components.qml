@@ -255,6 +255,16 @@ Item {
             verify(b)   // renders with nothing known; nothing invented
         }
 
+        function test_status_bar_controls_only_when_available() {
+            const b = createTemporaryObject(statusC, host, { battery: 84, controlsEnabled: false })
+            const spy = createTemporaryObject(spyC, host, { target: b, signalName: "controlsRequested" })
+            mouseClick(b, 355, 20)
+            compare(spy.count, 0)
+            b.controlsEnabled = true
+            mouseClick(b, 355, 20)
+            compare(spy.count, 1)
+        }
+
         function apps(n, focused) {
             const a = []
             for (let i = 0; i < n; i++) a.push({ id: "a" + i, name: "App " + i, icon: "grid", focused: i === focused })

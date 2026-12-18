@@ -10,8 +10,9 @@ Native QML on Qt 6 and Quickshell, never the HTML in a WebView.
 for the prototype surfaces. The M4 development session runs on the phone
 under MangoWM with the desktop, dock, deck, overview and launcher. It uses
 the compositor's `mmsg` IPC directly and offers test apps and Waydroid.
-The production compositor broker, service bindings, real app discovery,
-status area and lock screen remain M5 and later work.
+The production compositor broker, most service bindings, real app
+discovery, interactive status controls and lock screen remain M5 and
+later work. A minimal clock and battery status area now runs on the phone.
 
 ## Layout
 
@@ -25,7 +26,7 @@ status area and lock screen remain M5 and later work.
 | `tests/` | `qmltestrunner` tests: gesture logic, components, sheets |
 | `preview/Preview.qml` | development preview with sample data, never installed; renders the prototype's scenes |
 | `qml/Materiux/Wm/` | `WindowManager` (capability-aware window-management interface) and `MangoBackend` (MangoWM through `mmsg`) |
-| `session/shell.qml` | M4 development session on a real compositor: desktop, edge strip, dock, deck, overview, launcher; test apps in `session/apps/`. Not the production shell (no lock, no status bar). Run as the session user: `QML_IMPORT_PATH=<repo>/shell/qml qs -p shell/session/shell.qml` with `MANGO_INSTANCE_SIGNATURE` set |
+| `session/shell.qml` | M4 development session on a real compositor: desktop, edge strip, dock, deck, overview, launcher, minimal status area; test apps in `session/apps/`. Not the production shell (no lock or interactive system controls). Run as the session user: `QML_IMPORT_PATH=<repo>/shell/qml qs -p shell/session/shell.qml` with `MANGO_INSTANCE_SIGNATURE` set |
 
 Components take every colour, size, radius and duration from the Theme
 singletons. Data comes in through properties (models of plain objects);

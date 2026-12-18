@@ -4,7 +4,7 @@
 // contextual dock, the Gesture Deck, the workspace overview, the launcher
 // and the desktop, driven through Materiux.Wm (MangoWM backend for now).
 // Not the production shell: no lock screen here (the lock gates are open),
-// no status bar or system panel yet, and the backend uses the compositor
+// the minimal status area has no controls yet, and the backend uses the compositor
 // IPC directly. Run as the session user:
 //   QML_IMPORT_PATH=<repo>/shell/qml qs -p <repo>/shell/session/shell.qml
 pragma ComponentBehavior: Bound
@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Wayland
 import Materiux.Theme
 import Materiux.Components
+import Materiux.Services
 import Materiux.Wm
 
 ShellRoot {
@@ -59,6 +60,7 @@ ShellRoot {
     }
 
     MangoBackend { id: wm }
+    StatusData { id: statusData }
 
     function iconFor(title) {
         for (let i = 0; i < launchable.length; i++)
@@ -173,6 +175,31 @@ ShellRoot {
                 onAppActivated: appId => shell.launch(appId)
                 onLauncherRequested: shell.sheet = "launcher"
                 onOverviewRequested: shell.sheet = "overview"
+            }
+        }
+    }
+
+    // M5 development status area: time and real battery data, with no
+    // control action until the system panel is connected. The centre stays
+    // clear of the Pixel 7 Pro's camera cutout.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "materiux-status"
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; left: true; right: true }
+            implicitHeight: Space.statusHeight
+            color: "transparent"
+            mask: Region {}
+            StatusBar {
+                anchors.fill: parent
+                time: statusData.time
+                battery: statusData.battery
+                desktop: false
+                controlsEnabled: false
             }
         }
     }

@@ -15,6 +15,7 @@ Item {
     property bool wifi: false
     property bool cellular: false
     property int battery: -1            // percent; -1 unknown
+    property bool controlsEnabled: true
     signal controlsRequested()
     signal workspaceSelected(int index)
 
@@ -44,11 +45,12 @@ Item {
         anchors.verticalCenterOffset: 2
         width: row.implicitWidth + 6
         height: 22
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: "System controls"
-        Accessible.onPressAction: root.controlsRequested()
-        Keys.onReturnPressed: root.controlsRequested()
+        activeFocusOnTab: root.controlsEnabled
+        Accessible.role: root.controlsEnabled ? Accessible.Button : Accessible.StaticText
+        Accessible.name: root.controlsEnabled ? "System controls"
+                                             : root.battery >= 0 ? "Battery " + root.battery + " percent" : ""
+        Accessible.onPressAction: if (root.controlsEnabled) root.controlsRequested()
+        Keys.onReturnPressed: if (root.controlsEnabled) root.controlsRequested()
         Row {
             id: row
             anchors.centerIn: parent
@@ -63,7 +65,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
-        TapHandler { onTapped: root.controlsRequested() }
-        FocusRing { visible: controls.activeFocus; baseRadius: 8 }
+        TapHandler { enabled: root.controlsEnabled; onTapped: root.controlsRequested() }
+        FocusRing { visible: root.controlsEnabled && controls.activeFocus; baseRadius: 8 }
     }
 }
