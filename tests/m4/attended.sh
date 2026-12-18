@@ -55,12 +55,13 @@ suspend_once() {
   s0=$(cat /sys/power/suspend_stats/success); f0=$(cat /sys/power/suspend_stats/fail)
   e0=$(journalctl -k -b --no-pager | grep -c 'PM: suspend entry'); x0=$(journalctl -k -b --no-pager | grep -c 'PM: suspend exit')
   local tw; tw=$(cat $TOUCH 2>/dev/null)
-  runuser -u meliko -- env XDG_RUNTIME_DIR=$RUN WAYLAND_DISPLAY=$WD wlopm --off '*' >/dev/null 2>&1
+  # The panel stays on: switching it off first (wlopm) left gs-decon
+  # unable to turn it back on after resume (wlroots: "Failed to disable
+  # CRTC", "Basic output test failed"), and MangoWM disabled the output.
   [ -n "$tw" ] && echo disabled > $TOUCH
   sleep 1
   rtcwake -m freeze -s 15 >/dev/null 2>&1; rc=$?
   [ -n "$tw" ] && echo $tw > $TOUCH
-  runuser -u meliko -- env XDG_RUNTIME_DIR=$RUN WAYLAND_DISPLAY=$WD wlopm --on '*' >/dev/null 2>&1
   sleep 3
   s1=$(cat /sys/power/suspend_stats/success); f1=$(cat /sys/power/suspend_stats/fail)
   e1=$(journalctl -k -b --no-pager | grep -c 'PM: suspend entry'); x1=$(journalctl -k -b --no-pager | grep -c 'PM: suspend exit')

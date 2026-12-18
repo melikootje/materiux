@@ -1030,3 +1030,26 @@ Test 7 is being redone with the fixes; the guide restarted at test 7
 - It is a kernel and display-driver item, apart from the compositor
   choice. The question is the DECON DMA mask or IOMMU set-up against
   buffers imported from Panthor.
+
+**Attended suspend, second try (08:33): the display did not come back.**
+- Sequence: the panel was switched off with `wlopm`, then a suspend,
+  woken by the power key (`pm_wakeup_irq` 113, `KEY_POWER`) after ~2 s.
+  That is correct behaviour.
+- After resume, `wlopm --on` found no output. MangoWM's wlroots logged
+  `connector DSI-1: Failed to disable CRTC 37` and `Basic output test
+  failed for DSI-1`, and left DSI-1 disabled.
+- `wlr-randr --output DSI-1 --on --mode 1440x3120@120 --scale 3.5`
+  brought it back at 120 Hz.
+- An off/on without a suspend works, and suspends with the panel on
+  resumed correctly (dry run, `suspend-2-mango`). So the failure is the
+  gs-decon resume path while the panel is off, for the kernel and display
+  work. Whether Sway hits it too is not checked; it is the same wlroots
+  DRM backend.
+- **Shell finding (ours):** when the output was disabled, every layer
+  surface was closed (desktop, edge strip, guide, keyboard). Quickshell
+  did not recreate them when the output returned; the session had to be
+  restarted. The production shell must create its windows per screen
+  (`Variants` over `Quickshell.screens`) so they come back with the
+  output.
+- The test helper now keeps the panel on for the attended suspend, with
+  touch wake off.
