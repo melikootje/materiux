@@ -13,6 +13,12 @@ Sheet {
     readonly property var results: filter(apps, query)
     signal appActivated(string appId)
 
+    // The search field gives up the keyboard focus when the launcher
+    // closes. Otherwise it keeps it while hidden, and every later sheet
+    // (the dock, the deck) asks for the on-screen keyboard as soon as the
+    // sheet window takes the keyboard.
+    onVisibleChanged: if (!visible) input.focus = false
+
     // Case-insensitive match on the name. Files, commands and actions join
     // as their providers arrive (spec §9).
     function filter(list, q) {

@@ -10,6 +10,12 @@
 //   (the compact dock becoming the Gesture Deck), it grows from that
 //   height and corner to its own, anchored at the bottom;
 // - its rows then fade and rise in one after another (a short stagger).
+//
+// The whole sheet is a drag surface, as its handle: down more than 22 px
+// dismisses, up more than 22 px expands. It also takes presses, so a swipe
+// or tap on the sheet never falls through to the scrim behind it (which
+// would dismiss it). Buttons on it still work; a vertical drag that starts
+// on a button takes over from it.
 // The animations move an inner panel and the rows' own Translate, so the
 // sheet's opacity, scale and `rise` stay free for whoever places it.
 import QtQuick
@@ -24,6 +30,7 @@ Item {
     property real radius: Radius.sheet
     // { height, radius } of the surface this one grows from, used once.
     property var enterFrom: null
+    property real dragThreshold: 22         // px, as the handle
     signal dismissRequested()
     signal expandRequested()
 
@@ -64,6 +71,9 @@ Item {
         clip: growHeight >= 0
         transform: Translate { y: root.rise + panel.presentRise }
 
+        // Under the content: presses on the sheet's own surface stop here.
+        MouseArea { anchors.fill: parent }
+
         Column {
             id: column
             x: Space.sheetPadding
@@ -74,13 +84,34 @@ Item {
                 width: parent.width
                 visible: root.handle
                 height: visible ? implicitHeight : 0
-                onDismissRequested: root.dismissRequested()
-                onExpandRequested: root.expandRequested()
+                dragEnabled: false
             }
             Column {
                 id: body
                 width: parent.width
                 spacing: root.spacing
+            }
+        }
+
+        // Over the content: a pointer handler only watches (passive grab)
+        // until the drag passes its threshold, so the buttons below still
+        // get their presses and clicks.
+        Item {
+            anchors.fill: parent
+            DragHandler {
+                id: surfaceDrag
+                target: null
+                xAxis.enabled: false
+                property real lastDy: 0
+                onTranslationChanged: lastDy = translation.y
+                onActiveChanged: {
+                    if (active) {
+                        lastDy = 0
+                        return
+                    }
+                    if (lastDy > root.dragThreshold) root.dismissRequested()
+                    else if (lastDy < -root.dragThreshold) root.expandRequested()
+                }
             }
         }
     }

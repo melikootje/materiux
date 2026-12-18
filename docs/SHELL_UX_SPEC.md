@@ -323,7 +323,7 @@ outcomes.
 | Long upward edge swipe | Return to the desktop while preserving the foreground application's state |
 | Upward edge swipe followed by a hold | Open the workspace overview. **Revision 3.2 (§7b): not in the default gesture**, which has three outcomes on one path; the overview opens from the Gesture Deck and the desktop dock |
 | Horizontal bottom-edge swipe | ~~Switch between running applications within the current workspace~~ **Removed from the default (Revisions 3.1–3.2, §7a–§7b)**: horizontal app navigation happens inside the summoned contextual dock or Gesture Deck |
-| Downward gesture on the deck handle | Collapse or dismiss the contextual interface |
+| Downward gesture on the deck handle | Collapse or dismiss the contextual interface. **Implementation (2026-12-18):** the whole surface of a sheet (dock, deck, overview, launcher) works as its handle: down more than 22 px dismisses, up more than 22 px expands the dock into the deck. Sideways swipes and taps on a sheet do nothing, and never count as a tap outside it |
 | Tap outside the deck | Dismiss the contextual interface and resume application interaction |
 
 For horizontal switching, prefer directional recent-application switching

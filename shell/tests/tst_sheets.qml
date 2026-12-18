@@ -16,6 +16,8 @@ Item {
     Component { id: deckC; GestureDeck { width: 360; workspaceName: "Personal" } }
     Component { id: sliderC; Slider { width: 200; value: 50 } }
     Component { id: spyC; SignalSpy {} }
+    Component { id: scrimC; Scrim { anchors.fill: parent } }
+    Component { id: dockC; ContextualDock { x: 20; width: 360; y: 600 } }
 
     readonly property var apps: [
         { id: "files", name: "Files", type: "Linux" },
@@ -38,6 +40,52 @@ Item {
             compare(l.results.length, 3)
             l.query = "zzz"
             compare(l.results.length, 0)
+        }
+
+        function findInput(item) {
+            if (item.cursorPosition !== undefined) return item
+            for (let i = 0; i < item.children.length; i++) {
+                const f = findInput(item.children[i])
+                if (f) return f
+            }
+            return null
+        }
+
+        // A hidden search field kept the focus, so any later sheet in the
+        // same window brought up the on-screen keyboard.
+        function test_launcher_search_gives_up_focus_when_closed() {
+            const l = createTemporaryObject(launcherC, host, { apps: host.apps })
+            const input = findInput(l)
+            verify(input)
+            input.forceActiveFocus()
+            verify(input.activeFocus)
+            l.visible = false
+            verify(!input.focus)
+            l.visible = true
+            verify(!input.activeFocus)
+        }
+
+        // A swipe or tap on the dock's own surface never reaches the scrim
+        // behind it; a vertical swipe dismisses or expands, as the handle.
+        function test_dock_surface_takes_swipes() {
+            const scrim = createTemporaryObject(scrimC, host)
+            const d = createTemporaryObject(dockC, host, { apps: [] })
+            const outside = createTemporaryObject(spyC, host, { target: scrim, signalName: "dismissRequested" })
+            const dismiss = createTemporaryObject(spyC, host, { target: d, signalName: "dismissRequested" })
+            const deck = createTemporaryObject(spyC, host, { target: d, signalName: "deckRequested" })
+            wait(20)
+            const cx = d.width / 2, cy = d.height - 30    // between the two buttons
+            mouseClick(d, cx, cy)
+            mouseDrag(d, cx, cy, 120, 0)                  // sideways
+            compare(outside.count, 0)
+            compare(dismiss.count, 0)
+            mouseDrag(d, cx, cy, 0, 60)
+            compare(dismiss.count, 1)
+            mouseDrag(d, cx, cy, 0, -60)
+            compare(deck.count, 1)
+            compare(outside.count, 0)
+            mouseClick(scrim, 10, 10)                     // outside still dismisses
+            compare(outside.count, 1)
         }
 
         function test_layouts_offer_only_what_the_compositor_has() {

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The drag handle on top of a sheet (.handle): down more than 22 px
 // dismisses, up more than 22 px expands (the compact dock into the deck).
+// A Sheet does this over its whole surface, and turns the handle's own
+// drag off.
 import QtQuick
 import Materiux.Theme
 
 Item {
     id: root
     property real threshold: 22
+    // Off when the sheet around it is a drag surface itself.
+    property alias dragEnabled: drag.enabled
     signal dismissRequested()
     signal expandRequested()
 
