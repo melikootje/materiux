@@ -966,3 +966,34 @@ stages, cancel and reverse, app switching and workspace switching
 
 Test 7 is being redone with the fixes; the guide restarted at test 7
 (`M4_GUIDE_START=7`), and the earlier `fail` stays in `results.txt`.
+
+**Flicker when the on-screen keyboard opens or closes (MangoWM finding).**
+- The tester filmed it (phone camera, 30 fps, 7.4 s). Frame-by-frame
+  brightness and contact sheets show the transient frames.
+- As the keyboard opens, one or two frames show the app squashed
+  vertically before it settles at its new size. As the keyboard closes,
+  or opens again, a frame shows the app's content misplaced.
+- Cause, from the pinned source (`a9ee2fb8`, `src/animation/client.c`):
+  - When a window's size changes, MangoWM scales the client's current
+    buffer to the new size (`client_wayland_scale_data`:
+    `scale_x = view.width / geometry.width`, `scale_y = view.height /
+    geometry.height`). It keeps doing so until the client commits a
+    buffer of the new size.
+  - With `animations=0` this applies at once on every resize. The
+    keyboard resizes the window from 891 to 681 points, so its old
+    buffer is drawn at 681/891 (≈ 0.76) of its height until Qt redraws.
+  - No configuration option turns it off.
+- Sway, from its design: a layout change is a transaction that waits (up
+  to 200 ms) for the clients to commit the new size and then shows them
+  together, so it should not show a stretched buffer. That is not
+  measured yet; it needs the same filmed check on Sway.
+- It does not depend on the keyboard. Any resize (rotation, a layer with
+  an exclusive zone) goes through the same path.
+- Options, none taken:
+  - a MangoWM change that clips instead of scaling when animations are
+    off (a patch, so it falls under "no permanent fork before comparative
+    qualification");
+  - asking upstream for an option;
+  - an on-screen keyboard without an exclusive zone, which covers the app
+    instead of resizing it. That changes the UX and is not proposed.
+- It counts against MangoWM in the comparison, as a visual-quality item.
