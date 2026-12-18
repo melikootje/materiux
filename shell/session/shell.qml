@@ -256,7 +256,9 @@ ShellRoot {
     // The status area: time, Wi-Fi and
     // battery from their services; its button opens the quick settings,
     // and a drag down from it pulls the shade. The centre stays clear of
-    // the Pixel 7 Pro's camera cutout. It takes the touches of its 39 px.
+    // the Pixel 7 Pro's camera cutout. It takes the touches of its 39 px
+    // and reserves them: the compositor places windows below it, so an
+    // app never draws under the bar.
     Variants {
         model: Quickshell.screens
         PanelWindow {
@@ -265,7 +267,8 @@ ShellRoot {
             screen: modelData
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "materiux-status"
-            exclusionMode: ExclusionMode.Ignore
+            exclusionMode: ExclusionMode.Normal
+            exclusiveZone: Space.statusHeight
             anchors { top: true; left: true; right: true }
             implicitHeight: Space.statusHeight
             color: "transparent"

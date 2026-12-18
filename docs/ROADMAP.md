@@ -214,6 +214,13 @@ The owner saw the workspace dots cover the camera hole inside the
 39 px status area, so they moved to the desktop surface, centred just
 below it, and the desktop widgets moved down by their height
 ([evidence](evidence/m5-2026-12-18-shade/5-dots-below-camera.png)).
+Applications drew under the status area (the owner saw it in Foot): the
+bar now reserves its 39 px as a layer-shell exclusive zone, and Foot
+opened at y 39
+([evidence](evidence/m5-2026-12-18-shade/6-app-below-bar.png)).
+Found doing that: apps started from the launcher run in the shell's
+systemd unit, so restarting the shell closes them. They need their own
+unit or scope.
 QML lint 65 files, 61 tests. Not tested on the phone: the Wi-Fi switch,
 volume and media (no player running).
 
