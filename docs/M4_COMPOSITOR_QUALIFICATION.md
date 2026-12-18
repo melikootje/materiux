@@ -1205,3 +1205,16 @@ sequences added 45 over its whole run, but cannot attribute those errors
 to the keyboard against that idle background. Restarting the Waydroid
 session added 0 in a six-second window. No visible-glitch measurement was
 made in this check. The display path still needs investigation.
+
+Source trace in the pinned kernel (`distribution/kernel.lock`):
+`gs-decon.c` sets `DMA_BIT_MASK(32)` and says DPP0 takes a 32-bit address
+with the DPU SysMMU bypassed. Its plane check rejects an address whose
+upper 32 bits are nonzero. The DRM DMA PRIME import helper requires a
+contiguous mapped range, while `drm_gem_map_dma_buf()` calls
+`dma_map_sgtable()` for the importing device before that check. Thus an
+imported shared buffer can reach the DMA mapping path and fail before
+the plane check, consistent with the swiotlb messages. This source trace
+does not identify the exporting client or prove which import generates
+each message. The installed wlroots library contains
+`WLR_SCENE_DISABLE_DIRECT_SCANOUT`, so the test variable is recognised by
+that build; further tracing is needed to locate the remaining imports.
