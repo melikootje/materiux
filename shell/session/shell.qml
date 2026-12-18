@@ -31,10 +31,9 @@ ShellRoot {
     // values property changes when the scan completes; keep the launcher
     // bound to it rather than taking an empty startup snapshot. Waydroid is
     // offered by the development session above until M8 integrates it.
-    readonly property var nativeApps: DesktopEntries.applications.values
-        .filter(entry => entry.id !== "Waydroid")
-        .map(entry => ({ id: "desktop:" + entry.id, name: entry.name,
-                         icon: "grid", type: "Linux" }))
+    readonly property var nativeApps: DesktopApps.toLauncher(
+        DesktopEntries.applications.values,
+        name => Quickshell.iconPath(name, true), ["Waydroid"])
     readonly property var launcherApps: launchable.concat(nativeApps)
     property string sheet: ""          // "", dock, deck, overview, launcher
     property string preview: ""        // the stage a release would commit
@@ -89,7 +88,7 @@ ShellRoot {
         if (wm.desktopShown) wm.switchWorkspace(wm.activeWorkspace)
         if (id.startsWith("desktop:")) {
             const entry = DesktopEntries.byId(id.slice(8))
-            if (entry) entry.execute()
+            if (entry) Quickshell.execDetached(DesktopApps.launchContext(entry, Quickshell.env("HOME")))
             else console.warn("materiux-session: desktop entry disappeared", id)
             sheet = ""
             return

@@ -1,2 +1,3 @@
 module Materiux.Services
 StatusData 1.0 StatusData.qml
+DesktopApps 1.0 DesktopApps.js

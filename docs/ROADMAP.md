@@ -204,10 +204,20 @@ After the package upgrade (Quickshell 0.3.2-1.1), the attended launcher
 listed the seven native entries next to the test apps (CMake, two Qt V4L2
 utilities, Ardour, Foot, Foot Server, Foot Client), and tapping Foot
 opened a `foot` window under MangoWM as the session user, with the
-on-screen keyboard. Still open for discovery: real desktop-entry icons
-(all show the generic grid), hiding entries that are not meant for a
-phone launcher (Foot Server, CMake), the working directory of launched
-apps (Foot started in `/`), and Android apps as a separate integration.
+on-screen keyboard.
+
+The mapping now lives in `Materiux.Services.DesktopApps` (pure functions,
+unit tested): entries marked `NoDisplay` are left out, each entry's icon
+is resolved through the icon theme (`Quickshell.iconPath(name, true)`,
+the glyph when the theme has none), and native apps start in the entry's
+own working directory or else the user's home instead of the shell's
+`/`. On the phone the launcher showed the themed icons (CMake, Foot,
+Ardour, the Qt V4L2 tools), and Foot opened from it with its shell in
+`~`. QML lint 62 files, 50 tests. Still open for discovery: hiding
+entries that are not meant for a phone launcher (Foot Server, CMake),
+entries with `Terminal=true` (not run in a terminal yet), a stable order,
+and Android apps as a separate integration. A Qt V4L2 tool opened from
+the launcher exited without a window; not investigated.
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`
