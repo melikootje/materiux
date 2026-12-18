@@ -79,14 +79,18 @@ requires signatures. Package SHA-256:
 `b18cc3fd2d9cff865662575eb1817dbf1110c7401408c17eea24d2751f745c57`.
 Evidence: `docs/evidence/m4-2026-12-18-flicker/installed-*`.
 
-**Still open.** In 2 of the 3 keyboard closes, the composited frame right
-after the keyboard disappears shows the desktop in the space it left,
-before the app's taller buffer arrives. The buffer and viewport agree in
-every commit, so this is not one of the two faults fixed here. The
-unpatched MangoWM run showed the same kind of frame once; the earlier
-fixed run (47 frames) happened to show none. A likely cause is that the
-compositor unmaps the keyboard before the resized app commits (no
-synchronised transaction). This has not been investigated yet.
+**The 2 frames at keyboard close (resolved, 2026-12-18).** These were
+not a rendering fault. They came from the text-input bug that patch 0002
+fixes: the keyboard had not opened on those taps, and was activated and
+deactivated at once when the field lost focus. With 0002, the keyboard
+opens on every tap. One frame per close still shows the desktop where the
+keyboard was: squeekboard destroys its surface, and the app's taller
+frame follows a few milliseconds later. MangoWM composites a frame in
+that gap because it does not wait for the client (no transactions). That
+is one frame at 120 Hz. The owner could not see it by eye, so it is not
+pursued. MangoWM's layer close animation would cover it, but needs
+`animations=1`, which also turns on window animations and changes frame
+scheduling.
 
 **ABI.** No exported class changes layout or gains virtual functions, so
 everything built against the private Wayland headers (Quickshell,
@@ -99,6 +103,42 @@ thread.
 
 Not tested: Sway with the fix (the unpatched comparison was done on Sway),
 and Nvidia. Not sent upstream yet.
+
+## 0002: text-input-v3 enable without a commit
+
+**Symptom.** In a Qt app, after the on-screen keyboard closed once,
+tapping a text field again did not open it. When the field then lost
+focus, the keyboard flashed open and closed.
+
+**Cause.** `zwp_text_input_v3.enable` resets the text input state on the
+compositor side, and takes effect only with a `commit`. When focus moved
+back into a field of a window that was already entered,
+`QWaylandTextInputv3::enableSurface()` sent `enable` but kept the content
+type, cursor rectangle and surrounding text it had sent before.
+`updateState()` saw nothing new and did not commit. The enable then waited
+for the next commit, which was the disable when the field lost focus:
+
+```
+10.916 -> text_input.commit(); text_input.enable()     (no commit follows)
+15.396 -> commit(); disable(); commit()                field loses focus
+15.397    input_method.activate(); deactivate()         both at once
+```
+
+The first focus worked because the `enter` path clears that cache.
+
+**Fix.** `enableSurface()` clears what was sent before, as `enter` does
+(`resetSentState()`), so everything is sent again after `enable`. Both
+enable paths then commit even when `updateState()` has nothing to send
+(`updateStateAndCommit()`).
+
+**Result on the phone** (MangoWM, Typing test, three opens and closes, the
+patched library bind-mounted for one run):
+- before: the input method was activated only on the first open;
+- after: activate on every open, deactivate on every close, one shrink and
+  one grow each.
+
+Evidence: `docs/evidence/m4-2026-12-18-flicker/textinput-*`. Not tested
+on Sway, and not sent upstream yet.
 
 ## Development builds
 

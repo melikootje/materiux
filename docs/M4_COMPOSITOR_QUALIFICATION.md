@@ -1166,4 +1166,15 @@ fresh capture, 0 of 49 commits had a buffer/viewport mismatch and no
 frame was squashed or shifted. 2 of 58 frames, both at keyboard close,
 showed the desktop for one frame where the keyboard had been: a separate
 remaining glitch, described in `packages/qt6-base/README.md`
-("Still open"). Evidence: `installed-*`.
+(see below). Evidence: `installed-*`.
+
+**The keyboard not opening on a second tap: Qt (2026-12-18).** A trace of
+squeekboard and Typing test together showed the input method activated
+only on the first of three opens. On later taps, Qt's text-input-v3 client
+sent `enable` without a `commit`, so the keyboard stayed closed. It
+flashed when the field lost focus, which was the 2 odd frames above.
+MangoWM's relay was correct. Fixed in `packages/qt6-base` (patch 0002,
+pkgrel 2.2). What remains is one frame per close in which the desktop
+shows where the keyboard was, because MangoWM does not wait for the
+resized client. The owner could not see it, so it is not pursued.
+Evidence: `textinput-*`.

@@ -13,10 +13,14 @@
 #    thread, ahead of the buffer of the matching size; and the EGL window
 #    was resized after eglMakeCurrent, when Mesa has already taken the back
 #    buffer at the old size. See README.md. Not yet sent upstream.
+#  - 0002-wayland-text-input-v3-commit-after-enable.patch: when focus came
+#    back to a text field of an already entered window, Qt sent
+#    text-input-v3 enable() without a commit, so the on-screen keyboard did
+#    not open and then flashed when the field lost focus. See README.md.
 #  - arch=(aarch64).
 #  - -DFEATURE_sql_ibase=OFF, as ALARM's package has no Firebird driver:
 #    ALARM's libfbclient 2.5 lacks blr_bool, which Qt 6.12's driver needs.
-#  - pkgrel 2.1: ALARM's 2 plus our revision 1 (ADR-0002), so it sorts above
+#  - pkgrel 2.2: ALARM's 2 plus our revision 2 (ADR-0002), so it sorts above
 #    ALARM's 6.12.1-2. Rebuild against each new ALARM qt6-base, or drop the
 #    package once Qt carries the fix.
 #
@@ -29,7 +33,7 @@ pkgname=(qt6-base
          qt6-xcb-private-headers)
 _pkgver=6.12.1
 pkgver=${_pkgver/-/}
-pkgrel=2.1
+pkgrel=2.2
 arch=(aarch64)
 url='https://www.qt.io'
 license=(
@@ -119,16 +123,19 @@ source=(
   qt6-base-cflags.patch
   qt6-base-nostrip.patch
   0001-wayland-fix-resize-glitches-with-fractional-scaling.patch
+  0002-wayland-text-input-v3-commit-after-enable.patch
 )
 sha256sums=('57fc6f9184ada8a5b635f5c7d6bd481dcb302b20fc2f60629f75ef66c9b0e7fc'
             '5411edbe215c24b30448fac69bd0ba7c882f545e8cf05027b2b6e2227abc5e78'
             '4b93f6a79039e676a56f9d6990a324a64a36f143916065973ded89adc621e094'
-            '87f461d294ed22acfc9ee8855247851a60db8740b6d862c8dbf6b5c7e2c1072e')
+            '87f461d294ed22acfc9ee8855247851a60db8740b6d862c8dbf6b5c7e2c1072e'
+            '6c0c907a5d4f74cbace3122e7ced09caa969f78f247ae978182cd14633b5868f')
 
 prepare() {
   patch -d $_pkgfn -p1 < qt6-base-cflags.patch # Use system CFLAGS
   patch -d $_pkgfn -p1 < qt6-base-nostrip.patch # Don't strip binaries with qmake
   patch -d $_pkgfn -p1 < 0001-wayland-fix-resize-glitches-with-fractional-scaling.patch # Materiux
+  patch -d $_pkgfn -p1 < 0002-wayland-text-input-v3-commit-after-enable.patch # Materiux
 
   git -C $_pkgfn cherry-pick -n 11155d6187f823c091e67d388bf049401069aef0 # Fix qwidgetlinecontrol regression
 }

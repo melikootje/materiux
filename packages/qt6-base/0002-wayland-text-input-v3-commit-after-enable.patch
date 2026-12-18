@@ -1,0 +1,96 @@
+Materiux 0002: text-input-v3: send the state again and commit after enable
+
+enable() resets the text input state on the compositor side and only takes
+effect with a commit. When focus moved back into a field of a window that
+was already entered, Qt sent enable() but kept the content type, cursor
+rectangle and surrounding text it had sent before, so updateState() saw
+nothing new and did not commit. The enable then waited for the next commit,
+the disable when the field lost focus, and the input method was activated
+and deactivated at once: the on-screen keyboard did not open on the second
+tap, and flashed when the field lost focus. Offered under the same terms as
+the files it changes (LGPL-3.0-only / GPL-3.0-only).
+
+diff --git a/src/plugins/platforms/wayland/qwaylandtextinputv3.cpp b/src/plugins/platforms/wayland/qwaylandtextinputv3.cpp
+index dd7d5950..6930a0e2 100644
+--- a/src/plugins/platforms/wayland/qwaylandtextinputv3.cpp
++++ b/src/plugins/platforms/wayland/qwaylandtextinputv3.cpp
+@@ -64,13 +64,42 @@ void QWaylandTextInputv3::enableSurface(struct ::wl_surface *surface)
+     m_focusedSurface = surface;
+ 
+     if (m_enteredSurface == surface) {
++        // enable() resets the text input state on the compositor side, so
++        // everything has to be sent again.
++        resetSentState();
+         enable();
+         m_enabledSurface = surface;
+ 
+-        updateState(supportedQueries3, update_state_enter);
++        updateStateAndCommit(supportedQueries3, update_state_enter);
+     }
+ }
+ 
++// What has been sent since the last enable(); it is sent again only when it
++// changes.
++void QWaylandTextInputv3::resetSentState()
++{
++    m_surroundingText.clear();
++    m_cursor = 0;
++    m_cursorPos = 0;
++    m_anchorPos = 0;
++    m_contentHint = 0;
++    m_contentPurpose = 0;
++    m_cursorRect = QRect();
++}
++
++// enable() only takes effect with a commit. updateState() commits only when
++// something changed (or not at all without a focus object), so commit here
++// if it did not: otherwise the enable waits for the next commit, which is
++// the disable when the field loses focus, and the input method is activated
++// and deactivated at once.
++void QWaylandTextInputv3::updateStateAndCommit(Qt::InputMethodQueries queries, uint32_t flags)
++{
++    const uint32_t serial = m_currentSerial;
++    updateState(queries, flags);
++    if (m_currentSerial == serial)
++        commit();
++}
++
+ void QWaylandTextInputv3::disableSurface(struct ::wl_surface *surface)
+ {
+     if (m_enabledSurface && m_enabledSurface != surface) {
+@@ -108,19 +137,13 @@ void QWaylandTextInputv3::zwp_text_input_v3_enter(struct ::wl_surface *surface)
+     m_pendingCommitString.clear();
+     m_pendingDeleteBeforeText = 0;
+     m_pendingDeleteAfterText = 0;
+-    m_surroundingText.clear();
+-    m_cursor = 0;
+-    m_cursorPos = 0;
+-    m_anchorPos = 0;
+-    m_contentHint = 0;
+-    m_contentPurpose = 0;
+-    m_cursorRect = QRect();
++    resetSentState();
+ 
+     if (m_focusedSurface == surface) {
+         enable();
+         m_enabledSurface = surface;
+ 
+-        updateState(supportedQueries3, update_state_enter);
++        updateStateAndCommit(supportedQueries3, update_state_enter);
+     }
+ }
+ 
+diff --git a/src/plugins/platforms/wayland/qwaylandtextinputv3_p.h b/src/plugins/platforms/wayland/qwaylandtextinputv3_p.h
+index 6f6d4edc..c56026b5 100644
+--- a/src/plugins/platforms/wayland/qwaylandtextinputv3_p.h
++++ b/src/plugins/platforms/wayland/qwaylandtextinputv3_p.h
+@@ -69,6 +69,9 @@ protected:
+     void zwp_text_input_v3_preedit_hint(uint32_t begin, uint32_t end, uint32_t hint) override;
+ 
+ private:
++    void resetSentState();
++    void updateStateAndCommit(Qt::InputMethodQueries queries, uint32_t flags);
++
+     Q_DISABLE_COPY(QWaylandTextInputv3)
+ 
+     // The entered and enabled surfaces, according to text-input-v3.
