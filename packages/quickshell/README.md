@@ -23,7 +23,10 @@ build-time repository:
 was built on the owner's Linux PC. SHA-256:
 `f1f72e480449318009954e1225d2fe5c41e7ee609935eba749bd864c9b7aeb5a`.
 The same hash was checked after staging it in the phone's pacman cache.
-It is not installed yet; the phone still has 0.3.2-1. The Qt 6.12.1-2.2
-package build and the combined phone install remain open.
+**Installed (2026-12-18)** together with `qt6-base` 6.12.1-2.2 in one
+`pacman -U` (see `packages/qt6-base/README.md`). `qs --version` reports
+"distributed by Materiux", and the attended session's shell and guide
+started without the Qt 6.12.0 warning or any other warning. ALARM's
+signed 0.3.2-1 stays in the phone's cache for rollback.
 
 **Drop it** once ALARM ships a Quickshell built against the Qt it ships.

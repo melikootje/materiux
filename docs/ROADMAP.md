@@ -109,32 +109,29 @@ phone; MangoWM's wlroots-only build is the provisional development
 compositor, not a production selection. The Quickshell 0.3.2 session,
 squeekboard and Waydroid run under it. The shell's dock, deck, launcher,
 edge gestures and output off/on recovery have been checked on the phone.
-The Qt keyboard resize fixes and text-input-v3 fix were verified with
-temporary libraries; `qt6-base` 6.12.1-2.1 is installed, while 2.2 is
-being built on the owner's Linux PC. `quickshell` 0.3.2-1.1 is built there
-but not installed. Shell checks: 45 passing.
+`qt6-base` 6.12.1-2.2 (keyboard resize and text-input-v3 fixes) and
+`quickshell` 0.3.2-1.1 (rebuilt against Qt 6.12.1) are installed on the
+phone as pacman packages. In the restarted attended session the keyboard
+opened and closed three times with one shrink and one grow each, and the
+shell started without the Qt 6.12.0 warning. Shell checks: 46 passing.
 
-Next, in order (the detailed procedure and results belong in the M4
-qualification document):
+Done (2026-12-18, results in the M4 qualification document):
+- `qt6-base` 6.12.1-2.2 built on the PC (SHA-256 `4a0fe3c7…`) and
+  installed with the staged `quickshell` 0.3.2-1.1 (`f1f72e48…`) in one
+  `pacman -U`, using a temporary private `pacman.conf`; the copy was
+  deleted and `/etc/pacman.conf` still requires signatures. The signed
+  ALARM packages stay in the phone's cache for rollback.
+- Attended session restarted with Waydroid off: keyboard open/close three
+  times without a missed activation or flash; no Qt 6.12.0 warning; dock,
+  deck, launcher, left-edge back and output off/on recovery rechecked.
 
-1. Finish the PC build of `qt6-base` 6.12.1-2.2. Record SHA-256 for it and
-   `quickshell` 0.3.2-1.1. Install both on the phone in one `pacman -U`
-   using a temporary private `pacman.conf` with `LocalFileSigLevel =
-   Optional`; delete that copy afterward and confirm the system setting
-   still requires signatures.
-2. Restart the full attended session. Check Typing test keyboard open/close
-   three times without a missed activation or flash; check that Quickshell
-   starts without the Qt 6.12.0 build warning; recheck dock, deck,
-   launcher and edge gestures. Record what was actually observed.
-3. Use persistent kernel-journal counts for `gs-decon: swiotlb buffer is
-   full`, since `dmesg` rolls over. The 2026-12-18 checks found 10 new
-   errors per output off/on both with and without the proposed direct
-   scanout setting, so that launcher change was rejected. A Waydroid
-   session restart added none; keyboard-capture counts were inconclusive
-   against idle errors. Investigate the display path without enlarging
-   the swiotlb pool just for SceneFX.
-4. Update the Qt and Quickshell package READMEs and M4 qualification
-   results, then commit and push the verified changes.
+Next for M4:
+1. `gs-decon: swiotlb buffer is full`: use persistent kernel-journal
+   counts (`dmesg` rolls over). Output off/on adds about 10 errors (10
+   with and without direct scanout, 11 on the new packages); a keyboard
+   capture window added 39, inconclusive against idle errors. Investigate
+   the display path (which buffers gs-decon imports) without enlarging the
+   swiotlb pool just for SceneFX.
 
 Still open for M4: panel-off suspend/resume fails at gs-decon (`Failed to
 disable CRTC 37`); Waydroid uses software rendering until a vendor image
@@ -197,10 +194,20 @@ native entries after three seconds (including Foot and Ardour); the initial
 read was empty while the asynchronous scan ran. The earlier 25-second
 zero result is not yet explained. The development launcher now binds to
 the changing `values` property and calls `DesktopEntry.execute()` for
-native selections. Its QML passed qmllint on the phone; the updated
-launcher has not yet been deployed or exercised in the attended session.
-Retest there after the package upgrade before treating discovery as
-qualified.
+native selections. The updated QML passed qmllint on the phone and the
+remote PC shell check (61 files, 46 tests); it was deployed to the
+attended session, which reloaded successfully with Waydroid off. A
+separate phone runtime probe of the same reactive binding advanced from
+zero to seven native entries (Waydroid excluded).
+
+After the package upgrade (Quickshell 0.3.2-1.1), the attended launcher
+listed the seven native entries next to the test apps (CMake, two Qt V4L2
+utilities, Ardour, Foot, Foot Server, Foot Client), and tapping Foot
+opened a `foot` window under MangoWM as the session user, with the
+on-screen keyboard. Still open for discovery: real desktop-entry icons
+(all show the generic grid), hiding entries that are not meant for a
+phone launcher (Foot Server, CMake), the working directory of launched
+apps (Foot started in `/`), and Android apps as a separate integration.
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`

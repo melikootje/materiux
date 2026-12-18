@@ -1187,6 +1187,24 @@ shows where the keyboard was, because MangoWM does not wait for the
 resized client. The owner could not see it, so it is not pursued.
 Evidence: `textinput-*`.
 
+**Packages installed (2026-12-18, evening).** `qt6-base` 6.12.1-2.2 and
+`quickshell` 0.3.2-1.1 are installed as pacman packages (hashes and the
+install procedure in `packages/qt6-base/README.md`). The attended session
+was restarted with Waydroid off; observed on the phone:
+- Typing test, three opens and closes: `enable` and one configure to 681
+  on every open, `disable` and one configure to 891 on every close; the
+  keyboard is visible on every open in the recording. Evidence:
+  `qt22-installed-*`.
+- The shell and the guide started with no Qt 6.12.0 warning (no warnings
+  at all in their logs).
+- After `wlr-randr` output off/on the desktop, dock and guide came back;
+  the dock, the deck (from the dock and from the edge), the left-edge back
+  and the launcher worked.
+- Journal count of `gs-decon: swiotlb buffer is full`: +39 during the
+  41 s keyboard capture, +11 across the output off/on. Same order as
+  before the upgrade; the packages do not change it.
+- Battery 37.2-37.4 °C, CPU zones about 55 °C during the checks.
+
 **Direct-scanout check (2026-12-18).** A test session started MangoWM with
 `WLR_SCENE_DISABLE_DIRECT_SCANOUT=1`; the variable was confirmed in the
 MangoWM process environment. During a `wlr-randr` output off/on, the

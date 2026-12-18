@@ -140,6 +140,20 @@ patched library bind-mounted for one run):
 Evidence: `docs/evidence/m4-2026-12-18-flicker/textinput-*`. Not tested
 on Sway, and not sent upstream yet.
 
+**Installed as 6.12.1-2.2 (2026-12-18).** Full package build on the PC
+(makepkg "Finished making: qt6-base 6.12.1-2.2"; the log shows both
+patches applied). SHA-256 of `qt6-base-6.12.1-2.2-aarch64.pkg.tar.zst`:
+`4a0fe3c72fbbd384ae6edb08ccc9ac53092a8549c3f1ccf91edc3cd266c7619f`, the
+same on the PC and in the phone's pacman cache. Installed together with
+`quickshell` 0.3.2-1.1 in one `pacman -U` through a temporary private
+`pacman.conf` (`LocalFileSigLevel = Optional`), deleted afterwards;
+`/etc/pacman.conf` still says `Required`, and `pacman -Qkk` reports no
+altered files. ALARM's signed 6.12.1-2 stays in the cache for rollback.
+In the restarted attended session, Typing test: enable and one shrink on
+each of three opens, disable and one grow on each close, the keyboard
+visible on every open in the recording (49 frames). Evidence:
+`docs/evidence/m4-2026-12-18-flicker/qt22-installed-*`.
+
 ## Development builds
 
 A full package build takes about an hour on the PC under arm64 emulation.
