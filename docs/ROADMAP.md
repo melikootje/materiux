@@ -1,8 +1,9 @@
 # Roadmap
 
-Status as of 2026-12-17. Evidence levels used below: **inspected**
+Status as of 2026-12-18. Evidence levels used below: **inspected**
 (source read), **built**, **automated tests**, **virtualised**,
-**on device**, **qualified**. Nothing has reached "built" yet.
+**on device**, **qualified**. Evidence levels apply to each item, not an
+entire milestone.
 
 Every milestone ships: implementation, tests, acceptance results, known
 limitations, recovery/rollback notes and updated docs.
@@ -101,11 +102,45 @@ side-edge touch reaches the shell, §7a). Then the weighted score (hardware 25, 
 Waydroid 20, stability 15, animation 10, power 10). Known gaps going in:
 Phoc lacks session-lock; Catacomb lacks toplevel management. ADR-0002.
 
-Progress (2026-12-17, [M4_COMPOSITOR_QUALIFICATION](M4_COMPOSITOR_QUALIFICATION.md)):
-our patched Mesa drives the GPU (GLES 3.1, Vulkan 1.4); Phoc 0.59 renders
-on the panel at 120 Hz with it and runs the shell's QML on the GPU, and
-**fails the lock gate** (no `ext-session-lock-v1`), so it is not scored.
-Next: Catacomb from upstream source.
+Progress (2026-12-18, [M4_COMPOSITOR_QUALIFICATION](M4_COMPOSITOR_QUALIFICATION.md)):
+our patched Mesa drives the GPU (GLES 3.1, Vulkan 1.4). Phoc fails the
+session-lock gate. Catacomb, Sway and MangoWM have been tested on the
+phone; MangoWM's wlroots-only build is the provisional development
+compositor, not a production selection. The Quickshell 0.3.2 session,
+squeekboard and Waydroid run under it. The shell's dock, deck, launcher,
+edge gestures and output off/on recovery have been checked on the phone.
+The Qt keyboard resize fixes and text-input-v3 fix were verified with
+temporary libraries; `qt6-base` 6.12.1-2.1 is installed, while 2.2 is
+being built on the owner's Linux PC. `quickshell` 0.3.2-1.1 is built there
+but not installed. Shell checks: 45 passing.
+
+Next, in order (the detailed procedure and results belong in the M4
+qualification document):
+
+1. Finish the PC build of `qt6-base` 6.12.1-2.2. Record SHA-256 for it and
+   `quickshell` 0.3.2-1.1. Install both on the phone in one `pacman -U`
+   using a temporary private `pacman.conf` with `LocalFileSigLevel =
+   Optional`; delete that copy afterward and confirm the system setting
+   still requires signatures.
+2. Restart the full attended session. Check Typing test keyboard open/close
+   three times without a missed activation or flash; check that Quickshell
+   starts without the Qt 6.12.0 build warning; recheck dock, deck,
+   launcher and edge gestures. Record what was actually observed.
+3. Use persistent kernel-journal counts for `gs-decon: swiotlb buffer is
+   full`, since `dmesg` rolls over. The 2026-12-18 checks found 10 new
+   errors per output off/on both with and without the proposed direct
+   scanout setting, so that launcher change was rejected. A Waydroid
+   session restart added none; keyboard-capture counts were inconclusive
+   against idle errors. Investigate the display path without enlarging
+   the swiotlb pool just for SceneFX.
+4. Update the Qt and Quickshell package READMEs and M4 qualification
+   results, then commit and push the verified changes.
+
+Still open for M4: panel-off suspend/resume fails at gs-decon (`Failed to
+disable CRTC 37`); Waydroid uses software rendering until a vendor image
+with the Mali-G710 Mesa patch is qualified; compositor comparison needs
+another full measurement run. Do not select a production compositor until
+the remaining gates are met.
 
 ## M5 — Shell foundation
 
@@ -123,11 +158,12 @@ minimal status area).
 Colour (audited Material colour implementation), shapes, motion, type,
 accessibility variants, component showcase + tests.
 
-Started 2026-12-17, off the phone: `shell/` holds the prototype's tokens
-(dark and light), the Revision 3.2 edge-gesture logic and the core
-components, linted, tested and rendered off-screen in CI
-(`tools/shell-check`); nothing runs on the phone or under a compositor
-yet.
+Started 2026-12-17: `shell/` holds dark and light tokens, edge-gesture
+logic and core components. The dark-first Revision 3.3.1 shell now runs
+on the phone in the M4 test session and passes `tools/shell-check` (45
+tests). Its design rules remain in [SHELL_UX_SPEC](SHELL_UX_SPEC.md): one
+geometry per component family, no index/name/colour-based shapes, glass,
+shadows, gradients or SceneFX. This is a development shell, not M6 exit.
 
 ## M7 — Complete mobile experience
 
@@ -173,10 +209,19 @@ Accessibility, security review, battery, thermal, cellular, suspend.
 Emergency calling qualification by an approved procedure (never live
 emergency test calls).
 
+Device checks still needing the owner: an unplugged battery measurement,
+an outdoor GNSS fix and confirmation of whether a SIM is inserted before
+investigating `omamobile-sitd` reporting no SIM. Panel-off resume and
+Waydroid GPU support are engineering work carried from M4.
+
 ## M12 — Independent release
 
 Signed images and repos, update + rollback, recovery images, governance
 documents, known limitations.
+
+The signed repository needs the owner's signing-key ceremony (also an M1
+open item); development installs use only a one-transaction local-file
+signature override until that is complete.
 
 ## Not claimed
 

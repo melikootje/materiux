@@ -1186,3 +1186,22 @@ pkgrel 2.2). What remains is one frame per close in which the desktop
 shows where the keyboard was, because MangoWM does not wait for the
 resized client. The owner could not see it, so it is not pursued.
 Evidence: `textinput-*`.
+
+**Direct-scanout check (2026-12-18).** A test session started MangoWM with
+`WLR_SCENE_DISABLE_DIRECT_SCANOUT=1`; the variable was confirmed in the
+MangoWM process environment. During a `wlr-randr` output off/on, the
+`gs-decon: swiotlb buffer is full` count rose by 10. After restoring the
+normal launcher, another output off/on also added 10; all four session
+units (MangoWM, shell, keyboard, Waydroid) stayed active. Disabling direct
+scanout therefore does not eliminate these errors, and the proposed
+launcher change was rejected. This does not establish whether the variable
+changed scanout behaviour or which plane/buffer produced the errors.
+
+Use the persistent kernel journal for counts: `dmesg` is a rolling buffer
+and its matching count fell to zero even while `journalctl -k -b` retained
+thousands of matching entries. With the normal launcher, a 10-second idle
+window added 18 errors; a keyboard capture with three open/close tap
+sequences added 45 over its whole run, but cannot attribute those errors
+to the keyboard against that idle background. Restarting the Waydroid
+session added 0 in a six-second window. No visible-glitch measurement was
+made in this check. The display path still needs investigation.
