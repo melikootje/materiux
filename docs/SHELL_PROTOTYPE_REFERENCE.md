@@ -20,6 +20,11 @@ Rules for the translation:
 
 ## 1. Design tokens
 
+> **Superseded for visual styling by [Visual Design Revision 3.3](VISUAL_DESIGN.md)**
+> (2026-12-18): the colours, radii, outlines, gradients and type below are
+> the Revision 3.2 prototype's and are kept as history. Layout and behaviour
+> in this reference still apply.
+
 The prototype keeps its theme in CSS variables on the phone element. They
 become semantic roles in one QML singleton (`Theme`), never literal
 colours in components. (Content roles are named `…Content`, not

@@ -30,3 +30,11 @@ shell is never this HTML in a WebView.
 
 Licence: the file carries no licence notice; the owner states one before
 it is distributed beyond this repository.
+
+## Visual Revision 3.3
+
+Since 2026-12-18 the prototype carries a second stylesheet
+(`<style id="visual-3-3">`) that restyles it to
+[Visual Design Revision 3.3](../../docs/VISUAL_DESIGN.md): flat, expressive,
+dark first. The markup, gestures and behaviour of Revision 3.2 are
+unchanged; the original stylesheet is still there, overridden.
