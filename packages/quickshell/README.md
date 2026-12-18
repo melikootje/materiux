@@ -1,0 +1,22 @@
+# quickshell (Materiux build)
+
+Arch Linux's `quickshell` 0.3.2-1 packaging (0BSD), rebuilt for aarch64
+against Qt 6.12.1. See the header of `PKGBUILD` for what differs.
+
+**Why.** Quickshell builds against Qt's private API, which can change
+between Qt patch releases. ALARM's 0.3.2-1 was built against Qt 6.12.0,
+and the phone has Qt 6.12.1, so `qs` warns at every start:
+
+> Quickshell was built against Qt 6.12.0 but the system has updated to
+> Qt 6.12.1 without rebuilding the package.
+
+No crash attributable to this had been seen on the phone; the rebuild
+removes the mismatch rather than fixing an observed fault.
+
+**Build.** It depends on `qt6-base`, so build it in the same run as
+`packages/qt6-base`, or after it, so that our 6.12.1-2.2 is in the
+build-time repository:
+
+    tools/build-packages packages/qt6-base packages/quickshell
+
+**Drop it** once ALARM ships a Quickshell built against the Qt it ships.
