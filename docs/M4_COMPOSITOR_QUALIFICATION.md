@@ -1075,3 +1075,45 @@ Test 7 is being redone with the fixes; the guide restarted at test 7
   back after resume.
 - The output re-creation itself (kernel or wlroots on gs-decon) is still
   open, for the display work.
+
+## Comparative measurement, first run (2026-12-18 08:46-09:10)
+
+Run from the attended guide on battery (99% at the start), with the
+backlight at 1792/3584. Evidence: `docs/evidence/m4-2026-12-17/measure-2026-12-18*`.
+
+| Round | Idle power (180 s) | Active power (120 s scrolling) | Frames (125 s) | Mean / p95 / p99 interval | > 12 ms / > 17 ms | RSS |
+| --- | --- | --- | --- | --- | --- | --- |
+| MangoWM 1 | 3102 mW | 3782 mW | 15000 | 8.39 / 10 / 10 ms | 5 / 1 | 72.2 MB |
+| Sway 1 | 3088 mW | 3789 mW | 15000 | 8.39 / 10 / 10 ms | 2 / 0 | 80.3 MB |
+| MangoWM 2 | 3099 mW | 3772 mW | 15004 | 8.39 / 10 / 10 ms | 6 / 2 | 72.0 MB |
+| Sway 2 | **invalid**: the cable was plugged in during its idle window | | | | | |
+
+What this run shows, and what it does not:
+- **Power:** the MangoWM and Sway figures agree within 0.5%, idle and
+  active. That is inside the fuel gauge's resolution. On this evidence,
+  power does not separate the two. With one valid Sway round there is no
+  A-B-A-B drift check for Sway.
+- **Frame pacing (client side):** both hold 120 Hz (8.39 ms mean, p99
+  10 ms). The long-interval counts are single digits out of 15000 frames
+  and do not separate them.
+- **Memory:** MangoWM wl-only uses about 8 MB less than Sway (72 MB
+  against 80 MB).
+- **Switching: not comparable, not used.** The MangoWM command included a
+  window-id lookup (`mmsg get all-clients | python3`) inside the timed
+  interval; Sway's did not. The medians (MangoWM 202-216 ms, Sway 101 ms)
+  reflect that, not the compositors.
+- **GPU busy: not measured.** It read 0.00 because Panthor reports engine
+  time in fdinfo only with `profiling` enabled, and it was off.
+- **Client logs** were empty because Qt logged to the journal (no
+  terminal). The frame-pacing and activation figures above were recovered
+  from the journal.
+
+Fixed in `measure.sh` for the next run:
+- ids are looked up before timing;
+- `QT_FORCE_STDERR_LOGGING=1`;
+- Panthor `profiling` is on for the run and restored afterwards;
+- the `nmcli` field is corrected;
+- an on-screen "plug back in" notice when it is done;
+- `MEASURE_QUICK=1` for a 12-minute run.
+
+A second full run is needed for the switch, GPU and second-Sway figures.

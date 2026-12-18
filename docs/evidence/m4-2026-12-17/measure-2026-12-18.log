@@ -1,0 +1,26 @@
+08:46:10 battery /sys/class/power_supply/max170xx_battery, backlight /sys/class/backlight/1c2c0000.dsi.0
+08:46:10 waiting for the phone to run on battery (unplug the USB cable)
+08:46:20 on battery: 99%
+Error: 'device show': invalid field 'STATE'; allowed fields: GENERAL,CAPABILITIES,INTERFACE-FLAGS,WIFI-PROPERTIES,AP,WIRED-PROPERTIES,WIMAX-PROPERTIES,NSP,IP4,DHCP4,IP6,DHCP6,BOND,TEAM,BRIDGE,VLAN,BLUETOOTH,CONNECTIONS
+08:46:20 brightness 1792/3584 (was 1023); wifi 
+Running as unit: m4-mango.service; invocation ID: a60d806a0dae460ab202ff49d338bb19
+08:46:29 == mango round 1 (pid 115250, display wayland-0)
+mango 1 idle power_mW -3102 gpu_busy_pct 0.00 samples 180 rss_kB 72212
+mango 1 active power_mW -3782 gpu_busy_pct 0.00 samples 120 rss_kB 72212
+mango 1 
+mango 1 switch_ms n 0/20 median na max na
+Running as unit: m4-sway.service; invocation ID: f7ea7bf7e5914589b53fb1c00affccda
+08:53:29 == sway round 1 (pid 117438, display wayland-1)
+sway 1 idle power_mW -3088 gpu_busy_pct 0.00 samples 180 rss_kB 80252
+sway 1 active power_mW -3789 gpu_busy_pct 0.00 samples 120 rss_kB 80252
+sway 1 
+sway 1 switch_ms n 0/20 median na max na
+Running as unit: m4-mango.service; invocation ID: 81ae3d599a744ec096a71d676dea819a
+09:00:28 == mango round 2 (pid 119516, display wayland-0)
+mango 2 idle power_mW -3099 gpu_busy_pct 0.00 samples 180 rss_kB 71992
+mango 2 active power_mW -3772 gpu_busy_pct 0.00 samples 120 rss_kB 71992
+mango 2 
+mango 2 switch_ms n 0/20 median na max na
+Running as unit: m4-sway.service; invocation ID: 1eb21a0815b94518be23807d5d774d7a
+09:07:29 == sway round 2 (pid 121702, display wayland-1)
+sway 2 idle power_mW 266 gpu_busy_pct 0.00 samples 180 rss_kB 79648

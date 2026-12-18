@@ -24,8 +24,15 @@ say "battery $BAT, backlight $BL"
 say "waiting for the phone to run on battery (unplug the USB cable)"
 until discharging; do sleep 5; done
 say "on battery: $(cat $BAT/capacity)%"
+# MEASURE_QUICK=1: about 12 min instead of 27 (settle 30 s, idle 60 s,
+# active 60 s, 10 switches); noisier, reported as a quick run.
+if [ "${MEASURE_QUICK:-0}" = 1 ]; then SETTLE=30 IDLE=60 ACTIVE=60 SWITCHES=10; say "quick run"
+else SETTLE=60 IDLE=180 ACTIVE=120 SWITCHES=20; fi
+# Panthor reports engine time in DRM fdinfo only with profiling on.
+PROF=$(ls /sys/bus/platform/drivers/panthor/*/profiling 2>/dev/null | head -1)
+[ -n "$PROF" ] && { PROF0=$(cat $PROF); echo 1 > $PROF; }
 BL0=$(cat $BL/brightness); echo $(( $(cat $BL/max_brightness) / 2 )) > $BL/brightness
-say "brightness $(cat $BL/brightness)/$(cat $BL/max_brightness) (was $BL0); wifi $(nmcli -t -f STATE dev show wlp1s0 | head -1)"
+say "brightness $(cat $BL/brightness)/$(cat $BL/max_brightness) (was $BL0); wifi $(nmcli -t -f GENERAL.STATE dev show wlp1s0 | head -1)"
 
 start() { # name
   for u in m4-mango m4-sway; do systemctl stop $u 2>/dev/null; done; sleep 2
@@ -39,7 +46,9 @@ start() { # name
   fi
   sleep 6
   WD=$(comm -13 <(echo "$before") <(ls $RUN | grep -E '^wayland-[0-9]+$') | head -1)
-  U=(runuser -u meliko -- env XDG_RUNTIME_DIR=$RUN WAYLAND_DISPLAY=$WD QT_QPA_PLATFORM=wayland
+  # QT_FORCE_STDERR_LOGGING: without a terminal Qt logs to the journal,
+  # and the per-client logs below would stay empty.
+  U=(runuser -u meliko -- env XDG_RUNTIME_DIR=$RUN WAYLAND_DISPLAY=$WD QT_QPA_PLATFORM=wayland QT_FORCE_STDERR_LOGGING=1
      MANGO_INSTANCE_SIGNATURE=$(ls -t $RUN/mango-*.sock 2>/dev/null | head -1) SWAYSOCK=$(ls -t $RUN/sway-ipc.*.sock 2>/dev/null | head -1))
   CPID=$(systemctl show -p MainPID --value m4-$1)
 }
@@ -52,21 +61,26 @@ sample() { # label seconds -> mean power (uW), gpu busy %, n
 }
 round() { # name
   start $1; say "== $1 round $2 (pid $CPID, display $WD)"
-  "${U[@]}" /usr/lib/qt6/bin/qml $M/app.qml >/dev/null 2>&1 & sleep 60
-  echo "$1 $2 $(sample idle 180) rss_kB $(awk '/VmRSS/{print $2}' /proc/$CPID/status)"
+  "${U[@]}" /usr/lib/qt6/bin/qml $M/app.qml >/dev/null 2>&1 & sleep $SETTLE
+  echo "$1 $2 $(sample idle $IDLE) rss_kB $(awk '/VmRSS/{print $2}' /proc/$CPID/status)"
   pkill -u meliko -f app.qml; sleep 2
-  "${U[@]}" /usr/lib/qt6/bin/qml $M/anim.qml -- 125 > $OUT/anim-$1-$2.log 2>&1 & A=$!
-  sleep 3; echo "$1 $2 $(sample active 120) rss_kB $(awk '/VmRSS/{print $2}' /proc/$CPID/status)"
+  "${U[@]}" /usr/lib/qt6/bin/qml $M/anim.qml -- $((ACTIVE + 5)) > $OUT/anim-$1-$2.log 2>&1 & A=$!
+  sleep 3; echo "$1 $2 $(sample active $ACTIVE) rss_kB $(awk '/VmRSS/{print $2}' /proc/$CPID/status)"
   wait $A; echo "$1 $2 $(grep -a 'm4-anim frames' $OUT/anim-$1-$2.log | sed 's/.*m4-anim //')"
   "${U[@]}" /usr/lib/qt6/bin/qml $M/switch.qml -- m4-switch-a > $OUT/sw-$1-$2-a.log 2>&1 &
   sleep 2
   "${U[@]}" /usr/lib/qt6/bin/qml $M/switch.qml -- m4-switch-b > $OUT/sw-$1-$2-b.log 2>&1 &
   sleep 3; : > $OUT/sw-$1-$2-cmd.log
-  for i in $(seq 1 20); do
-    t=m4-switch-a; [ $((i % 2)) = 0 ] && t=m4-switch-b
+  # Window ids are looked up once, before timing: the clock covers the one
+  # IPC command for both compositors (runuser + mmsg / swaymsg + activation).
+  if [ $1 = mango ]; then
+    ids=$("${U[@]}" mmsg get all-clients | python3 -I -c "import json,sys; d={c['title']:c['id'] for c in json.load(sys.stdin)['clients']}; print(d['m4-switch-a'], d['m4-switch-b'])")
+    ida=${ids% *}; idb=${ids#* }
+  fi
+  for i in $(seq 1 $SWITCHES); do
+    t=m4-switch-a; id=$ida; [ $((i % 2)) = 0 ] && { t=m4-switch-b; id=$idb; }
     echo "$t $(date +%s%3N)" >> $OUT/sw-$1-$2-cmd.log
     if [ $1 = mango ]; then
-      id=$("${U[@]}" mmsg get all-clients | python3 -I -c "import json,sys; print([c['id'] for c in json.load(sys.stdin)['clients'] if c['title']=='$t'][0])")
       "${U[@]}" mmsg dispatch focusid client,$id >/dev/null
     else
       "${U[@]}" swaymsg "[title=\"^$t\$\"] focus" >/dev/null
@@ -93,6 +107,15 @@ PY
 for r in 1 2; do round mango $r; round sway $r; done
 for u in m4-mango m4-sway; do systemctl stop $u 2>/dev/null; done
 echo $BL0 > $BL/brightness
+[ -n "$PROF" ] && echo $PROF0 > $PROF
 say "done at $(cat $BAT/capacity)%; plug the phone back in"
+# Tell the tester on screen; the measurement compositors are stopped, so
+# show it on a plain MangoWM with one window.
+before=$(ls $RUN | grep -E '^wayland-[0-9]+$')
+systemd-run --unit=m4-mango --collect --uid=meliko -E XDG_RUNTIME_DIR=$RUN -E LIBSEAT_BACKEND=seatd -p StandardOutput=null \
+  /opt/mangowm-wlonly/bin/mango -c $M/mango/config.conf >/dev/null; sleep 6
+WD=$(comm -13 <(echo "$before") <(ls $RUN | grep -E '^wayland-[0-9]+$') | head -1)
+runuser -u meliko -- env XDG_RUNTIME_DIR=$RUN WAYLAND_DISPLAY=$WD QT_QPA_PLATFORM=wayland /usr/lib/qt6/bin/qml $M/done.qml >/dev/null 2>&1 &
 until ! discharging; do sleep 5; done
 say "charging again"
+pkill -u meliko -f done.qml; systemctl stop m4-mango

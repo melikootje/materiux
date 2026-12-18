@@ -22,7 +22,7 @@ say() { echo "$(date +%T) $*"; }
 U() { local unit=$1; shift
   systemd-run --unit=$unit --collect --uid=meliko -E XDG_RUNTIME_DIR=$RUN -E WAYLAND_DISPLAY=$WD \
     -E QT_QPA_PLATFORM=wayland -E DBUS_SESSION_BUS_ADDRESS=unix:path=$RUN/bus -E MANGO_INSTANCE_SIGNATURE=$SIG \
-    -E QML_IMPORT_PATH=$M/shell/qml -E M4=$M -p StandardOutput=append:$OUT/$unit.log -p StandardError=append:$OUT/$unit.log \
+    -E QML_IMPORT_PATH=$M/shell/qml -E M4=$M -E GTK_THEME=Adwaita:dark -E M4_GUIDE_START=${M4_GUIDE_START:-1} -p StandardOutput=append:$OUT/$unit.log -p StandardError=append:$OUT/$unit.log \
     "$@" >/dev/null; }
 
 if [ -n "$FOLLOW" ]; then
