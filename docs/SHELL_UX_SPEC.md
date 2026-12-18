@@ -630,6 +630,9 @@ for it. The bottom-edge navigation, §7c and §14's content are unchanged.
   back gesture, or any bottom-edge commit.
 - **The status button** opens the quick settings directly, as in the
   prototype; the Gesture Deck's controls button does the same.
+- **Workspace dots:** on the Pixel 7 Pro the prototype's place for them,
+  the centre of the status area, is the camera hole. They sit centred
+  just below the status area on the desktop instead (owner, 2026-12-18).
 - **Content:** notifications from the shell's own notification server
   (`org.freedesktop.Notifications`), newest first, each dismissable, with
   Clear all. Quick settings: the §14 tiles and sliders whose value comes

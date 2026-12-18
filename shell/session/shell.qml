@@ -209,10 +209,23 @@ ShellRoot {
                 function onDesktopShownChanged() { if (wm.desktopShown) desktopWindow.arrive() }
             }
             Component.onCompleted: arrive()
+            // Workspace dots (prototype .dots), centred just below the status
+            // area: inside it they covered the Pixel 7 Pro's camera hole
+            // (owner, 2026-12-18).
+            WorkspaceDots {
+                id: desktopDots
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Space.statusHeight + 2
+                visible: wm.workspaces.length > 0
+                count: wm.workspaces.length
+                current: wm.activeWorkspace - 1
+                names: wm.workspaces.map(w => "Workspace " + w.index)
+                onSelected: index => wm.switchWorkspace(index + 1)
+            }
             Column {
                 id: widgets
                 x: 12
-                y: 48
+                y: desktopDots.y + desktopDots.height + 8
                 width: parent.width - 24
                 spacing: 6
                 ClockCard { id: clockCard; width: parent.width }
@@ -240,7 +253,7 @@ ShellRoot {
         }
     }
 
-    // The status area: time, workspace dots on the desktop, Wi-Fi and
+    // The status area: time, Wi-Fi and
     // battery from their services; its button opens the quick settings,
     // and a drag down from it pulls the shade. The centre stays clear of
     // the Pixel 7 Pro's camera cutout. It takes the touches of its 39 px.
@@ -261,13 +274,9 @@ ShellRoot {
                 time: statusData.time
                 battery: statusData.battery
                 wifi: statusData.wifiConnected
-                desktop: wm.desktopShown
-                workspaceCount: wm.workspaces.length
-                workspace: wm.activeWorkspace - 1
-                workspaceNames: wm.workspaces.map(w => "Workspace " + w.index)
+                desktop: false              // the dots are on the desktop, below the camera hole
                 controlsEnabled: true
                 onControlsRequested: shell.openShade("controls")
-                onWorkspaceSelected: index => wm.switchWorkspace(index + 1)
                 onPullMoved: distance => shell.pullShade(distance, statusWindow.modelData.height)
                 onPullReleased: distance => shell.releaseShade(distance, statusWindow.modelData.height)
                 onPullCancelled: shell.shadePull = -1

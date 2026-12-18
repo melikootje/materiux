@@ -210,6 +210,10 @@ phone ([evidence](evidence/m5-2026-12-18-shade/)):
 - the brightness slider set the backlight to 896 and 1792 of 3584 (and
   back), and the Bluetooth tile switched the adapter off and on;
 - a swipe up and a tap outside closed the shade.
+The owner saw the workspace dots cover the camera hole inside the
+39 px status area, so they moved to the desktop surface, centred just
+below it, and the desktop widgets moved down by their height
+([evidence](evidence/m5-2026-12-18-shade/5-dots-below-camera.png)).
 QML lint 65 files, 61 tests. Not tested on the phone: the Wi-Fi switch,
 volume and media (no player running).
 
