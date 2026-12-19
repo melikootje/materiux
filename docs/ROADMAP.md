@@ -416,7 +416,13 @@ After the owner reported that Back bounced between the first and second
 app, the development shell now suppresses recording the focus transition
 caused by its own Back request. The pending target expires if activation
 does not arrive. QML lint and the existing shell/app checks passed; the
-change is deployed, but the two-app gesture sequence needs a phone check.
+first deployment copied the file but did not restart or reload the shell,
+so the old behavior was still running. On 2026-12-19 the shell was restarted
+and desktop entry was changed to clear stale focus history. A phone check
+using virtual touch from a clean workspace opened Scroll test followed by
+Touch test: the first left swipe focused Scroll test and the second switched
+to the desktop tag 9. Both test apps were stopped afterward. Physical swipe
+feel and the owner's actual Notes/Calculator sequence remain to check.
 
 Notes is now the next first-party app in `apps/notes/`. It uses the shared
 `Materiux.App` frame, stores plain text in the user's local Materiux data

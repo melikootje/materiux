@@ -78,6 +78,7 @@ ShellRoot {
     StatusData { id: statusData }
 
     function rememberFocus() {
+        if (wm.desktopShown) return
         const focused = wm.windows.find(w => w.focused)
         const id = focused ? focused.id : ""
         if (id !== "" && id === backTarget) {
@@ -93,6 +94,14 @@ ShellRoot {
     Connections {
         target: wm
         function onWindowsChanged() { shell.rememberFocus() }
+        function onDesktopShownChanged() {
+            if (wm.desktopShown) {
+                shell.backHistory = []
+                shell.lastFocusedWindow = ""
+                shell.backTarget = ""
+                backTargetTimeout.stop()
+            }
+        }
     }
     Timer { id: backTargetTimeout; interval: 1500; onTriggered: shell.backTarget = "" }
     SystemControls { id: controls }
