@@ -351,9 +351,13 @@ it does not verify editing through the Notes screen. The shared store now
 queues the latest save until its asynchronous directory creation succeeds.
 On the phone, two saves issued immediately at startup to an isolated home
 produced the latest value, which a fresh process reloaded; the temporary
-data was removed. The fix is deployed for newly opened apps. Directory and
-write failures are logged and still need user-facing reporting. The
-Calculator display tap, history persistence through the UI,
+data was removed. Notes now flushes a pending edit on its Back control,
+uses blocking atomic writes for its small local store, and displays a
+message if creating the directory or writing fails. A phone probe using
+an isolated unwritable home confirmed that directory failure emits the
+error signal; the app's visual error message and closing through the
+compositor still need attended checks. The change is deployed for newly
+opened apps. The Calculator display tap, history persistence through the UI,
 and the two-app Back gesture also remain open for attended checks.
 
 Calculator result feedback uses a short token-based scale pulse, and the

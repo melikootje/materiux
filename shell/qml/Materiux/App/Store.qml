@@ -18,6 +18,8 @@ QtObject {
     property bool directoryReady: false
     property string pendingText: ""
     property bool pendingWrite: false
+    property bool blockWrites: false
+    signal writeFailed()
 
     readonly property bool valid: /^[a-z][a-z0-9-]*$/.test(store.name)
     readonly property string dir: valid ? Quickshell.env("HOME") + "/.local/share/materiux" : ""
@@ -30,6 +32,7 @@ QtObject {
             store.directoryReady = code === 0
             if (!store.directoryReady) {
                 console.warn("materiux: cannot create store directory for " + store.name)
+                store.writeFailed()
             } else if (store.pendingWrite) {
                 store.pendingWrite = false
                 store.file.setText(store.pendingText)
@@ -39,10 +42,14 @@ QtObject {
     property FileView file: FileView {
         path: store.valid ? "file://" + store.path : ""
         atomicWrites: true
+        blockWrites: store.blockWrites
         onLoaded: store.parsed()
         // Missing or unreadable file: an honest empty, never a guess.
         onLoadFailed: store.value = null
-        onSaveFailed: console.warn("materiux: store " + store.name + " not written")
+        onSaveFailed: {
+            console.warn("materiux: store " + store.name + " not written")
+            store.writeFailed()
+        }
     }
 
     function parsed() {

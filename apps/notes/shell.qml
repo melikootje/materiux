@@ -13,6 +13,8 @@ ShellRoot {
     Store {
         id: store
         name: "notes"
+        blockWrites: true
+        onWriteFailed: win.saveError = true
         onValueChanged: {
             if (store.value && Array.isArray(store.value.notes))
                 win.notes = Notes.sorted(store.value.notes)
@@ -35,6 +37,7 @@ ShellRoot {
         property var notes: []
         property var selected: notes.find(note => note.id === selectedId) || null
         property bool loading: true
+        property bool saveError: false
 
         function persist() { store.save({ version: 1, notes: win.notes }) }
         function createNote() {
@@ -52,6 +55,7 @@ ShellRoot {
             saveDelay.restart()
         }
         function back() {
+            if (saveDelay.running) { saveDelay.stop(); win.persist() }
             if (win.selectedId !== "") win.selectedId = ""
             else Qt.quit()
         }
@@ -122,6 +126,13 @@ ShellRoot {
                 text: "New note"
                 onClicked: win.createNote()
             }
+            TypeText {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16; bottomMargin: 90 }
+                visible: win.saveError
+                role: "body"
+                text: "Could not save notes. Keep the app open and check storage."
+                wrapMode: Text.Wrap
+            }
         }
 
         Column {
@@ -130,6 +141,14 @@ ShellRoot {
             visible: win.selectedId !== ""
             opacity: visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.ms(Motion.morph) } }
+            TypeText {
+                width: parent.width
+                visible: win.saveError
+                height: visible ? implicitHeight : 0
+                role: "body"
+                text: "Could not save notes. Keep the app open and check storage."
+                wrapMode: Text.Wrap
+            }
             Field {
                 id: titleField
                 width: parent.width
@@ -139,7 +158,7 @@ ShellRoot {
             }
             Rectangle {
                 width: parent.width
-                height: parent.height - titleField.height - parent.spacing
+                height: Math.max(0, parent.height - titleField.height - parent.spacing * 2 - (win.saveError ? 40 : 0))
                 radius: Radius.l
                 color: Theme.tonal
                 TextArea {
