@@ -283,6 +283,61 @@ visible on the phone today; not run in a terminal yet), and Android apps
 as a separate integration. A Qt V4L2 tool opened from
 the launcher exited without a window; not investigated.
 
+First-party apps now live in `apps/`, one directory per app, each a Quickshell
+program started from its own `.desktop` entry (`qs -p apps/<name>/shell.qml`)
+with its icon beside it. They share one frame, the module `Materiux.App`
+(`shell/qml/Materiux/App/`): `AppWindow` is a FloatingWindow that MangoWM
+tiles, with a 64 px top bar (back control, app title, trailing actions), a
+body area that is the component's own default content, an optional bottom
+navigation slot and 16 px kept free for the shell's gesture edge; Back or
+Esc raises `backRequested()`, which is what the shell's left-edge gesture
+sends. `NavBar` (pill indicator stops), `ListRow`, `Field`, `Avatar`, `Fab`,
+`EmptyState` and `Store` (app-name validation, atomic writes) finish the
+vocabulary an app needs, and `Icon.qml` resolves app names through
+`Components/AppIcons.js`.
+
+Calculator (`apps/calculator/`) is the reference app: the frame, a 5x4
+keypad (`7 8 9 <-` / `4 5 6 /` / `1 2 3 x` / `. 0 = -` / `( ) C +`) whose
+operators are shown as the unicode signs and normalised by the parser, a
+display and an echo field. `Calculator.js` is a pure recursive-descent
+expression evaluator; nothing is evaluated with `eval`.
+
+Unit tested on the PC (`tools/shell-check`, which now lints and tests `apps/`
+too): 77 QML files with zero warnings, 67 shell tests, and 10 Calculator
+tests - precedence, parentheses, unary signs, the keypad's unicode operators,
+decimal formatting, ten malformed inputs refused, and the 200-character
+guard.
+
+Runtime tested on the phone: the window opened under MangoWM twice with no
+QML errors in the journal, and the bar, keypad and field render
+([window](evidence/m5-2026-12-19-apps/1-calculator-window.png)); five taps
+reached the keypad and put `44-3` in the display, so taps hit keys and the
+expression echo works ([taps](evidence/m5-2026-12-19-apps/2-calculator-taps.png));
+the desktop entry and its icon appear in the launcher
+([desktop](evidence/m5-2026-12-19-apps/3-desktop-entry.png)). The entry
+now carries a leading `#` SPDX line, as upstream oma-mobile entries do,
+so the launcher display is to be re-checked with that line present.
+Not yet
+verified on screen: a finished calculation, because the tap grid was still
+being calibrated (key rows are 224 px apart at touch resolution, so the
+first probes landed one row high). Not tested: `C` and the backspace key
+on screen, the Back key closing an app, and the frame's `NavBar`, `ListRow`,
+`Field` and `Store` on a live app screen.
+
+This recorded platform facts worth keeping: Quickshell 0.3.2's `FileView`
+has no `watchFile` (it has `atomicWrites`), Qt's `Timer` has no `onRun`
+and `SystemClock` no tick signal, `TapHandler` uses `onTapped` and
+`onLongPressed` with `longPressThreshold`, and `Shortcut` fires
+`onActivated`; PipeWire's `pactl` 17 has no master-volume command, so
+volume is the sink object, read and written as `wpctl get-volume <id>` and
+`wpctl set-volume <id> 1.0`. A capture swipe crossed the quick settings'
+Volume slider and took that node to 50 %; it was read back and restored
+to 1.00 that way. The phone's battery temperature reached 40.0 C during
+these captures, which is the stop limit, so the on-screen result check is
+left for a later session. Next: finish that Calculator check, then Clock,
+Notes, Contacts, Calendar, Files, Gallery, Music, Recorder, Settings,
+Phone and Messages, the last two honest about there being no SIM.
+
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`
 operations and defines snapshot-based change notices and unsupported
