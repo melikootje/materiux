@@ -470,6 +470,15 @@ uninstall, time changes and system updates are still open. Opening a
 category now resets its scroll position.
 The remote shell check passed (80 QML files, 67 shell tests, 16 app tests).
 
+Settings Apps now reads the current XDG HTTP/HTTPS handlers and offers
+installed desktop entries that declare the `WebBrowser` category as the
+default browser. Choosing one updates both web-link MIME handlers with
+`xdg-mime`, then rereads the persisted associations and reports command
+failure. This is a user-session integration and does not install a browser.
+It has not yet been linted or checked on the phone; the next Settings
+follow-up is to validate this against an installed phone browser, then add
+other defaults only where installed apps declare the corresponding role.
+
 Sound settings now lists PipeWire audio inputs and outputs, marks the
 current devices and lets the user request a preferred input or output.
 On the phone, the page showed the speaker loudness output as current and

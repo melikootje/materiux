@@ -29,6 +29,23 @@ ShellRoot {
         command: ["uname", "-srmo"]
         stdout: StdioCollector { onStreamFinished: win.kernel = text.trim() }
     }
+    Process {
+        id: queryHttpDefault
+        command: ["xdg-mime", "query", "default", "x-scheme-handler/http"]
+        stdout: StdioCollector { onStreamFinished: win.httpDefault = text.trim() }
+    }
+    Process {
+        id: queryHttpsDefault
+        command: ["xdg-mime", "query", "default", "x-scheme-handler/https"]
+        stdout: StdioCollector { onStreamFinished: win.httpsDefault = text.trim() }
+    }
+    Process {
+        id: setBrowserDefault
+        stdout: StdioCollector { onStreamFinished: win.refreshBrowserDefaults() }
+        onExited: code => {
+            win.browserStatus = code === 0 ? "Default browser updated" : "Could not update the default browser"
+        }
+    }
     FileView {
         id: osInfo
         path: "/etc/os-release"
@@ -44,8 +61,25 @@ ShellRoot {
         property string timeSync: ""
         property string kernel: ""
         property string operatingSystem: ""
+        property string httpDefault: ""
+        property string httpsDefault: ""
+        property string browserStatus: ""
         readonly property var installedApps: DesktopApps.toLauncher(DesktopEntries.applications.values,
                                                                     name => Quickshell.iconPath(name, true), [])
+        readonly property var browsers: DesktopEntries.applications.values.filter(e =>
+            e && !e.noDisplay && e.categories && e.categories.indexOf("WebBrowser") >= 0)
+        function refreshBrowserDefaults() {
+            queryHttpDefault.running = true
+            queryHttpsDefault.running = true
+        }
+        function chooseBrowser(id) {
+            if (!id || setBrowserDefault.running) return
+            browserStatus = ""
+            const desktopId = id.endsWith(".desktop") ? id : id + ".desktop"
+            setBrowserDefault.command = ["xdg-mime", "default", desktopId,
+                                         "x-scheme-handler/http", "x-scheme-handler/https"]
+            setBrowserDefault.running = true
+        }
         function readOs(text) {
             for (const line of text.split("\n")) {
                 if (!line.startsWith("PRETTY_NAME=")) continue
@@ -94,6 +128,7 @@ ShellRoot {
             if (page === "Storage") diskInfo.running = true
             if (page === "Date and time") timeInfo.running = true
             if (page === "System") { kernelInfo.running = true; osInfo.reload() }
+            if (page === "Apps") refreshBrowserDefaults()
         }
         appTitle: page === "" ? "Settings" : page
         onBackRequested: { if (page !== "") page = ""; else Qt.quit() }
@@ -147,7 +182,7 @@ ShellRoot {
                         : win.page === "Display" ? "Orientation, sleep and external display settings are still being integrated."
                         : win.page === "Sound and vibration" ? "Select an available output or input. Vibration settings are still being integrated."
                         : win.page === "Battery and power" ? "Charging and power management settings are still being integrated."
-                        : win.page === "Apps" ? "Installed applications with desktop entries. Defaults, uninstall and permissions are still being integrated."
+                        : win.page === "Apps" ? "Installed applications from desktop entries. Browser defaults use the desktop MIME association. Uninstall and permissions are still being integrated."
                         : win.page === "System" ? "Device information. Updates, backup and recovery are still being integrated."
                         : "Settings for this area are still being integrated."
                 }
@@ -239,6 +274,39 @@ ShellRoot {
                         icon: "grid"
                         title: modelData.name
                         subtitle: "Installed application"
+                    }
+                }
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    visible: win.page === "Apps"
+                    TypeText { role: "label"; text: "Default browser" }
+                    TypeText {
+                        width: parent.width
+                        visible: win.browsers.length === 0
+                        role: "body"
+                        wrapMode: Text.Wrap
+                        text: "No installed application declares itself as a web browser. Install a browser to choose a default."
+                    }
+                    Repeater {
+                        model: win.browsers
+                        delegate: ListRow {
+                            required property var modelData
+                            width: content.width
+                            title: modelData.name
+                            subtitle: {
+                                const id = modelData.id.endsWith(".desktop") ? modelData.id : modelData.id + ".desktop"
+                                return id === win.httpDefault && id === win.httpsDefault
+                                    ? "Current default for web links" : "Tap to set as default for web links"
+                            }
+                            onClicked: win.chooseBrowser(modelData.id)
+                        }
+                    }
+                    TypeText {
+                        width: parent.width
+                        visible: win.page === "Apps" && win.browserStatus !== ""
+                        role: "body"
+                        text: win.browserStatus
                     }
                 }
                 Column {
