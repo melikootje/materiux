@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A 24x24 line icon from Icons.js (generated from the prototype's set),
+// A 24x24 line icon from Icons.js (generated from the prototype's set)
+// or AppIcons.js (the apps' additions, same style),
 // drawn at any size in one colour. Decorative: the control that holds it
 // carries the accessible name.
 import QtQuick
 import QtQuick.Shapes
 import Materiux.Theme
 import "Icons.js" as Icons
+import "AppIcons.js" as AppIcons
 
 Item {
     id: root
     property string name: "grid"
     property real size: Space.iconSize
     property color color: Theme.surfaceContent
-    readonly property var parts: Icons.icons[name] || Icons.icons.grid
+    readonly property var parts: Icons.icons[name] || AppIcons.icons[name] || Icons.icons.grid
 
     implicitWidth: size
     implicitHeight: size

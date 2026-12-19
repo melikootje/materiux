@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Lint and test the shell's QML, and optionally render the preview scenes,
+# Lint and test the shell's and the first-party apps' QML (shell/, apps/), and optionally render the preview scenes,
 # in a pinned Arch Linux container (Qt 6 + Quickshell from a dated archive
 # snapshot), off-screen: no display, no phone.
 #
@@ -16,7 +16,7 @@ cd "$root"
 
 base=docker.io/library/archlinux@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
 snapshot=2026/12/15
-packages="qt6-declarative qt6-svg quickshell noto-fonts"
+packages="qt6-declarative qt6-svg qt6-multimedia qt6-webengine quickshell noto-fonts"
 render=0 run=
 [[ ${1:-} == --render ]] && render=1
 [[ ${1:-} == --run ]] && run=${2:?--run needs a command}
@@ -40,7 +40,7 @@ bin=/usr/lib/qt6/bin
 echo "== versions"
 pacman -Q qt6-declarative quickshell | tr "\n" " "; echo
 echo "== qmllint"
-mapfile -t files < <(find shell -name "*.qml" | sort)
+mapfile -t files < <(find shell apps -name "*.qml" 2>/dev/null | sort)
 mapfile -t singletons < <(grep -l "^pragma Singleton" "${files[@]}" || true)
 mapfile -t others < <(printf "%s\n" "${files[@]}" | grep -vxF -f <(printf "%s\n" "${singletons[@]}") || true)
 # qmllint warns "not declared as singleton in qmldir" for every singleton
@@ -58,6 +58,7 @@ mapfile -t rest < <(printf "%s\n" "${others[@]}" | grep -vxF -f <(printf "%s\n" 
 echo "qmllint: ${#files[@]} files (${#singletons[@]} singletons, ${#panels[@]} with PanelWindow)"
 echo "== qmltestrunner"
 "$bin/qmltestrunner" -import shell/qml -input shell/tests
+if [ -d apps/tests ]; then "$bin/qmltestrunner" -import shell/qml -input apps/tests; fi
 if [[ $RENDER == 1 ]]; then
     echo "== render"
     for scene in ${SCENES:-desktop dock deck deck-one desktop-stage launcher spaces controls layouts}; do
