@@ -3,6 +3,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Networking
 import Materiux.Components
 import Materiux.App
@@ -12,9 +13,47 @@ ShellRoot {
     SystemControls { id: controls }
     StatusData { id: status }
     Connections { target: controls; function onWifiChanged() { win.updateWifiScan() } }
+    Process {
+        id: diskInfo
+        command: ["df", "-Pk", "/"]
+        stdout: StdioCollector { onStreamFinished: win.readDisk(text) }
+    }
+    Process {
+        id: timeInfo
+        command: ["timedatectl", "show", "-p", "Timezone", "-p", "NTP", "-p", "NTPSynchronized"]
+        stdout: StdioCollector { onStreamFinished: win.readTime(text) }
+    }
+    Timer { id: discoveryTimeout; interval: 30000; onTriggered: win.stopDiscovery() }
     AppWindow {
         id: win
         property string page: ""
+        property bool discoveryRequested: false
+        property string diskSummary: ""
+        property string timezone: ""
+        property string timeSync: ""
+        function stopDiscovery() {
+            if (discoveryRequested && controls.adapter) controls.adapter.discovering = false
+            discoveryRequested = false
+            discoveryTimeout.stop()
+        }
+        function readDisk(text) {
+            const lines = text.trim().split("\n")
+            if (lines.length < 2) return
+            const fields = lines[lines.length - 1].trim().split(/\s+/)
+            if (fields.length < 6) return
+            const total = Number(fields[1]), free = Number(fields[3])
+            if (total > 0 && free >= 0)
+                diskSummary = (free * 1024 / 1e9).toFixed(1) + " GB free of " + (total * 1024 / 1e9).toFixed(1) + " GB"
+        }
+        function readTime(text) {
+            const values = {}
+            for (const line of text.trim().split("\n")) {
+                const index = line.indexOf("=")
+                if (index >= 0) values[line.slice(0, index)] = line.slice(index + 1)
+            }
+            timezone = values.Timezone || ""
+            timeSync = values.NTP === "yes" ? (values.NTPSynchronized === "yes" ? "Automatic time is synchronized" : "Automatic time is enabled") : values.NTP === "no" ? "Automatic time is off" : ""
+        }
         readonly property var wifiDevice: Models.values(Networking.devices).find(d => d.type === DeviceType.Wifi) || null
         readonly property var wifiNetworks: wifiDevice ? Models.values(wifiDevice.networks) : []
         readonly property var bluetoothDevices: controls.adapter ? Models.values(controls.adapter.devices) : []
@@ -24,7 +63,9 @@ ShellRoot {
         onWifiDeviceChanged: updateWifiScan()
         onPageChanged: {
             updateWifiScan()
-            if (controls.adapter && page !== "Connected devices") controls.adapter.discovering = false
+            if (page !== "Connected devices") stopDiscovery()
+            if (page === "Storage") diskInfo.running = true
+            if (page === "Date and time") timeInfo.running = true
         }
         appTitle: page === "" ? "Settings" : page
         onBackRequested: { if (page !== "") page = ""; else Qt.quit() }
@@ -73,7 +114,7 @@ ShellRoot {
                     role: "body"
                     wrapMode: Text.Wrap
                     text: win.page === "Network and internet" ? "Choose a saved or open network. Password entry, hotspot, VPN, DNS and mobile network settings are still being integrated."
-                        : win.page === "Connected devices" ? "Manage paired Bluetooth devices. New-device pairing and USB settings are still being integrated."
+                        : win.page === "Connected devices" ? "Manage paired Bluetooth devices or look for nearby devices. Pairing and USB settings are still being integrated."
                         : win.page === "Display" ? "Orientation, sleep and external display settings are still being integrated."
                         : win.page === "Sound and vibration" ? "Audio devices and vibration settings are still being integrated."
                         : win.page === "Battery and power" ? "Charging and power management settings are still being integrated."
@@ -112,6 +153,20 @@ ShellRoot {
                     checkable: true; active: !!controls.bluetooth
                     onClicked: controls.toggleBluetooth()
                 }
+                Tile {
+                    width: parent.width
+                    visible: win.page === "Connected devices" && !!controls.bluetooth && !!controls.adapter
+                    icon: "search"; text: win.discoveryRequested ? "Stop looking" : "Find nearby devices"
+                    subtext: win.discoveryRequested ? "Searching for 30 seconds" : "Search for Bluetooth devices"
+                    onClicked: {
+                        if (win.discoveryRequested) win.stopDiscovery()
+                        else if (controls.adapter && !controls.adapter.discovering) {
+                            win.discoveryRequested = true
+                            controls.adapter.discovering = true
+                            discoveryTimeout.restart()
+                        }
+                    }
+                }
                 TypeText {
                     width: parent.width
                     visible: win.page === "Connected devices" && !!controls.bluetooth
@@ -127,6 +182,22 @@ ShellRoot {
                         title: modelData.name || "Bluetooth device"
                         subtitle: modelData.connected ? "Connected — tap to disconnect" : "Paired — tap to connect"
                         onClicked: modelData.connected = !modelData.connected
+                    }
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Connected devices" && win.discoveryRequested
+                    role: "label"
+                    text: "Nearby devices (pairing coming soon)"
+                }
+                Repeater {
+                    model: win.page === "Connected devices" && win.discoveryRequested ? win.bluetoothDevices.filter(d => !d.paired) : []
+                    delegate: ListRow {
+                        required property var modelData
+                        width: content.width
+                        icon: "bluetooth"
+                        title: modelData.name || "Bluetooth device"
+                        subtitle: "Pairing is not available yet"
                     }
                 }
                 Column {
@@ -146,6 +217,24 @@ ShellRoot {
                     visible: win.page === "Battery and power" && status.battery >= 0
                     role: "title"
                     text: "Battery  " + status.battery + "%"
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Storage" && win.diskSummary !== ""
+                    role: "title"
+                    text: win.diskSummary
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Date and time" && win.timezone !== ""
+                    role: "title"
+                    text: "Time zone: " + win.timezone
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Date and time" && win.timeSync !== ""
+                    role: "body"
+                    text: win.timeSync
                 }
             }
         }

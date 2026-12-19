@@ -454,7 +454,15 @@ connection or disconnection. On the phone, virtual taps opened both
 pages without QML warnings; the Wi-Fi page showed the currently connected
 network. The connection and disconnection actions were not exercised.
 New protected Wi-Fi credentials, connection failure feedback, Bluetooth
-discovery and pairing, and the remaining system integrations are open.
+pairing, and the remaining system integrations are open.
+
+Settings now offers a user-started, 30-second Bluetooth discovery session
+and displays nearby unpaired devices without offering unsupported pairing.
+On the phone, a virtual tap started discovery (`Discovering: yes`) and
+leaving the page stopped it (`Discovering: no`). Storage and date/time
+pages also read root filesystem capacity and systemd time-zone and sync
+status, respectively; those page values still need an on-device check.
+The remote shell check passed (80 QML files, 67 shell tests, 16 app tests).
 
 Settings must grow to cover a complete mobile and desktop environment:
 Wi-Fi networks, Ethernet, mobile and SIM state, hotspot, VPN and DNS;
