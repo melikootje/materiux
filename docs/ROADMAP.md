@@ -478,6 +478,20 @@ that time. No device switching or microphone capture was tested; the
 missing source needs investigation separately. The remote shell check
 passed (80 QML files, 67 shell tests, 16 app tests).
 
+Microphone follow-up (2026-12-19): ALSA reported no sound card, not merely
+an empty Settings list. The microphone-only service had skipped its start
+because the speaker-protection unit was enabled; the protection unit itself
+was inactive and had no start timestamp in this boot. The reason it was not
+started has not been established. Starting the already-enabled protection
+unit brought up the AoC card; it reported factory calibration read back,
+both amplifiers protected, and its watchdog active. ALSA then listed capture
+devices and PipeWire exposed a built-in microphone and speaker. No microphone
+recording, speaker playback, first-stream protection check or reboot was
+performed. PipeWire changed its current default output from the loudness
+filter to the newly available built-in speaker; routing and the first-stream
+watchdog result remain to qualify. Do not mark the missing-input issue
+fully resolved until capture and boot-time startup are checked.
+
 Settings must grow to cover a complete mobile and desktop environment:
 Wi-Fi networks, Ethernet, mobile and SIM state, hotspot, VPN and DNS;
 Bluetooth pairing, USB and external devices; display scaling, rotation,
