@@ -324,6 +324,15 @@ first probes landed one row high). Not tested: `C` and the backspace key
 on screen, the Back key closing an app, and the frame's `NavBar`, `ListRow`,
 `Field` and `Store` on a live app screen.
 
+Follow-up check (2026-12-19): the deployed Calculator window loads on the
+phone with the expected keypad and field layout. A `wtype` attempt did not
+enter text because the field had no keyboard focus; that does not count as
+a calculation test. The on-screen `12+7=19`, `C`, and backspace checks
+remain open for a touch-driven run. The same check round found a local
+`~/.local/share/materiux/notes.json` file by metadata only; its contents
+were not read or changed. Notes editing and persistence therefore need to
+be tested against the existing notes without resetting the store.
+
 This recorded platform facts worth keeping: Quickshell 0.3.2's `FileView`
 has no `watchFile` (it has `atomicWrites`), Qt's `Timer` has no `onRun`
 and `SystemClock` no tick signal, `TapHandler` uses `onTapped` and
