@@ -343,6 +343,16 @@ pressed-row tonal animation use the shared motion tokens. Editing and
 persistence still need an attended check against the existing notes,
 without resetting the store.
 
+An isolated phone check on 2026-12-19 exercised the shared `Store` with a
+temporary home: it wrote a note, changed its body, and a fresh Quickshell
+process read back the second value. The temporary data was removed and the
+owner's notes file was not used. This confirms the storage path and reload;
+it does not verify editing through the Notes screen. First-write behavior
+also needs attention: directory creation runs asynchronously, so the app
+must not assume an immediate save has succeeded before the directory is
+ready. The Calculator display tap, history persistence through the UI,
+and the two-app Back gesture also remain open for attended checks.
+
 Calculator result feedback uses a short token-based scale pulse, and the
 history panel fades in and out. Updated app QML passed phone qmllint;
 the remote shell check passed with 79 files linted, 67 shell tests, 13
