@@ -363,8 +363,11 @@ Notes is now the next first-party app in `apps/notes/`. It uses the shared
 directory with atomic writes, and has an honest empty state. There is no
 sync or encryption claim. Its model tests cover sort/update, deletion and
 preview behavior. The full remote shell check passes with 79 QML files,
-67 shell tests, 10 Calculator tests and 3 Notes tests. It has not yet been
-deployed or tested on the phone.
+67 shell tests, 10 Calculator tests and 3 Notes tests. On 2026-12-19 the
+app and desktop entry were deployed to the phone; Quickshell loaded the
+Notes view successfully and showed the expected missing-file read for a
+fresh local store. It was stopped after a brief smoke check; editing and
+persistence still need an attended test.
 
 Next app work should follow this sequence: finish the Calculator checks
 in the handoff; deploy and qualify Notes, then add Settings as a small
