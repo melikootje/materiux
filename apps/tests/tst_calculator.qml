@@ -63,5 +63,14 @@ Item {
             for (let i = 0; i < 40; i++) long += "123+"
             verify(!Calc.evaluate(long).ok)   // over 200 characters
         }
+        function test_history_order_and_limit() {
+            let history = Calc.addHistory([], "1+2", "3", 1)
+            history = Calc.addHistory(history, "4+5", "9", 2)
+            compare(history.length, 2)
+            compare(history[0].expression, "4+5")
+            compare(history[1].result, "3")
+            for (let i = 0; i < 105; i++) history = Calc.addHistory(history, "1+1", "2", i + 3)
+            compare(history.length, 100)
+        }
     }
 }

@@ -11,6 +11,7 @@ Rectangle {
     id: root
     property string placeholder: ""
     property int inputMethodHints: 0
+    property bool readOnly: false
     signal accepted()
 
     // Live two-way with the field's text.
@@ -36,6 +37,7 @@ Rectangle {
         font.family: Type.family
         font.pixelSize: 16
         inputMethodHints: root.inputMethodHints
+        readOnly: root.readOnly
         Keys.onEnterPressed: root.accepted()
         Keys.onReturnPressed: root.accepted()
     }

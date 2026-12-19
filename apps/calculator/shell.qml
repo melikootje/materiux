@@ -12,12 +12,20 @@ import Materiux.App
 import "Calculator.js" as Calc
 
 ShellRoot {
+    Store {
+        id: store
+        name: "calculator"
+        onValueChanged: {
+            if (store.value && Array.isArray(store.value.history)) win.history = store.value.history
+        }
+    }
     AppWindow {
         id: win
         appTitle: "Calculator"
         actions: [
             { id: "open", icon: "", text: "( )" },
-            { id: "clear", icon: "trash", text: "Clear" }
+            { id: "history", icon: "clock", text: "" },
+            { id: "clear", icon: "trash", text: "" }
         ]
 
         // The expression being typed (two-way with the field), its result
@@ -25,6 +33,8 @@ ShellRoot {
         property alias expr: entry.text
         property string result: ""
         property string error: ""
+        property var history: []
+        property bool showingHistory: false
 
         function insert(ch) {
             if (win.expr.length >= 200) return
@@ -43,6 +53,9 @@ ShellRoot {
             if (r.ok) {
                 win.result = Calc.format(r.value)
                 win.error = ""
+                win.history = Calc.addHistory(win.history, win.expr, win.result, Date.now())
+                store.save({ version: 1, history: win.history })
+                resultPulse.restart()
             } else {
                 win.result = ""
                 win.error = r.error
@@ -57,6 +70,7 @@ ShellRoot {
         onActionClicked: id => {
             if (id === "clear") win.clearAll()
             else if (id === "open") win.insert("()")
+            else if (id === "history") win.showingHistory = !win.showingHistory
         }
         onBackRequested: Qt.quit()
 
@@ -67,6 +81,12 @@ ShellRoot {
             // Shrink when a long value or expression will not fit at display.
             role: (win.result !== "" ? win.result : win.expr).length > 8 ? "value" : "display"
             text: win.result !== "" ? win.result : win.expr
+            transformOrigin: Item.Center
+            SequentialAnimation {
+                id: resultPulse
+                NumberAnimation { target: outLine; property: "scale"; to: 1.06; duration: Motion.ms(Motion.pop / 2); easing.type: Easing.OutCubic }
+                NumberAnimation { target: outLine; property: "scale"; to: 1; duration: Motion.ms(Motion.pop / 2); easing.type: Easing.InOutCubic }
+            }
         }
         TypeText {
             id: echoLine
@@ -88,7 +108,69 @@ ShellRoot {
             anchors { top: echoLine.bottom; topMargin: 8; left: parent.left; leftMargin: 24; right: parent.right; rightMargin: 24 }
             placeholder: "Type or press keys…"
             text: ""
+            readOnly: true
             onAccepted: win.equals()
+        }
+
+        Rectangle {
+            id: historyPanel
+            anchors { top: parent.top; left: parent.left; right: parent.right; bottom: pad.top; margins: 16 }
+            visible: win.showingHistory
+            opacity: visible ? 1 : 0
+            radius: Radius.l
+            color: Theme.surface
+            clip: true
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(Motion.morph) } }
+            Column {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 6
+                Item {
+                    width: parent.width
+                    height: 40
+                    TypeText { role: "title"; text: "Calculation history"; anchors.verticalCenter: parent.verticalCenter }
+                    SecondaryActionButton {
+                        anchors.right: parent.right
+                        text: "Clear history"
+                        onClicked: {
+                            win.history = []
+                            store.save({ version: 1, history: [] })
+                        }
+                    }
+                }
+                Flickable {
+                    width: parent.width
+                    height: parent.height - 46
+                    contentHeight: historyList.implicitHeight
+                    clip: true
+                    Column {
+                        id: historyList
+                        width: parent.width
+                        Repeater {
+                            model: win.history
+                            delegate: ListRow {
+                                required property var modelData
+                                width: historyList.width
+                                icon: "clock"
+                                title: modelData.expression
+                                subtitle: "= " + modelData.result
+                                onClicked: {
+                                    win.expr = modelData.expression
+                                    win.result = modelData.result
+                                    win.showingHistory = false
+                                }
+                            }
+                        }
+                        TypeText {
+                            visible: win.history.length === 0
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            role: "small"
+                            text: "Your calculations will appear here"
+                        }
+                    }
+                }
+            }
         }
 
         // --- keypad ----------------------------------------------------------

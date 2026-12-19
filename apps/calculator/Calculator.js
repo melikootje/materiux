@@ -128,3 +128,8 @@ function format(v) {
     // 12 significant digits, so 0.1+0.2 reads as 0.3, not 0.30000000000000004.
     return String(Number(v.toPrecision(12)))
 }
+
+function addHistory(history, expression, result, timestamp) {
+    const item = { expression: String(expression), result: String(result), timestamp: timestamp }
+    return [item].concat(history || []).slice(0, 100)
+}

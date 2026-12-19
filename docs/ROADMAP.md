@@ -324,14 +324,29 @@ first probes landed one row high). Not tested: `C` and the backspace key
 on screen, the Back key closing an app, and the frame's `NavBar`, `ListRow`,
 `Field` and `Store` on a live app screen.
 
-Follow-up check (2026-12-19): the deployed Calculator window loads on the
-phone with the expected keypad and field layout. A `wtype` attempt did not
-enter text because the field had no keyboard focus; that does not count as
-a calculation test. The on-screen `12+7=19`, `C`, and backspace checks
-remain open for a touch-driven run. The same check round found a local
+Follow-up check (2026-12-19): the owner confirms the Calculator works on
+the phone. The expression field is now read-only so tapping the display
+does not request the general text keyboard; keypad input remains the
+normal entry path. Calculation history is persisted locally, newest first,
+up to 100 entries; the History header action opens a panel where a prior
+expression can be restored or the history cleared. History ordering and
+the limit are unit tested. The phone launch showed the display-only field
+and no keyboard at startup. Tapping the display and confirming it stays
+hidden remains an attended check. The same round found an existing local
 `~/.local/share/materiux/notes.json` file by metadata only; its contents
-were not read or changed. Notes editing and persistence therefore need to
-be tested against the existing notes without resetting the store.
+were not read or changed.
+
+Notes home rows now render the title in their own explicit title line and
+show a preview below it. A phone screenshot confirmed a saved title is
+visible; blank titles say “Untitled note.” The list/editor crossfade and
+pressed-row tonal animation use the shared motion tokens. Editing and
+persistence still need an attended check against the existing notes,
+without resetting the store.
+
+Calculator result feedback uses a short token-based scale pulse, and the
+history panel fades in and out. Updated app QML passed phone qmllint;
+the remote shell check passed with 79 files linted, 67 shell tests, 13
+Calculator tests and 3 Notes tests. No sound effects were added.
 
 This recorded platform facts worth keeping: Quickshell 0.3.2's `FileView`
 has no `watchFile` (it has `atomicWrites`), Qt's `Timer` has no `onRun`

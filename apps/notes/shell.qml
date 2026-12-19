@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Materiux.Theme
+import Materiux.Components
 import Materiux.App
 import "Notes.js" as Notes
 
@@ -66,6 +67,8 @@ ShellRoot {
         Item {
             anchors.fill: parent
             visible: win.selectedId === ""
+            opacity: visible ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(Motion.morph) } }
             EmptyState {
                 visible: !win.loading && win.notes.length === 0
                 icon: "notes"
@@ -81,13 +84,34 @@ ShellRoot {
                     width: parent.width
                     Repeater {
                         model: win.notes
-                        delegate: ListRow {
+                        delegate: Rectangle {
+                            id: noteRow
                             required property var modelData
                             width: list.width
-                            icon: "notes"
-                            title: modelData.title.trim() || "Untitled note"
-                            subtitle: Notes.preview(modelData)
-                            onClicked: win.selectedId = modelData.id
+                            height: 76
+                            color: rowTap.pressed ? Theme.tonal : "transparent"
+                            radius: rowTap.pressed ? Radius.m : 0
+                            Behavior on color { ColorAnimation { duration: Motion.ms(Motion.morph) } }
+                            Icon {
+                                anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+                                name: "notes"
+                                size: 23
+                            }
+                            Column {
+                                anchors { left: parent.left; leftMargin: 54; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                                spacing: 3
+                                TypeText {
+                                    width: parent.width
+                                    role: "title"
+                                    text: noteRow.modelData.title.trim() || "Untitled note"
+                                }
+                                TypeText {
+                                    width: parent.width
+                                    role: "small"
+                                    text: noteRow.modelData.title.trim() !== "" ? Notes.preview(noteRow.modelData) : "Add a title to identify this note"
+                                }
+                            }
+                            TapHandler { id: rowTap; onTapped: win.selectedId = noteRow.modelData.id }
                         }
                     }
                 }
@@ -104,6 +128,8 @@ ShellRoot {
             anchors { fill: parent; margins: 20; topMargin: 16; bottomMargin: 24 }
             spacing: 12
             visible: win.selectedId !== ""
+            opacity: visible ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(Motion.morph) } }
             Field {
                 id: titleField
                 width: parent.width
