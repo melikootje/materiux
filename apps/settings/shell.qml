@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import Quickshell.Services.Pipewire
 import Materiux.Components
 import Materiux.App
 import Materiux.Services
@@ -80,6 +81,8 @@ ShellRoot {
         readonly property var wifiDevice: Models.values(Networking.devices).find(d => d.type === DeviceType.Wifi) || null
         readonly property var wifiNetworks: wifiDevice ? Models.values(wifiDevice.networks) : []
         readonly property var bluetoothDevices: controls.adapter ? Models.values(controls.adapter.devices) : []
+        readonly property var audioOutputs: Pipewire.ready ? Models.values(Pipewire.nodes).filter(n => n.audio && !n.isStream && n.isSink) : []
+        readonly property var audioInputs: Pipewire.ready ? Models.values(Pipewire.nodes).filter(n => n.audio && !n.isStream && !n.isSink) : []
         function updateWifiScan() {
             if (wifiDevice) wifiDevice.scannerEnabled = page === "Network and internet" && !!controls.wifi
         }
@@ -142,7 +145,7 @@ ShellRoot {
                     text: win.page === "Network and internet" ? "Choose a saved or open network. Password entry, hotspot, VPN, DNS and mobile network settings are still being integrated."
                         : win.page === "Connected devices" ? "Manage paired Bluetooth devices or look for nearby devices. Pairing and USB settings are still being integrated."
                         : win.page === "Display" ? "Orientation, sleep and external display settings are still being integrated."
-                        : win.page === "Sound and vibration" ? "Audio devices and vibration settings are still being integrated."
+                        : win.page === "Sound and vibration" ? "Select an available output or input. Vibration settings are still being integrated."
                         : win.page === "Battery and power" ? "Charging and power management settings are still being integrated."
                         : win.page === "Apps" ? "Installed applications with desktop entries. Defaults, uninstall and permissions are still being integrated."
                         : win.page === "System" ? "Device information. Updates, backup and recovery are still being integrated."
@@ -249,6 +252,52 @@ ShellRoot {
                     visible: win.page === "Sound and vibration" && controls.volume >= 0
                     TypeText { role: "label"; text: "Volume  " + controls.volume + "%" }
                     Slider { width: parent.width; label: "Volume"; value: controls.volume; onMoved: value => controls.setVolume(value) }
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Sound and vibration"
+                    role: "label"
+                    text: "Output devices"
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Sound and vibration" && win.audioOutputs.length === 0
+                    role: "body"
+                    text: "No output devices available"
+                }
+                Repeater {
+                    model: win.page === "Sound and vibration" ? win.audioOutputs : []
+                    delegate: ListRow {
+                        required property var modelData
+                        width: content.width
+                        icon: "volume"
+                        title: modelData.description || modelData.nickname || modelData.name
+                        subtitle: Pipewire.defaultAudioSink === modelData ? "Current output" : "Tap to prefer this output"
+                        onClicked: Pipewire.preferredDefaultAudioSink = modelData
+                    }
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Sound and vibration"
+                    role: "label"
+                    text: "Input devices"
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Sound and vibration" && win.audioInputs.length === 0
+                    role: "body"
+                    text: "No input devices available"
+                }
+                Repeater {
+                    model: win.page === "Sound and vibration" ? win.audioInputs : []
+                    delegate: ListRow {
+                        required property var modelData
+                        width: content.width
+                        icon: "mic"
+                        title: modelData.description || modelData.nickname || modelData.name
+                        subtitle: Pipewire.defaultAudioSource === modelData ? "Current input" : "Tap to prefer this input"
+                        onClicked: Pipewire.preferredDefaultAudioSource = modelData
+                    }
                 }
                 TypeText {
                     width: parent.width

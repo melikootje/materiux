@@ -470,6 +470,14 @@ uninstall, time changes and system updates are still open. Opening a
 category now resets its scroll position.
 The remote shell check passed (80 QML files, 67 shell tests, 16 app tests).
 
+Sound settings now lists PipeWire audio inputs and outputs, marks the
+current devices and lets the user request a preferred input or output.
+On the phone, the page showed the speaker loudness output as current and
+reported no available input; `wpctl status` also showed no source at
+that time. No device switching or microphone capture was tested; the
+missing source needs investigation separately. The remote shell check
+passed (80 QML files, 67 shell tests, 16 app tests).
+
 Settings must grow to cover a complete mobile and desktop environment:
 Wi-Fi networks, Ethernet, mobile and SIM state, hotspot, VPN and DNS;
 Bluetooth pairing, USB and external devices; display scaling, rotation,
