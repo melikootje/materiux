@@ -337,6 +337,9 @@ these captures, which is the stop limit, so the on-screen result check is
 left for a later session. Next: finish that Calculator check, then Clock,
 Notes, Contacts, Calendar, Files, Gallery, Music, Recorder, Settings,
 Phone and Messages, the last two honest about there being no SIM.
+The device-side state of this round - what was deployed to the phone
+outside git, what was changed and restored, and where I stopped - is in
+[HANDOFF_2026-12-19](HANDOFF_2026-12-19.md).
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`
