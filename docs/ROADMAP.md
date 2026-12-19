@@ -461,7 +461,13 @@ and displays nearby unpaired devices without offering unsupported pairing.
 On the phone, a virtual tap started discovery (`Discovering: yes`) and
 leaving the page stopped it (`Discovering: no`). Storage and date/time
 pages also read root filesystem capacity and systemd time-zone and sync
-status, respectively; those page values still need an on-device check.
+status, respectively. On the phone, Storage showed 106.5 GB free of
+116.1 GB and Date and time showed Europe/Amsterdam and synchronized time,
+consistent with `df` and `timedatectl`. The Apps page lists launchable
+desktop entries and System displays `/etc/os-release` and the running
+kernel; both rendered on the phone without QML warnings. App permissions,
+uninstall, time changes and system updates are still open. Opening a
+category now resets its scroll position.
 The remote shell check passed (80 QML files, 67 shell tests, 16 app tests).
 
 Settings must grow to cover a complete mobile and desktop environment:

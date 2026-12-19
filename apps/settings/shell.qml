@@ -23,6 +23,16 @@ ShellRoot {
         command: ["timedatectl", "show", "-p", "Timezone", "-p", "NTP", "-p", "NTPSynchronized"]
         stdout: StdioCollector { onStreamFinished: win.readTime(text) }
     }
+    Process {
+        id: kernelInfo
+        command: ["uname", "-srmo"]
+        stdout: StdioCollector { onStreamFinished: win.kernel = text.trim() }
+    }
+    FileView {
+        id: osInfo
+        path: "/etc/os-release"
+        onLoaded: win.readOs(text())
+    }
     Timer { id: discoveryTimeout; interval: 30000; onTriggered: win.stopDiscovery() }
     AppWindow {
         id: win
@@ -31,6 +41,19 @@ ShellRoot {
         property string diskSummary: ""
         property string timezone: ""
         property string timeSync: ""
+        property string kernel: ""
+        property string operatingSystem: ""
+        readonly property var installedApps: DesktopApps.toLauncher(DesktopEntries.applications.values,
+                                                                    name => Quickshell.iconPath(name, true), [])
+        function readOs(text) {
+            for (const line of text.split("\n")) {
+                if (!line.startsWith("PRETTY_NAME=")) continue
+                let value = line.slice(12).trim()
+                if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1)
+                operatingSystem = value
+                return
+            }
+        }
         function stopDiscovery() {
             if (discoveryRequested && controls.adapter) controls.adapter.discovering = false
             discoveryRequested = false
@@ -62,10 +85,12 @@ ShellRoot {
         }
         onWifiDeviceChanged: updateWifiScan()
         onPageChanged: {
+            settingsScroll.contentY = 0
             updateWifiScan()
             if (page !== "Connected devices") stopDiscovery()
             if (page === "Storage") diskInfo.running = true
             if (page === "Date and time") timeInfo.running = true
+            if (page === "System") { kernelInfo.running = true; osInfo.reload() }
         }
         appTitle: page === "" ? "Settings" : page
         onBackRequested: { if (page !== "") page = ""; else Qt.quit() }
@@ -89,6 +114,7 @@ ShellRoot {
             { title: "System", icon: "settings", subtitle: "Updates, backup, recovery and device information" }
         ]
         Flickable {
+            id: settingsScroll
             anchors.fill: parent
             contentHeight: content.implicitHeight + 40
             clip: true
@@ -118,6 +144,8 @@ ShellRoot {
                         : win.page === "Display" ? "Orientation, sleep and external display settings are still being integrated."
                         : win.page === "Sound and vibration" ? "Audio devices and vibration settings are still being integrated."
                         : win.page === "Battery and power" ? "Charging and power management settings are still being integrated."
+                        : win.page === "Apps" ? "Installed applications with desktop entries. Defaults, uninstall and permissions are still being integrated."
+                        : win.page === "System" ? "Device information. Updates, backup and recovery are still being integrated."
                         : "Settings for this area are still being integrated."
                 }
                 Tile {
@@ -200,6 +228,16 @@ ShellRoot {
                         subtitle: "Pairing is not available yet"
                     }
                 }
+                Repeater {
+                    model: win.page === "Apps" ? win.installedApps : []
+                    delegate: ListRow {
+                        required property var modelData
+                        width: content.width
+                        icon: "grid"
+                        title: modelData.name
+                        subtitle: "Installed application"
+                    }
+                }
                 Column {
                     width: parent.width; spacing: 8
                     visible: win.page === "Display" && controls.brightness >= 0
@@ -235,6 +273,19 @@ ShellRoot {
                     visible: win.page === "Date and time" && win.timeSync !== ""
                     role: "body"
                     text: win.timeSync
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "System" && win.operatingSystem !== ""
+                    role: "title"
+                    text: win.operatingSystem
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "System" && win.kernel !== ""
+                    role: "body"
+                    wrapMode: Text.Wrap
+                    text: win.kernel
                 }
             }
         }
