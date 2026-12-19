@@ -337,9 +337,35 @@ these captures, which is the stop limit, so the on-screen result check is
 left for a later session. Next: finish that Calculator check, then Clock,
 Notes, Contacts, Calendar, Files, Gallery, Music, Recorder, Settings,
 Phone and Messages, the last two honest about there being no SIM.
-The device-side state of this round - what was deployed to the phone
-outside git, what was changed and restored, and where I stopped - is in
-[HANDOFF_2026-12-19](HANDOFF_2026-12-19.md).
+The device-side state of the 2026-12-19 app round - what was deployed to
+the phone outside git, what was changed and restored, and where work
+stopped - is in [HANDOFF_2026-12-19](HANDOFF_2026-12-19.md). I checked
+its commit list against `git log`, its implementation claims against the
+files, and its phone state against SSH. The report's build and test counts
+match the recorded remote check; calculator interaction was correctly
+left open after the 40 °C stop threshold. Current phone temperature reads
+37.0 °C. Its resume steps remain open.
+
+Left-edge Back was updated to dismiss Squeekboard first through its
+`sm.puri.OSK0.SetVisible(false)` session-bus method. When the keyboard is
+not visible, it follows recent focused-window history; with no previous
+window it shows the desktop. Right-edge Forward still sends
+`XF86Forward`. The updated session QML passes phone-side qmllint. A full
+shell/app test run passed immediately before this change (67 shell tests,
+10 Calculator tests); the new Back flow still needs the automated check
+and an attended phone test with two apps and the keyboard. Deployment
+reloaded the session while MangoWM stayed active and Waydroid remained
+off; a later status check found the transient shell unit inactive, so the
+gesture itself has not yet been observed on the phone.
+
+Next app work should follow this sequence: finish the Calculator checks
+in the handoff; add Notes and Settings as small native apps on the shared
+`Materiux.App` frame; then investigate a phone-focused browser by comparing
+Firefox mobile options and available Linux/Wayland builds before selecting
+an engine. Phone, SMS, contacts, calendar and files need clear service
+and device integration boundaries; Phone and SMS must report the absent
+SIM honestly. Keep each app in its own directory and record tests and
+phone checks here as work proceeds.
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`

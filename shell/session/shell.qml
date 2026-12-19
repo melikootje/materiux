@@ -11,6 +11,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
 import Materiux.Theme
@@ -49,6 +50,8 @@ ShellRoot {
     property real sideProgress: 0
     property bool sideArmed: false
     property real sideY: 0
+    property string lastFocusedWindow: ""
+    property var backHistory: []
     // The sheet on screen: it stays a moment after `sheet` clears, while
     // it leaves (falls and fades, Motion.sheetLeave).
     property string shownSheet: ""
@@ -72,6 +75,21 @@ ShellRoot {
 
     MangoBackend { id: wm }
     StatusData { id: statusData }
+
+    function rememberFocus() {
+        const focused = wm.windows.find(w => w.focused)
+        const id = focused ? focused.id : ""
+        if (id !== "" && lastFocusedWindow !== "" && id !== lastFocusedWindow) {
+            backHistory = backHistory.filter(oldId => oldId !== id)
+            backHistory = backHistory.concat([lastFocusedWindow])
+        }
+        lastFocusedWindow = id
+        backHistory = backHistory.filter(oldId => wm.windows.some(w => w.id === oldId))
+    }
+    Connections {
+        target: wm
+        function onWindowsChanged() { shell.rememberFocus() }
+    }
     SystemControls { id: controls }
     // Read only while the desktop is what the user sees.
     ResourceData { id: resourceData; active: wm.desktopShown || !wm.windows.some(w => w.visible) }
@@ -147,16 +165,41 @@ ShellRoot {
     }
     function activate(id) { wm.activate(id); sheet = "" }
 
-    // Side edges (2026-12-18 amendment): left goes back, right forward. An
-    // open sheet is closed by back; otherwise the focused app gets the
-    // Back or Forward key (XF86Back/XF86Forward: browsers, Waydroid and
-    // Qt apps go back or forward) through the virtual-keyboard protocol.
+    // Left Back dismisses Squeekboard before navigating. If no keyboard is
+    // visible, return through recently focused windows, then show desktop.
+    // Right Forward remains an application action.
     function edgeNavigate(side) {
         if (shadeStage !== "") { if (side === "left") closeShade(); return }
         if (sheet !== "") { if (side === "left") sheet = ""; return }
+        if (side === "left") { keyboardProbe.running = true; return }
         if (wm.desktopShown || !wm.windows.some(w => w.focused)) return
-        console.log("materiux-session edge", side)
-        Quickshell.execDetached(["wtype", "-k", side === "left" ? "XF86Back" : "XF86Forward"])
+        Quickshell.execDetached(["wtype", "-k", "XF86Forward"])
+    }
+    function finishBack(keyboardVisible) {
+        if (keyboardVisible) {
+            Quickshell.execDetached(["gdbus", "call", "--session", "--dest", "sm.puri.OSK0",
+                                     "--object-path", "/sm/puri/OSK0", "--method",
+                                     "sm.puri.OSK0.SetVisible", "false"])
+            return
+        }
+        if (backHistory.length) {
+            const previous = backHistory[backHistory.length - 1]
+            backHistory = backHistory.slice(0, -1)
+            wm.activate(previous)
+        } else if (!wm.desktopShown) {
+            wm.showDesktop()
+        }
+    }
+    property bool keyboardVisibleResult: false
+    property Process keyboardProbe: Process {
+        command: ["gdbus", "call", "--session", "--dest", "sm.puri.OSK0",
+                  "--object-path", "/sm/puri/OSK0", "--method",
+                  "org.freedesktop.DBus.Properties.Get", "sm.puri.OSK0", "Visible"]
+        running: false
+        stdout: SplitParser {
+            onRead: line => shell.keyboardVisibleResult = line.indexOf("true") >= 0
+        }
+        onExited: shell.finishBack(shell.keyboardVisibleResult)
     }
     // Sideways along the bottom edge: the previous or next app of this
     // workspace, in the compositor's order; nothing past either end.
