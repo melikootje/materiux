@@ -382,6 +382,12 @@ reloaded the session while MangoWM stayed active and Waydroid remained
 off; a later status check found the transient shell unit inactive, so the
 gesture itself has not yet been observed on the phone.
 
+After the owner reported that Back bounced between the first and second
+app, the development shell now suppresses recording the focus transition
+caused by its own Back request. The pending target expires if activation
+does not arrive. QML lint and the existing shell/app checks passed; the
+change is deployed, but the two-app gesture sequence needs a phone check.
+
 Notes is now the next first-party app in `apps/notes/`. It uses the shared
 `Materiux.App` frame, stores plain text in the user's local Materiux data
 directory with atomic writes, and has an honest empty state. There is no

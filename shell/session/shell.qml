@@ -52,6 +52,7 @@ ShellRoot {
     property real sideY: 0
     property string lastFocusedWindow: ""
     property var backHistory: []
+    property string backTarget: ""
     // The sheet on screen: it stays a moment after `sheet` clears, while
     // it leaves (falls and fades, Motion.sheetLeave).
     property string shownSheet: ""
@@ -79,7 +80,10 @@ ShellRoot {
     function rememberFocus() {
         const focused = wm.windows.find(w => w.focused)
         const id = focused ? focused.id : ""
-        if (id !== "" && lastFocusedWindow !== "" && id !== lastFocusedWindow) {
+        if (id !== "" && id === backTarget) {
+            backTarget = ""
+            backTargetTimeout.stop()
+        } else if (id !== "" && lastFocusedWindow !== "" && id !== lastFocusedWindow && backTarget === "") {
             backHistory = backHistory.filter(oldId => oldId !== id)
             backHistory = backHistory.concat([lastFocusedWindow])
         }
@@ -90,6 +94,7 @@ ShellRoot {
         target: wm
         function onWindowsChanged() { shell.rememberFocus() }
     }
+    Timer { id: backTargetTimeout; interval: 1500; onTriggered: shell.backTarget = "" }
     SystemControls { id: controls }
     // Read only while the desktop is what the user sees.
     ResourceData { id: resourceData; active: wm.desktopShown || !wm.windows.some(w => w.visible) }
@@ -185,6 +190,8 @@ ShellRoot {
         if (backHistory.length) {
             const previous = backHistory[backHistory.length - 1]
             backHistory = backHistory.slice(0, -1)
+            backTarget = previous
+            backTargetTimeout.restart()
             wm.activate(previous)
         } else if (!wm.desktopShown) {
             wm.showDesktop()
