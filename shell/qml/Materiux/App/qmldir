@@ -1,0 +1,9 @@
+module Materiux.App
+AppWindow 1.0 AppWindow.qml
+NavBar 1.0 NavBar.qml
+ListRow 1.0 ListRow.qml
+Avatar 1.0 Avatar.qml
+Fab 1.0 Fab.qml
+Field 1.0 Field.qml
+EmptyState 1.0 EmptyState.qml
+Store 1.0 Store.qml
