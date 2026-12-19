@@ -3,6 +3,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Networking
 import Materiux.Components
 import Materiux.App
 import Materiux.Services
@@ -10,9 +11,21 @@ import Materiux.Services
 ShellRoot {
     SystemControls { id: controls }
     StatusData { id: status }
+    Connections { target: controls; function onWifiChanged() { win.updateWifiScan() } }
     AppWindow {
         id: win
         property string page: ""
+        readonly property var wifiDevice: Models.values(Networking.devices).find(d => d.type === DeviceType.Wifi) || null
+        readonly property var wifiNetworks: wifiDevice ? Models.values(wifiDevice.networks) : []
+        readonly property var bluetoothDevices: controls.adapter ? Models.values(controls.adapter.devices) : []
+        function updateWifiScan() {
+            if (wifiDevice) wifiDevice.scannerEnabled = page === "Network and internet" && !!controls.wifi
+        }
+        onWifiDeviceChanged: updateWifiScan()
+        onPageChanged: {
+            updateWifiScan()
+            if (controls.adapter && page !== "Connected devices") controls.adapter.discovering = false
+        }
         appTitle: page === "" ? "Settings" : page
         onBackRequested: { if (page !== "") page = ""; else Qt.quit() }
         Component.onCompleted: controls.refresh()
@@ -59,8 +72,8 @@ ShellRoot {
                     visible: win.page !== ""
                     role: "body"
                     wrapMode: Text.Wrap
-                    text: win.page === "Network and internet" ? "Network connection, hotspot, VPN, DNS and mobile network settings are still being integrated."
-                        : win.page === "Connected devices" ? "Device pairing and USB settings are still being integrated."
+                    text: win.page === "Network and internet" ? "Choose a saved or open network. Password entry, hotspot, VPN, DNS and mobile network settings are still being integrated."
+                        : win.page === "Connected devices" ? "Manage paired Bluetooth devices. New-device pairing and USB settings are still being integrated."
                         : win.page === "Display" ? "Orientation, sleep and external display settings are still being integrated."
                         : win.page === "Sound and vibration" ? "Audio devices and vibration settings are still being integrated."
                         : win.page === "Battery and power" ? "Charging and power management settings are still being integrated."
@@ -73,12 +86,48 @@ ShellRoot {
                     checkable: true; active: !!controls.wifi
                     onClicked: controls.toggleWifi()
                 }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Network and internet" && !!controls.wifi
+                    role: "label"
+                    text: "Available Wi-Fi networks"
+                }
+                Repeater {
+                    model: win.page === "Network and internet" && !!controls.wifi ? win.wifiNetworks : []
+                    delegate: ListRow {
+                        required property var modelData
+                        width: content.width
+                        icon: "wifi"
+                        title: modelData.name || "Hidden network"
+                        subtitle: modelData.connected ? "Connected" : modelData.known ? "Saved — tap to connect" : modelData.security === WifiSecurityType.Open ? "Open — tap to connect" : "Password setup not available yet"
+                        onClicked: {
+                            if (!modelData.connected && (modelData.known || modelData.security === WifiSecurityType.Open)) modelData.connect()
+                        }
+                    }
+                }
                 Tile {
                     width: parent.width
                     visible: win.page === "Connected devices" && controls.bluetooth !== undefined
                     icon: "bluetooth"; text: "Bluetooth"; subtext: controls.bluetooth ? "On" : "Off"
                     checkable: true; active: !!controls.bluetooth
                     onClicked: controls.toggleBluetooth()
+                }
+                TypeText {
+                    width: parent.width
+                    visible: win.page === "Connected devices" && !!controls.bluetooth
+                    role: "label"
+                    text: "Paired Bluetooth devices"
+                }
+                Repeater {
+                    model: win.page === "Connected devices" && !!controls.bluetooth ? win.bluetoothDevices.filter(d => d.paired) : []
+                    delegate: ListRow {
+                        required property var modelData
+                        width: content.width
+                        icon: "bluetooth"
+                        title: modelData.name || "Bluetooth device"
+                        subtitle: modelData.connected ? "Connected — tap to disconnect" : "Paired — tap to connect"
+                        onClicked: modelData.connected = !modelData.connected
+                    }
                 }
                 Column {
                     width: parent.width; spacing: 8

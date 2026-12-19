@@ -447,6 +447,15 @@ their settings are being integrated: this is a foundation, not a
 complete Settings application. Remote checks: 80 QML files, 67 shell
 tests and 16 app tests.
 
+Settings network integration (2026-12-19): the Wi-Fi page scans while
+open, lists available networks and can request connections to saved or
+open networks. The Bluetooth page lists paired devices and can request a
+connection or disconnection. On the phone, virtual taps opened both
+pages without QML warnings; the Wi-Fi page showed the currently connected
+network. The connection and disconnection actions were not exercised.
+New protected Wi-Fi credentials, connection failure feedback, Bluetooth
+discovery and pairing, and the remaining system integrations are open.
+
 Settings must grow to cover a complete mobile and desktop environment:
 Wi-Fi networks, Ethernet, mobile and SIM state, hotspot, VPN and DNS;
 Bluetooth pairing, USB and external devices; display scaling, rotation,
