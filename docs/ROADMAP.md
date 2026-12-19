@@ -365,6 +365,19 @@ history panel fades in and out. Updated app QML passed phone qmllint;
 the remote shell check passed with 79 files linted, 67 shell tests, 13
 Calculator tests and 3 Notes tests. No sound effects were added.
 
+Phone follow-up (2026-12-19): with a virtual touchscreen and an isolated
+temporary home, Calculator's keypad entered `12+7` and displayed `19`;
+its stored history survived restarting the app. A tap on the expression
+field left Squeekboard's `Visible` property false. The history initially
+showed only its icon: the shared `ListRow` calculated a zero text width.
+Its width calculation was corrected, deployed, and the reopened history
+then displayed both `12+7` and `= 19`. Using the same isolated home, Notes
+created a note, accepted a title and body, and showed both after the app
+was stopped and restarted. The temporary data was removed; the owner's
+notes and calculation history were not changed. The virtual touch run
+does not replace checking physical gesture feel. The row fix passed the
+remote shell check (79 QML files, 67 shell tests, 16 app tests).
+
 This recorded platform facts worth keeping: Quickshell 0.3.2's `FileView`
 has no `watchFile` (it has `atomicWrites`), Qt's `Timer` has no `onRun`
 and `SystemClock` no tick signal, `TapHandler` uses `onTapped` and

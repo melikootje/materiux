@@ -48,7 +48,7 @@ Rectangle {
     }
     Column {
         anchors { left: lead.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
-        width: trailingView.x - lead.right - 24
+        width: Math.max(0, root.width - lead.x - lead.width - trailingView.width - 40)
         spacing: 2
         TypeText {
             width: parent.width
