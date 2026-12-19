@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Private notes stored on this device
+Icon=notes
+Exec=env QML_IMPORT_PATH=/home/meliko/m4/shell/qml qs -p /home/meliko/m4/apps/notes/shell.qml
+Terminal=false
+Categories=Materiux;Office;

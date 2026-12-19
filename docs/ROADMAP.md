@@ -358,14 +358,22 @@ reloaded the session while MangoWM stayed active and Waydroid remained
 off; a later status check found the transient shell unit inactive, so the
 gesture itself has not yet been observed on the phone.
 
+Notes is now the next first-party app in `apps/notes/`. It uses the shared
+`Materiux.App` frame, stores plain text in the user's local Materiux data
+directory with atomic writes, and has an honest empty state. There is no
+sync or encryption claim. Its model tests cover sort/update, deletion and
+preview behavior. The full remote shell check passes with 79 QML files,
+67 shell tests, 10 Calculator tests and 3 Notes tests. It has not yet been
+deployed or tested on the phone.
+
 Next app work should follow this sequence: finish the Calculator checks
-in the handoff; add Notes and Settings as small native apps on the shared
-`Materiux.App` frame; then investigate a phone-focused browser by comparing
-Firefox mobile options and available Linux/Wayland builds before selecting
-an engine. Phone, SMS, contacts, calendar and files need clear service
-and device integration boundaries; Phone and SMS must report the absent
-SIM honestly. Keep each app in its own directory and record tests and
-phone checks here as work proceeds.
+in the handoff; deploy and qualify Notes, then add Settings as a small
+native app on the shared `Materiux.App` frame; then investigate a
+phone-focused browser by comparing Firefox mobile options and available
+Linux/Wayland builds before selecting an engine. Phone, SMS, contacts,
+calendar and files need clear service and device integration boundaries;
+Phone and SMS must report the absent SIM honestly. Keep each app in its
+own directory and record tests and phone checks here as work proceeds.
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`
