@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An app's JSON store: $HOME/.local/share/materiux/<name>.json, read
-// through a Quickshell FileView (watched, so another app's change —
-// Phone and Messages both read the contacts store — arrives), written
-// atomically. The directory is created once with a Process whose fixed
+// through a Quickshell FileView and written atomically. The directory is
+// created once with a Process whose fixed
 // argv is [mkdir, -p, dir] (no shell, and `name` must be a plain id,
 // so no user text ever reaches argv). value is the parsed JSON (null
 // when the file is missing or unreadable); save(v) writes JSON text.
@@ -16,6 +15,9 @@ QtObject {
     property string name: ""
     // Parsed content of the file: object, array, or null when absent.
     property var value: null
+    property bool directoryReady: false
+    property string pendingText: ""
+    property bool pendingWrite: false
 
     readonly property bool valid: /^[a-z][a-z0-9-]*$/.test(store.name)
     readonly property string dir: valid ? Quickshell.env("HOME") + "/.local/share/materiux" : ""
@@ -24,6 +26,15 @@ QtObject {
     property Process dirMake: Process {
         command: ["mkdir", "-p", store.dir]
         running: store.valid
+        onExited: code => {
+            store.directoryReady = code === 0
+            if (!store.directoryReady) {
+                console.warn("materiux: cannot create store directory for " + store.name)
+            } else if (store.pendingWrite) {
+                store.pendingWrite = false
+                store.file.setText(store.pendingText)
+            }
+        }
     }
     property FileView file: FileView {
         path: store.valid ? "file://" + store.path : ""
@@ -47,7 +58,9 @@ QtObject {
     }
     function save(v) {
         if (!store.valid) return false
-        store.file.setText(JSON.stringify(v))
+        const text = JSON.stringify(v)
+        if (store.directoryReady) store.file.setText(text)
+        else { store.pendingText = text; store.pendingWrite = true }
         return true
     }
 }

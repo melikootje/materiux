@@ -347,10 +347,13 @@ An isolated phone check on 2026-12-19 exercised the shared `Store` with a
 temporary home: it wrote a note, changed its body, and a fresh Quickshell
 process read back the second value. The temporary data was removed and the
 owner's notes file was not used. This confirms the storage path and reload;
-it does not verify editing through the Notes screen. First-write behavior
-also needs attention: directory creation runs asynchronously, so the app
-must not assume an immediate save has succeeded before the directory is
-ready. The Calculator display tap, history persistence through the UI,
+it does not verify editing through the Notes screen. The shared store now
+queues the latest save until its asynchronous directory creation succeeds.
+On the phone, two saves issued immediately at startup to an isolated home
+produced the latest value, which a fresh process reloaded; the temporary
+data was removed. The fix is deployed for newly opened apps. Directory and
+write failures are logged and still need user-facing reporting. The
+Calculator display tap, history persistence through the UI,
 and the two-app Back gesture also remain open for attended checks.
 
 Calculator result feedback uses a short token-based scale pulse, and the
