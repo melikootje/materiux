@@ -435,14 +435,31 @@ Notes view successfully and showed the expected missing-file read for a
 fresh local store. It was stopped after a brief smoke check; editing and
 persistence still need an attended test.
 
-Next app work should follow this sequence: finish the Calculator checks
-in the handoff; deploy and qualify Notes, then add Settings as a small
-native app on the shared `Materiux.App` frame; then investigate a
-phone-focused browser by comparing Firefox mobile options and available
-Linux/Wayland builds before selecting an engine. Phone, SMS, contacts,
-calendar and files need clear service and device integration boundaries;
-Phone and SMS must report the absent SIM honestly. Keep each app in its
-own directory and record tests and phone checks here as work proceeds.
+Settings now has a first phone-and-desktop category screen in
+`apps/settings/`: network, connected devices, display, sound, power,
+appearance, notifications, privacy and security, apps, storage,
+accessibility, input and language, location, accounts, date and time,
+and system. Wi-Fi and Bluetooth radio switches, brightness, volume and
+battery use existing service adapters. The phone displayed the category
+screen after deployment; the individual settings and controls have not
+yet been exercised on the phone. The remaining categories explicitly say
+their settings are being integrated: this is a foundation, not a
+complete Settings application. Remote checks: 80 QML files, 67 shell
+tests and 16 app tests.
+
+Settings must grow to cover a complete mobile and desktop environment:
+Wi-Fi networks, Ethernet, mobile and SIM state, hotspot, VPN and DNS;
+Bluetooth pairing, USB and external devices; display scaling, rotation,
+sleep and external monitors; audio devices and feedback; power policy and
+charging; shared persistent appearance and accessibility preferences;
+notifications, app permissions, location, lock and authentication; apps,
+defaults and storage; language, keyboard, mouse and touchpad; accounts,
+time, updates, backup and recovery. Implement each against a real service
+and record its device checks. Finish the open physical Back gesture and
+Notes interaction checks; then investigate a phone-focused browser by
+comparing available Linux/Wayland builds. Phone, SMS, contacts, calendar
+and files need their own service integration; Phone and SMS must report
+the absent SIM honestly.
 
 The first M5 compositor-bridge D-Bus contract is drafted in
 `services/compositor-bridge/`. It mirrors the current `WindowManager`

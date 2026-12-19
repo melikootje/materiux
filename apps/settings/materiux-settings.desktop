@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Materiux device controls
+Icon=preferences-system
+Exec=env QML_IMPORT_PATH=/home/meliko/m4/shell/qml qs -p /home/meliko/m4/apps/settings/shell.qml
+Terminal=false
+Categories=Settings;
